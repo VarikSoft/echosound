@@ -491,6 +491,11 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 2838389328159347106, guid: 4d100277d68612344bb81e882d7104cd, type: 3}
   m_PrefabInstance: {fileID: 250562016}
   m_PrefabAsset: {fileID: 0}
+--- !u!4 &267196559 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 8419604707029320415, guid: df99b9ca13810ae4fa536e2aaa63d003, type: 3}
+  m_PrefabInstance: {fileID: 547102007}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1001 &269981025
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -856,19 +861,102 @@ PrefabInstance:
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 8450935133214359365, guid: df99b9ca13810ae4fa536e2aaa63d003, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 547102012}
+    - targetCorrespondingSourceObject: {fileID: 8450935133214359365, guid: df99b9ca13810ae4fa536e2aaa63d003, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 547102011}
+    - targetCorrespondingSourceObject: {fileID: 8450935133214359365, guid: df99b9ca13810ae4fa536e2aaa63d003, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 547102014}
+    - targetCorrespondingSourceObject: {fileID: 8450935133214359365, guid: df99b9ca13810ae4fa536e2aaa63d003, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 547102013}
   m_SourcePrefab: {fileID: 100100000, guid: df99b9ca13810ae4fa536e2aaa63d003, type: 3}
 --- !u!114 &547102008 stripped
 MonoBehaviour:
   m_CorrespondingSourceObject: {fileID: 596351268840142405, guid: df99b9ca13810ae4fa536e2aaa63d003, type: 3}
   m_PrefabInstance: {fileID: 547102007}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
+  m_GameObject: {fileID: 547102010}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: c37286882f8ad8540b59bc80c4cc7002, type: 3}
   m_Name: 
   m_EditorClassIdentifier: EchoSound.Player::EchoSound.FirstPersonPlayer
+--- !u!20 &547102009 stripped
+Camera:
+  m_CorrespondingSourceObject: {fileID: 8004322684627568444, guid: df99b9ca13810ae4fa536e2aaa63d003, type: 3}
+  m_PrefabInstance: {fileID: 547102007}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1 &547102010 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 8450935133214359365, guid: df99b9ca13810ae4fa536e2aaa63d003, type: 3}
+  m_PrefabInstance: {fileID: 547102007}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &547102011
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 547102010}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ac34487af960490582e193b52cab7102, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: EchoSound.Player::EchoSound.PlayerInteractor
+  view: {fileID: 547102009}
+  useKey: 323
+  rayLength: 4
+--- !u!114 &547102012
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 547102010}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: de100c51fb5048b2aeae60f2ff147c7f, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: EchoSound.Interaction::EchoSound.Interaction.Interactor
+  displayName: Player
+--- !u!114 &547102013
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 547102010}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5b98910f5a1937749ad09470007581ca, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: EchoSound.Sound::EchoSound.Sound.MimicVoiceMemory
+--- !u!114 &547102014
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 547102010}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 80f314da4fc99c24b99ed6002b67e4ce, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: EchoSound.Sound::EchoSound.Sound.PushToTalkVoice
+  talkKey: 118
+  microphoneDevice:
+  mouth: {fileID: 267196559}
+  noiseGateDb: -48
+  fullLevelDb: -18
+  quietRadius: 10
+  loudRadius: 26
+  pulseInterval: 0.35
+  showIndicator: 1
 --- !u!1001 &585360279
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -1623,6 +1711,7 @@ GameObject:
   m_Component:
   - component: {fileID: 968119157}
   - component: {fileID: 968119156}
+  - component: {fileID: 968119158}
   m_Layer: 0
   m_Name: Level Generator
   m_TagString: Untagged
@@ -1646,9 +1735,16 @@ MonoBehaviour:
   corridorPrefab: {fileID: 5111517761774540115, guid: 4d100277d68612344bb81e882d7104cd, type: 3}
   corridorModulesPerConnection: 2
   longCorridorFraction: 0.15
-  seed: 2034
+  corridorAmbushPrefab: {fileID: 1674190346420566978, guid: 72ddcccf0d409f944a292c31d8d5c6cc, type: 3}
+  corridorAmbushCount: 3
+  seed: 2055
   roomCount: 32
   loopChance: 0.35
+  monsterPrefab: {fileID: 6713137197482382671, guid: 4243af53abe39304ca8b8ce6294d4ff1, type: 3}
+  monsterCount: 2
+  earlyStalkerEncounter: 1
+  mimicPrefab: {fileID: 156694524180809862, guid: 1c83312ed79326244afd6c11559bfef0, type: 3}
+  minMonsterRoomIndex: 2
   generatedRoot: {fileID: 1223196484}
 --- !u!4 &968119157
 Transform:
@@ -1666,6 +1762,21 @@ Transform:
   - {fileID: 1223196484}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &968119158
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 968119155}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1a78d5fa23fabd24885bdf3bccba85b7, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: EchoSound.Testing::EchoSound.Testing.FacilityMap
+  generator: {fileID: 968119156}
+  player: {fileID: 547102008}
+  mapKey: 109
 --- !u!1001 &1026288345
 PrefabInstance:
   m_ObjectHideFlags: 0

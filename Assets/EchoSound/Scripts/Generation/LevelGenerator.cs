@@ -19,6 +19,9 @@ namespace EchoSound.Generation
         [Range(0, 4)] public int corridorModulesPerConnection = 2;
         [Tooltip("Approximate maximum share of links using long corridors. Other rooms connect directly.")]
         [Range(0, 1)] public float longCorridorFraction = 0.15f;
+        [Tooltip("Optional corridor module containing an ambush, with the same footprint and doorways.")]
+        public GameObject corridorAmbushPrefab;
+        [Range(0, 8)] public int corridorAmbushCount;
         public CorridorLayout Layout { get; private set; }
 
         [Header("Layout settings")]
@@ -32,6 +35,10 @@ namespace EchoSound.Generation
         [Tooltip("Monster prefab to spawn in rooms away from the player spawn (e.g. StalkerMonster).")]
         public GameObject monsterPrefab;
         [Range(0, 10)] public int monsterCount = 2;
+        [Tooltip("Put the first Stalker two door links away when the layout allows it.")]
+        public bool earlyStalkerEncounter;
+        [Tooltip("Optional sound-mimicking enemy. Uses a different room from the Stalkers.")]
+        public GameObject mimicPrefab;
         [Tooltip("Minimum room index away from Spawn (Rooms[0]) where monsters can spawn.")]
         [Min(1)] public int minMonsterRoomIndex = 2;
 
@@ -53,13 +60,8 @@ namespace EchoSound.Generation
                 throw new InvalidOperationException("Assign a room catalog to the LevelGenerator.");
             }
             catalog.ValidateOrThrow();
-            if (corridorPrefab != null)
-            {
-                var corridor = corridorPrefab.GetComponent<RoomTemplate>();
-                if (corridor == null || !corridor.Validate(catalog.roomSize, out _) ||
-                    corridor.Doors != (DoorMask.North | DoorMask.South))
-                    throw new InvalidOperationException("Corridor must be a north/south RoomTemplate with matching footprint.");
-            }
+            if (corridorPrefab != null) ValidateCorridor(corridorPrefab);
+            if (corridorPrefab != null && corridorAmbushPrefab != null && corridorAmbushCount > 0) ValidateCorridor(corridorAmbushPrefab);
 
             RoomGraph graph = UsesFixedRooms ? RoomGraph.Chain(fixedRooms.Count) : new RoomGraph(newSeed, roomCount, loopChance);
             List<RoomCatalog.Match> selectedRooms = SelectPrefabs(graph, newSeed);
@@ -84,14 +86,14 @@ namespace EchoSound.Generation
                 placedRooms.Add(room);
             }
 
-            List<RoomTemplate> corridors = PlaceCorridors(graph);
-            SpawnMonsters(placedRooms, newSeed);
+            List<RoomTemplate> corridors = PlaceCorridors(graph, newSeed);
+            SpawnMonsters(placedRooms, graph, newSeed);
             Current = new GeneratedLevel(graph, placedRooms, corridors);
             Physics.SyncTransforms();
             Generated?.Invoke(Current);
         }
 
-        private void SpawnMonsters(List<RoomTemplate> placedRooms, int layoutSeed)
+        private void SpawnMonsters(List<RoomTemplate> placedRooms, RoomGraph graph, int layoutSeed)
         {
             GameObject prefab = monsterPrefab;
 #if UNITY_EDITOR
@@ -102,7 +104,7 @@ namespace EchoSound.Generation
                 monsterPrefab = prefab;
             }
 #endif
-            if (prefab == null || monsterCount <= 0 || placedRooms == null) return;
+            if (placedRooms.Count < 2 || (prefab == null || monsterCount <= 0) && mimicPrefab == null) return;
 
             int startIndex = Mathf.Clamp(minMonsterRoomIndex, 1, placedRooms.Count - 1);
             if (placedRooms.Count <= startIndex) return;
@@ -120,44 +122,68 @@ namespace EchoSound.Generation
                 (candidates[i], candidates[j]) = (candidates[j], candidates[i]);
             }
 
-            int toSpawn = Mathf.Min(monsterCount, candidates.Count);
+            int toSpawn = prefab == null ? 0 : Mathf.Clamp(monsterCount, 0, candidates.Count);
+            if (earlyStalkerEncounter && toSpawn > 0)
+            {
+                int[] distances = graph.Distances();
+                int nearby = candidates.FindIndex(room => distances[room] == 2);
+                if (nearby > 0) (candidates[0], candidates[nearby]) = (candidates[nearby], candidates[0]);
+            }
             for (int i = 0; i < toSpawn; i++)
             {
                 RoomTemplate room = placedRooms[candidates[i]];
-                Vector3 spawnPos = room.AnchorPosition + Vector3.up * 0.1f;
-                GameObject instance;
-#if UNITY_EDITOR
-                if (!Application.isPlaying)
-                {
-                    instance = (GameObject)UnityEditor.PrefabUtility.InstantiatePrefab(prefab, generatedRoot);
-                }
-                else
-#endif
-                {
-                    instance = Instantiate(prefab, generatedRoot);
-                }
-
-                instance.transform.position = spawnPos;
-                instance.name = $"Stalker_{i + 1:00} ({room.displayName})";
+                PlaceEnemy(prefab, room, $"Stalker_{i + 1:00}");
             }
+            if (mimicPrefab != null && toSpawn < candidates.Count)
+                PlaceEnemy(mimicPrefab, placedRooms[candidates[toSpawn]], "Mimic");
+        }
+
+        private void PlaceEnemy(GameObject prefab, RoomTemplate room, string label)
+        {
+            Vector3 spawnPos = room.AnchorPosition + Vector3.up * 0.1f;
+            GameObject instance;
+#if UNITY_EDITOR
+            if (!Application.isPlaying)
+            {
+                instance = (GameObject)UnityEditor.PrefabUtility.InstantiatePrefab(prefab, generatedRoot);
+                instance.transform.position = spawnPos;
+            }
+            else
+#endif
+            {
+                Quaternion rotation = generatedRoot.rotation * prefab.transform.localRotation;
+                instance = Instantiate(prefab, spawnPos, rotation, generatedRoot);
+            }
+            instance.name = $"{label} ({room.displayName})";
         }
 
         private List<RoomCatalog.Match> SelectPrefabs(RoomGraph graph, int layoutSeed)
         {
             // Separate random state keeps prefab selection independent of layout construction.
             var random = new System.Random(layoutSeed);
-            List<RoomCatalog.Match> result = UsesFixedRooms ? FitFixedRooms(graph) : PickRandomRooms(graph, random);
-            // A fixed layout may only turn its rooms; a random one may also swap them.
-            LevelReachability.MakeEveryRoomReachable(graph, result, UsesFixedRooms ? null : catalog, random);
+            if (!UsesFixedRooms) return PickRandomRooms(graph, random);
+
+            List<RoomCatalog.Match> result = FitFixedRooms(graph);
+            LevelReachability.MakeEveryRoomReachable(graph, result, null, random);
             return result;
         }
 
         private List<RoomCatalog.Match> PickRandomRooms(RoomGraph graph, System.Random random)
         {
             var result = new List<RoomCatalog.Match>();
+            var prefabUseCounts = new Dictionary<GameObject, int>();
             foreach (RoomGraph.Node node in graph.Nodes)
             {
-                result.Add(catalog.Pick(node.Doors, random));
+                int roomIndex = result.Count;
+                // Every room was connected to an earlier room when the graph grew from the spawn.
+                // Face one-sided entrances toward an already reachable room.
+                RoomCatalog.Match match = catalog.Pick(node.Doors, random,
+                    candidate => roomIndex == 0 || candidate.EntranceSide < 0 ||
+                        LevelReachability.Neighbour(graph, roomIndex, candidate.EntranceSide) < roomIndex,
+                    prefabUseCounts);
+                result.Add(match);
+                prefabUseCounts.TryGetValue(match.Prefab, out int uses);
+                prefabUseCounts[match.Prefab] = uses + 1;
             }
             return result;
         }
@@ -183,11 +209,20 @@ namespace EchoSound.Generation
             return result;
         }
 
-        private List<RoomTemplate> PlaceCorridors(RoomGraph graph)
+        private void ValidateCorridor(GameObject prefab)
+        {
+            var corridor = prefab.GetComponent<RoomTemplate>();
+            if (corridor == null || !corridor.Validate(catalog.roomSize, out _) ||
+                corridor.Doors != (DoorMask.North | DoorMask.South))
+                throw new InvalidOperationException(prefab.name + " must be a north/south RoomTemplate with matching footprint.");
+        }
+
+        private List<RoomTemplate> PlaceCorridors(RoomGraph graph, int layoutSeed)
         {
             var result = new List<RoomTemplate>();
             if (corridorPrefab == null) return result;
             int count = Mathf.Clamp(corridorModulesPerConnection, 0, 4);
+            var links = new List<(int First, int Side, int Second)>();
             for (int roomIndex = 0; roomIndex < graph.Nodes.Count; roomIndex++)
             {
                 var node = graph.Nodes[roomIndex];
@@ -198,19 +233,46 @@ namespace EchoSound.Generation
                     int neighbour = graph.Index[node.Cell + step];
                     if (neighbour <= roomIndex) continue;
                     if (!Layout.HasCorridor(node.Cell, side)) continue;
-                    Vector3 start = Layout.Position(node.Cell);
-                    Vector3 direction = new Vector3(step.x, 0, step.y);
-                    for (int segment = 1; segment <= count; segment++)
-                    {
-                        var corridor = CreateRoomInstance(corridorPrefab);
-                        corridor.transform.localPosition = start + direction * (catalog.roomSize * segment);
-                        corridor.transform.localRotation = Quaternion.Euler(0, side * 90, 0);
-                        corridor.name = $"Corridor {roomIndex + 1:00}-{neighbour + 1:00} / {segment}";
-                        result.Add(corridor);
-                    }
+                    links.Add((roomIndex, side, neighbour));
+                }
+            }
+
+            HashSet<int> ambushLinks = ChooseAmbushLinks(links.Count, layoutSeed);
+            for (int index = 0; index < links.Count; index++)
+            {
+                var (first, side, second) = links[index];
+                Vector3 start = Layout.Position(graph.Nodes[first].Cell);
+                Vector2Int step = DoorLayout.Steps[side];
+                Vector3 direction = new Vector3(step.x, 0, step.y);
+                for (int segment = 1; segment <= count; segment++)
+                {
+                    // Reserve at most one module on any shared connection for an ambush.
+                    bool ambush = segment == (count + 1) / 2 && ambushLinks.Contains(index);
+                    RoomTemplate corridor = CreateRoomInstance(ambush ? corridorAmbushPrefab : corridorPrefab);
+                    corridor.transform.localPosition = start + direction * (catalog.roomSize * segment);
+                    corridor.transform.localRotation = Quaternion.Euler(0, side * 90, 0);
+                    corridor.name = $"Corridor {first + 1:00}-{second + 1:00} / {segment}";
+                    result.Add(corridor);
                 }
             }
             return result;
+        }
+
+        private HashSet<int> ChooseAmbushLinks(int linkCount, int layoutSeed)
+        {
+            var selected = new HashSet<int>();
+            if (corridorAmbushPrefab == null || corridorAmbushCount <= 0) return selected;
+
+            var candidates = new List<int>(linkCount);
+            for (int index = 0; index < linkCount; index++) candidates.Add(index);
+            var random = new System.Random(layoutSeed ^ 0x37B81C);
+            for (int index = 0; index < Mathf.Min(corridorAmbushCount, linkCount); index++)
+            {
+                int next = random.Next(index, linkCount);
+                (candidates[index], candidates[next]) = (candidates[next], candidates[index]);
+                selected.Add(candidates[index]);
+            }
+            return selected;
         }
 
         private RoomTemplate CreateRoomInstance(GameObject prefab)

@@ -42,7 +42,7 @@ namespace EchoSound.Puzzles
         {
             foreach (Interactor someone in Interactor.Active)
             {
-                if (Contains(someone.transform.position)) return true;
+                if (ContainsFootPosition(someone.transform.position)) return true;
             }
 
             Vector3 centre = transform.TransformPoint(new Vector3(0, SenseHeight * 0.5f, 0));
@@ -56,7 +56,7 @@ namespace EchoSound.Puzzles
             return false;
         }
 
-        private bool Contains(Vector3 point)
+        public bool ContainsFootPosition(Vector3 point)
         {
             Vector3 local = transform.InverseTransformPoint(point);
             return Mathf.Abs(local.x) <= size.x * 0.5f && Mathf.Abs(local.z) <= size.y * 0.5f

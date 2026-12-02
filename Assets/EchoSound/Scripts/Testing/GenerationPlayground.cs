@@ -49,6 +49,11 @@ namespace EchoSound.Testing
 
         private void PlacePlayerAtStart(GeneratedLevel level)
         {
+            if (player.TryGetComponent(out Sound.MimicVoiceMemory memory))
+            {
+                player.GetComponent<Sound.PushToTalkVoice>().StopCapture();
+                memory.Forget();
+            }
             Sound.SoundBus.ClearPending();
             if (VFX.EcholocationManager.Instance != null) VFX.EcholocationManager.Instance.ClearAllPulses();
             player.Teleport(level.Spawn + Vector3.up * 0.1f);

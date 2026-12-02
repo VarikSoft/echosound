@@ -25,6 +25,7 @@ namespace EchoSound.Sound
         public enum CaptureState { Idle, Starting, Listening, Speaking, Unavailable }
         public CaptureState State { get; private set; }
         public bool IsRecording => recording != null;
+        public int CaptureId { get; private set; }
         public float Level => activity.Level;
         /// <summary>Whether the noise gate is open for the frame being delivered to PcmFrameCaptured.</summary>
         public bool IsSpeaking => activity.IsSpeaking;
@@ -36,6 +37,7 @@ namespace EchoSound.Sound
         /// Invoked only while PTT is held, including quiet frames for continuous timing.
         /// </summary>
         public event Action<float[], int, int> PcmFrameCaptured;
+        public event Action<int, bool> CaptureFinished;
 
         private readonly VoiceActivity activity = new VoiceActivity();
         private AudioClip recording;
@@ -57,7 +59,9 @@ namespace EchoSound.Sound
                     try { ReadMicrophone(); }
                     catch (Exception exception) { Fail("Cannot read the end of the phrase. Press V again.", exception); }
                 }
-                if (wasHeld || IsRecording) StopCapture();
+                bool released = focused && Application.isFocused && Cursor.lockState == CursorLockMode.Locked
+                    && !Input.GetKey(talkKey) && !Input.GetKey(KeyCode.Escape) && Time.timeScale > 0f;
+                if (wasHeld || IsRecording) StopCapture(released);
                 wasHeld = false;
                 return;
             }
@@ -83,6 +87,7 @@ namespace EchoSound.Sound
                 int sampleRate = maxRate == 0 ? 24000 : Mathf.Clamp(24000, Mathf.Max(1, minRate), maxRate);
                 recording = Microphone.Start(activeDevice, true, 2, sampleRate);
                 if (recording == null) { Fail("Cannot open microphone. Allow microphone access in Windows settings."); return; }
+                CaptureId++;
                 frameSamples = Mathf.Max(1, recording.frequency / 50); // 20 ms per channel
                 frame = new float[frameSamples * recording.channels];
                 readPosition = lastPosition = 0;
@@ -135,7 +140,7 @@ namespace EchoSound.Sound
                 nextPulse = Time.time + Mathf.Max(0.2f, pulseInterval);
                 float radius = Mathf.Lerp(quietRadius, Mathf.Max(quietRadius, loudRadius), activity.Level);
                 Vector3 origin = mouth != null ? mouth.position : transform.position + Vector3.up * 1.6f;
-                SoundBus.Emit(origin, radius, Mathf.Lerp(0.45f, 1.35f, activity.Level), SoundType.Voice, gameObject);
+                SoundBus.Emit(origin, radius, Mathf.Lerp(0.45f, 1.35f, activity.Level), SoundType.Voice, gameObject, CaptureId);
             }
         }
 
@@ -147,9 +152,12 @@ namespace EchoSound.Sound
             Debug.LogWarning("Push to talk: " + message + (exception == null ? "" : " " + exception.Message), this);
         }
 
-        public void StopCapture()
+        public void StopCapture() => StopCapture(false);
+
+        private void StopCapture(bool released)
         {
-            if (recording != null)
+            bool hadRecording = recording != null;
+            if (hadRecording)
             {
                 try { Microphone.End(activeDevice); } catch (Exception) { /* Device may have been removed. */ }
                 Destroy(recording);
@@ -158,6 +166,7 @@ namespace EchoSound.Sound
             frame = null;
             activity.Reset();
             if (State != CaptureState.Unavailable) State = CaptureState.Idle;
+            if (hadRecording) CaptureFinished?.Invoke(CaptureId, released);
         }
 
         private void OnDisable() { StopCapture(); wasHeld = false; }

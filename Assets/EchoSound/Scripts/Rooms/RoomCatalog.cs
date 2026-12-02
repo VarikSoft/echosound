@@ -36,11 +36,14 @@ namespace EchoSound.Rooms
         }
 
         /// <param name="allowed">Optional filter on prefab and turn, for example to face an entrance a given way.</param>
-        public Match Pick(DoorMask requiredDoors, System.Random random, Predicate<Match> allowed = null)
+        /// <param name="prefabUseCounts">If supplied, prefer the least-used compatible prefabs.</param>
+        public Match Pick(DoorMask requiredDoors, System.Random random, Predicate<Match> allowed = null,
+            IReadOnlyDictionary<GameObject, int> prefabUseCounts = null)
         {
             var candidates = new List<Match>();
             var weights = new List<int>();
             int totalWeight = 0;
+            int leastUses = int.MaxValue;
 
             foreach (Entry entry in rooms)
             {
@@ -51,6 +54,17 @@ namespace EchoSound.Rooms
                 List<int> rotations = FindMatchingRotations(template.Doors, requiredDoors, entry.allowRotation);
                 if (allowed != null) rotations.RemoveAll(turns => !allowed(new Match(entry.prefab, turns)));
                 if (rotations.Count == 0) continue;
+
+                int uses = 0;
+                prefabUseCounts?.TryGetValue(entry.prefab, out uses);
+                if (uses > leastUses) continue;
+                if (uses < leastUses)
+                {
+                    candidates.Clear();
+                    weights.Clear();
+                    totalWeight = 0;
+                    leastUses = uses;
+                }
 
                 // A symmetric prefab receives its weight once, regardless of matching rotation count.
                 int selectedRotation = rotations[random.Next(rotations.Count)];

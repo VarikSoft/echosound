@@ -22,6 +22,7 @@ namespace EchoSound.Editor.Tests
             {
                 RoomCatalog catalog = CreateCatalog(created);
                 CheckReachRules();
+                CheckRoomVariety(catalog);
                 CheckRandomLayouts(catalog);
                 CheckFixedChain(catalog);
                 Debug.Log("Entrance checks passed: every room is reachable in 1000 layouts with one-sided rooms.");
@@ -42,6 +43,22 @@ namespace EchoSound.Editor.Tests
                 "A room entered from the spawn side must open the way on.");
             bool[] blocked = LevelReachability.Reach(chain, new[] { -1, north, -1 });
             Require(!blocked[1] && !blocked[2], "A room entered only from the far side must block the way.");
+        }
+
+        private static void CheckRoomVariety(RoomCatalog catalog)
+        {
+            DoorMask straightDoors = DoorMask.North | DoorMask.South;
+            GameObject plain = catalog.rooms.Find(entry => entry.prefab.name == "Straight").prefab;
+            GameObject oneSided = catalog.rooms.Find(entry => entry.prefab.name == "One-sided straight").prefab;
+            var uses = new Dictionary<GameObject, int> { [oneSided] = 3 };
+            var random = new System.Random(5);
+
+            Require(catalog.Pick(straightDoors, random, prefabUseCounts: uses).Prefab == plain,
+                "A less-used compatible room should take priority over a higher catalog weight.");
+            RoomCatalog.Match onlyAllowed = catalog.Pick(straightDoors, random,
+                candidate => candidate.EntranceSide == (int)DoorSide.South, uses);
+            Require(onlyAllowed.Prefab == oneSided && onlyAllowed.EntranceSide == (int)DoorSide.South,
+                "Room variety must respect the entrance filter, even when its only match has already been used.");
         }
 
         private static void CheckRandomLayouts(RoomCatalog catalog)

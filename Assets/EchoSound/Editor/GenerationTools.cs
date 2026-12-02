@@ -41,6 +41,9 @@ namespace EchoSound.Editor
             OpenScene("Assets/EchoSound/Scenes/RoomShowcase.unity");
         }
 
+        [MenuItem("EchoSound/Open tentacle test")]
+        public static void OpenTentacleTest() => OpenScene("Assets/EchoSound/Scenes/TentacleTest.unity");
+
         private static void OpenScene(string path)
         {
             if (EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())

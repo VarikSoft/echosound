@@ -46,6 +46,17 @@ namespace EchoSound
         private float standingHeight;
         private float standingCenterY;
         private float standingCameraY;
+        private TentacleTrap grabber;
+        private float grabStarted;
+        private float grabRoll;
+        private Vector3 grabVelocity;
+        private Vector3 grabLookAt;
+        private Vector3 grabViewPosition;
+        private Quaternion grabViewRotation;
+        private bool insideDrain;
+        private Vector3 safePullPosition;
+        private float throatProgress;
+        private bool captureCamera;
 
         public bool IsCrouching { get; private set; }
         public StaminaComponent Stamina => stamina != null ? stamina : (stamina = GetComponent<StaminaComponent>());
@@ -117,12 +128,12 @@ namespace EchoSound
 
         private void Update()
         {
-            if (Time.timeScale <= 0f) return;
+            if (Time.timeScale <= 0f || health != null && !health.IsAlive) return;
             if (!hasPauseMenu && Input.GetKeyDown(KeyCode.Escape))
             {
                 SetCursorLocked(Cursor.lockState != CursorLockMode.Locked);
             }
-            if (Cursor.lockState != CursorLockMode.Locked) return;
+            if (Cursor.lockState != CursorLockMode.Locked || grabber != null) return;
 
             UpdateCamera();
             UpdateMovement();
@@ -135,6 +146,38 @@ namespace EchoSound
             transform.Rotate(0, horizontalLook, 0);
             cameraPitch = Mathf.Clamp(cameraPitch - verticalLook, -85, 85);
             view.transform.localRotation = Quaternion.Euler(cameraPitch, 0, 0);
+        }
+
+        private void LateUpdate()
+        {
+            if (!captureCamera || view == null) return;
+            float elapsed = Time.time - grabStarted;
+            float impact = Mathf.Sin(elapsed * 20f) * Mathf.Clamp01(1f - elapsed / .67f);
+            // Lower the player's view before it crosses the lip of the opening.
+            float lower = Mathf.SmoothStep(0f, 1f, throatProgress / .36f);
+            Vector3 eye = grabViewPosition;
+            eye.x += grabRoll * impact * .075f;
+            eye.y = Mathf.Lerp(eye.y - Mathf.Abs(impact) * .10f, .43f, lower);
+            view.transform.localPosition = eye;
+
+            Vector3 direction = grabLookAt - view.transform.position;
+            if (direction.sqrMagnitude < .001f) return;
+            Quaternion look = Quaternion.LookRotation(direction, Vector3.up);
+            float turn = Mathf.SmoothStep(0f, 1f, elapsed / .29f);
+            float roll = grabRoll * (impact * 18f + lower * 11f);
+            view.transform.rotation = Quaternion.Slerp(grabViewRotation, look, turn) * Quaternion.Euler(0, 0, roll);
+        }
+
+        private void OnGUI()
+        {
+            if (Event.current.type != EventType.Repaint || throatProgress <= .36f) return;
+            Color previous = GUI.color;
+            int depth = GUI.depth;
+            GUI.depth = 100;
+            GUI.color = new Color(0, 0, 0, Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.36f, .91f, throatProgress)));
+            GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), Texture2D.whiteTexture);
+            GUI.color = previous;
+            GUI.depth = depth;
         }
 
         private void UpdateMovement()
@@ -239,6 +282,9 @@ namespace EchoSound
 
         public void Teleport(Vector3 position)
         {
+            grabber = null;
+            insideDrain = false;
+            RestorePlayerView();
             // Disable the controller while teleporting so collision resolution does not resist the move.
             if (controller == null) controller = GetComponent<CharacterController>();
             controller.enabled = false;
@@ -250,6 +296,82 @@ namespace EchoSound
             if (soundEmitter != null) soundEmitter.ResetTracking();
             var avatar = GetComponentInChildren<ExplorerAvatar>();
             if (avatar != null) avatar.ResetMotion();
+        }
+
+        internal bool TryGrab(TentacleTrap trap, Vector3 launchVelocity, Vector3 lookAt, float roll)
+        {
+            if (grabber != null || !isActiveAndEnabled || !controller.enabled || !Health || !Health.IsAlive) return false;
+            grabber = trap;
+            grabStarted = Time.time;
+            grabVelocity = Vector3.ClampMagnitude(controller.velocity * .35f, 2.4f) + launchVelocity;
+            grabLookAt = lookAt;
+            grabRoll = roll;
+            grabViewPosition = view.transform.localPosition;
+            grabViewRotation = view.transform.rotation;
+            captureCamera = true;
+            verticalSpeed = 0;
+            return true;
+        }
+
+        internal bool PullToward(TentacleTrap trap, Vector3 destination, float speed)
+        {
+            if (!IsHeldBy(trap) || !controller.enabled) return false;
+            float dt = Time.fixedDeltaTime;
+            Vector3 planar = Vector3.ProjectOnPlane(grabVelocity, Vector3.up);
+            Vector3 wanted = Vector3.ClampMagnitude(Vector3.ProjectOnPlane(destination - transform.position, Vector3.up) * 7f, speed);
+            planar = Vector3.MoveTowards(planar, wanted, 19f * dt);
+            grabVelocity = planar + Vector3.up * (grabVelocity.y + Physics.gravity.y * dt);
+            CollisionFlags hit = controller.Move(grabVelocity * dt);
+            if ((hit & CollisionFlags.Above) != 0 && grabVelocity.y > 0) grabVelocity.y = 0;
+            if ((hit & CollisionFlags.Below) != 0 && grabVelocity.y < 0) grabVelocity.y = -1f;
+            return true;
+        }
+
+        internal bool StartSwallow(TentacleTrap trap)
+        {
+            if (!IsHeldBy(trap)) return false;
+            // After alignment at the mouth, the victim moves through the opening behind the solid room wall.
+            safePullPosition = transform.position;
+            insideDrain = true;
+            controller.enabled = false;
+            return true;
+        }
+
+        internal bool PushIntoDrain(TentacleTrap trap, Vector3 position, Vector3 lookAt, float progress)
+        {
+            if (!IsHeldBy(trap) || !insideDrain) return false;
+            transform.position = position;
+            grabLookAt = lookAt;
+            throatProgress = progress;
+            return true;
+        }
+
+        private bool IsHeldBy(TentacleTrap trap) => grabber == trap && isActiveAndEnabled && Health != null && Health.IsAlive;
+
+        internal void ReleaseGrab(TentacleTrap trap)
+        {
+            if (grabber != trap) return;
+            grabber = null;
+            if (Health == null || !Health.IsAlive) return;
+            if (insideDrain)
+            {
+                transform.position = safePullPosition;
+                controller.enabled = true;
+                insideDrain = false;
+            }
+            RestorePlayerView();
+        }
+
+        private void RestorePlayerView()
+        {
+            throatProgress = 0f;
+            if (!captureCamera) return;
+            captureCamera = false;
+            if (view != null)
+            {
+                view.transform.localPosition = grabViewPosition;
+                view.transform.localRotation = Quaternion.Euler(cameraPitch, 0, 0);
+            }
         }
 
         private static void SetCursorLocked(bool locked)

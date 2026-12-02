@@ -1,0 +1,188 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace EchoSound
+{
+    /// <summary>A flexible arm with two rows of hollow suckers and a tip that coils around its focus.</summary>
+    [RequireComponent(typeof(MeshFilter), typeof(MeshRenderer))]
+    public sealed class TentacleVisual : MonoBehaviour
+    {
+        [SerializeField] private Material suckerMaterial;
+
+        private const int Rings = 43;
+        private const int Sides = 16;
+        private const int ArmRings = 27;
+        private const int CupPairs = 14;
+        private const int CupSides = 12;
+        private const int CupBands = 5;
+
+        private static readonly float[] CupRadii = { .64f, 1f, .87f, .55f, .04f };
+        private static readonly float[] CupHeights = { -.06f, .26f, .54f, .36f, .19f };
+
+        private Mesh mesh;
+        private MeshRenderer skin;
+        private Vector3[] vertices;
+        private readonly Vector3[] centres = new Vector3[Rings];
+        private readonly Vector3[] undersides = new Vector3[Rings];
+        private readonly float[] radii = new float[Rings];
+
+        public Vector3 Focus { get; private set; }
+        public float Extension { get; private set; }
+        public float Curl { get; private set; }
+        private float bend = 1f;
+
+        public void Reach(Vector3 focus, float extension, float curl, float bend)
+        {
+            Focus = focus;
+            Extension = extension;
+            Curl = curl;
+            this.bend = bend;
+            if (skin == null) skin = GetComponent<MeshRenderer>();
+            skin.enabled = extension > .025f;
+        }
+
+        private void LateUpdate()
+        {
+            if (Extension <= .025f) return;
+            if (mesh == null) CreateMesh();
+            PoseArm(transform.InverseTransformPoint(Focus), Time.time);
+            PoseSuckers();
+            mesh.vertices = vertices;
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+        }
+
+        private void PoseArm(Vector3 focus, float time)
+        {
+            Vector3 forward = Vector3.ProjectOnPlane(focus, Vector3.up).normalized;
+            if (forward.sqrMagnitude < .01f) forward = Vector3.left;
+            Vector3 side = Vector3.Cross(Vector3.up, forward) * bend;
+            Vector3 radial = Quaternion.AngleAxis(34f + Mathf.Sin(time * 10f) * 10f, forward) * -side;
+            float coilRadius = Mathf.Lerp(.10f, .44f, Extension);
+            float sweep = Mathf.Lerp(.42f, 5.3f, Curl);
+            Vector3 join = focus + radial * coilRadius - forward * (.18f * (1f - Curl));
+            Vector3 shoulder = join * .28f + Vector3.up * (.78f * Extension) - side * (.48f * Extension);
+            Vector3 elbow = join - forward * Mathf.Max(.12f, join.magnitude * .30f);
+
+            for (int ring = 0; ring < ArmRings; ring++)
+            {
+                float t = ring / (ArmRings - 1f);
+                float back = 1f - t;
+                float wave = Mathf.Sin(t * Mathf.PI) * Mathf.Sin(time * 12f - t * 9f) * .19f * Extension;
+                centres[ring] = 3f * back * back * t * shoulder + 3f * back * t * t * elbow + t * t * t * join + side * wave;
+            }
+
+            for (int ring = ArmRings; ring < Rings; ring++)
+            {
+                float t = (ring - ArmRings + 1f) / (Rings - ArmRings);
+                float angle = t * sweep;
+                float taperedCoil = coilRadius * Mathf.Lerp(1f, .65f, t * Curl);
+                Vector3 onCoil = radial * Mathf.Cos(angle) + forward * Mathf.Sin(angle);
+                centres[ring] = join - radial * coilRadius + onCoil * taperedCoil + side * (.19f * t * t * Curl);
+            }
+
+            Vector3 under = Vector3.down;
+            Vector3 previousTangent = Vector3.zero;
+            for (int ring = 0; ring < Rings; ring++)
+            {
+                float t = ring / (Rings - 1f);
+                Vector3 tangent = TangentAt(ring);
+                if (ring > 0) under = Quaternion.FromToRotation(previousTangent, tangent) * under;
+                under = Vector3.ProjectOnPlane(under, tangent).normalized;
+                if (under.sqrMagnitude < .01f) under = Vector3.Cross(tangent, side).normalized;
+                previousTangent = tangent;
+
+                Vector3 coilCentre = join - radial * coilRadius;
+                Vector3 inward = Vector3.ProjectOnPlane(coilCentre - centres[ring], tangent).normalized;
+                float turn = Mathf.SmoothStep(0f, .92f, Mathf.InverseLerp(.56f, .88f, t)) * Curl;
+                Vector3 belly = inward.sqrMagnitude > .01f ? Vector3.Slerp(under, inward, turn).normalized : under;
+                float roll = Mathf.SmoothStep(0f, 132f, Mathf.InverseLerp(.35f, .86f, t)) * (1f - Curl) * Extension;
+                belly = Quaternion.AngleAxis(roll, tangent) * belly;
+                Vector3 across = Vector3.Cross(tangent, belly);
+                float radius = Mathf.Lerp(.009f, .28f, Mathf.Pow(1f - t, .74f));
+                radius *= Mathf.Lerp(.68f, 1f, Extension);
+                radii[ring] = radius;
+                undersides[ring] = belly;
+                for (int sideIndex = 0; sideIndex < Sides; sideIndex++)
+                {
+                    float angle = sideIndex * Mathf.PI * 2f / Sides;
+                    vertices[ring * Sides + sideIndex] = centres[ring] + radius *
+                        (Mathf.Cos(angle) * .86f * belly + Mathf.Sin(angle) * across);
+                }
+            }
+        }
+
+        private void PoseSuckers()
+        {
+            for (int pair = 0; pair < CupPairs; pair++)
+            {
+                int ring = 4 + pair * 2 + pair / 3;
+                Vector3 tangent = TangentAt(ring);
+                Vector3 belly = undersides[ring];
+                float bodyRadius = radii[ring];
+                for (int row = 0; row < 2; row++)
+                {
+                    float offset = row == 0 ? -31f : 31f;
+                    Vector3 outward = Quaternion.AngleAxis(offset, tangent) * belly;
+                    Vector3 across = Vector3.Cross(outward, tangent);
+                    Vector3 basePosition = centres[ring] + outward * bodyRadius * .80f;
+                    float cupRadius = bodyRadius * (.53f + (pair % 3) * .035f);
+                    int start = Rings * Sides + (pair * 2 + row) * CupBands * CupSides;
+                    for (int band = 0; band < CupBands; band++)
+                    for (int side = 0; side < CupSides; side++)
+                    {
+                        float angle = side * Mathf.PI * 2f / CupSides;
+                        Vector3 ringOffset = Mathf.Cos(angle) * tangent + Mathf.Sin(angle) * across;
+                        vertices[start + band * CupSides + side] = basePosition + cupRadius *
+                            (CupRadii[band] * ringOffset + CupHeights[band] * outward);
+                    }
+                }
+            }
+        }
+
+        private Vector3 TangentAt(int ring) =>
+            (centres[Mathf.Min(ring + 1, Rings - 1)] - centres[Mathf.Max(ring - 1, 0)]).normalized;
+
+        private void CreateMesh()
+        {
+            vertices = new Vector3[Rings * Sides + CupPairs * 2 * CupBands * CupSides];
+            var flesh = new List<int>();
+            var rims = new List<int>();
+            for (int ring = 0; ring < Rings - 1; ring++) StitchRing(flesh, ring * Sides, Sides);
+            for (int cup = 0; cup < CupPairs * 2; cup++)
+            {
+                int start = Rings * Sides + cup * CupBands * CupSides;
+                for (int band = 0; band < CupBands - 1; band++)
+                    StitchRing(band < 3 ? rims : flesh, start + band * CupSides, CupSides);
+            }
+
+            mesh = new Mesh { name = "Tentacle skin and suckers", subMeshCount = 2 };
+            mesh.MarkDynamic();
+            mesh.vertices = vertices;
+            mesh.SetTriangles(flesh, 0);
+            mesh.SetTriangles(rims, 1);
+            skin.sharedMaterials = new[] { skin.sharedMaterial, suckerMaterial };
+            GetComponent<MeshFilter>().sharedMesh = mesh;
+        }
+
+        private static void StitchRing(List<int> triangles, int start, int sides)
+        {
+            for (int side = 0; side < sides; side++)
+            {
+                int current = start + side;
+                int next = start + (side + 1) % sides;
+                triangles.Add(current);
+                triangles.Add(next);
+                triangles.Add(current + sides);
+                triangles.Add(next);
+                triangles.Add(next + sides);
+                triangles.Add(current + sides);
+            }
+        }
+
+        private void OnDestroy()
+        {
+            if (mesh != null) Destroy(mesh);
+        }
+    }
+}

@@ -1,12 +1,14 @@
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.AI;
+using EchoSound.Sound;
 
 namespace EchoSound.Interaction
 {
     /// <summary>
     /// A sliding door that fills a doorway. While closed it blocks bodies and carves the NavMesh,
     /// so agents plan routes around it. Opening slides the panel sideways into the wall.
+    /// Emits audible SoundCues and acoustic propagation pulses into SoundBus.
     /// </summary>
     public sealed class Door : Interactable
     {
@@ -21,6 +23,26 @@ namespace EchoSound.Interaction
         [SerializeField] private bool startOpen;
         [Tooltip("A locked door cannot be used by hand; a mechanism such as DoorLock unlocks it.")]
         [SerializeField] private bool locked;
+
+        [Header("Door Audio & Acoustics")]
+        [Tooltip("Sound cue played when door starts opening.")]
+        public SoundCue openCue;
+
+        [Tooltip("Sound cue played when door starts closing.")]
+        public SoundCue closeCue;
+
+        [Tooltip("Sound cue played when door is blocked and cannot move.")]
+        public SoundCue blockedCue;
+
+        [Tooltip("Acoustic wave radius emitted to SoundBus for echolocation VFX and AI listeners.")]
+        [Min(1f)] public float acousticRadius = 14f;
+
+        [Header("Material Tuning")]
+        [Tooltip("The acoustic material kind of this door (Metal, Wood, Concrete, etc.). If Unmarked, auto-detected from panel material or AcousticSurface.")]
+        public AcousticMaterialKind materialKind = AcousticMaterialKind.Unmarked;
+
+        [Tooltip("Optional direct reference to an AcousticMaterial profile.")]
+        public AcousticMaterial acousticMaterial;
 
         private NavMeshObstacle obstacle;
         // 0 means closed, 1 means fully open.
@@ -54,15 +76,91 @@ namespace EchoSound.Interaction
             IsOpen = startOpen;
             openAmount = startOpen ? 1 : 0;
             ApplyOpenAmount();
+            EnsureDefaultCues();
+        }
+
+        /// <summary>
+        /// Resolves the effective acoustic material kind of the door.
+        /// </summary>
+        public AcousticMaterialKind GetEffectiveMaterialKind()
+        {
+            if (materialKind != AcousticMaterialKind.Unmarked)
+                return materialKind;
+
+            if (acousticMaterial != null && acousticMaterial.kind != AcousticMaterialKind.Unmarked)
+                return acousticMaterial.kind;
+
+            var surface = panel != null ? AcousticSurface.Find(panel) : AcousticSurface.Find(this);
+            if (surface != null && surface.profile != null && surface.profile.kind != AcousticMaterialKind.Unmarked)
+                return surface.profile.kind;
+
+            if (panel != null)
+            {
+                var renderer = panel.GetComponent<Renderer>();
+                if (renderer != null && renderer.sharedMaterial != null)
+                {
+                    string matName = renderer.sharedMaterial.name.ToLowerInvariant();
+                    if (matName.Contains("wood")) return AcousticMaterialKind.Wood;
+                    if (matName.Contains("metal") || matName.Contains("steel") || matName.Contains("iron")) return AcousticMaterialKind.Metal;
+                    if (matName.Contains("concrete") || matName.Contains("stone")) return AcousticMaterialKind.Concrete;
+                }
+            }
+
+            return AcousticMaterialKind.Metal;
+        }
+
+        /// <summary>
+        /// Ensures default door audio cues from Resources matching the door's material if not explicitly assigned in the Inspector.
+        /// </summary>
+        public void EnsureDefaultCues()
+        {
+            AcousticMaterialKind kind = GetEffectiveMaterialKind();
+            if (openCue == null)
+            {
+                openCue = LoadMaterialCue(kind, "Open");
+            }
+            if (closeCue == null)
+            {
+                closeCue = LoadMaterialCue(kind, "Close");
+            }
+            if (blockedCue == null)
+            {
+                blockedCue = LoadMaterialCue(kind, "Blocked");
+            }
+        }
+
+        private static SoundCue LoadMaterialCue(AcousticMaterialKind kind, string action)
+        {
+            string materialPrefix = kind == AcousticMaterialKind.Wood ? "Door_Wood_" : "Door_Metal_";
+            var cue = Resources.Load<SoundCue>($"Audio/Doors/{materialPrefix}{action}");
+            if (cue == null)
+            {
+                cue = Resources.Load<SoundCue>($"Audio/Doors/Door_{action}_Default");
+            }
+            return cue;
         }
 
         protected override bool CanPerform(InteractionAction action, out string problem)
         {
             bool open = action == InteractionAction.Open;
             problem = null;
-            if (locked) problem = "it is locked";
-            else if (IsOpen == open) problem = open ? "it is already open" : "it is already closed";
-            else if (!open && IsDoorwayBlocked()) problem = "something is standing in the doorway";
+            if (locked)
+            {
+                problem = "it is locked";
+            }
+            else if (IsOpen == open)
+            {
+                problem = open ? "it is already open" : "it is already closed";
+            }
+            else if (!open && IsDoorwayBlocked())
+            {
+                problem = "something is standing in the doorway";
+                EnsureDefaultCues();
+                if (blockedCue != null)
+                {
+                    AudioManager.Instance.Play(blockedCue, transform.position);
+                }
+            }
             return problem == null;
         }
 
@@ -70,6 +168,13 @@ namespace EchoSound.Interaction
         protected override void Perform(Interactor user, InteractionAction action)
         {
             IsOpen = action == InteractionAction.Open;
+            EnsureDefaultCues();
+            SoundCue cue = IsOpen ? openCue : closeCue;
+            if (cue != null)
+            {
+                AudioManager.Instance.Play(cue, transform.position);
+            }
+            SoundBus.Emit(transform.position, acousticRadius, 0.8f, SoundType.Interaction, gameObject);
         }
 
         /// <summary>
@@ -141,6 +246,16 @@ namespace EchoSound.Interaction
             door.useDistance = width * 0.5f + 1;
             door.startOpen = open;
             door.locked = locked;
+
+            if (material != null)
+            {
+                string matName = material.name.ToLowerInvariant();
+                if (matName.Contains("wood")) door.materialKind = AcousticMaterialKind.Wood;
+                else if (matName.Contains("concrete") || matName.Contains("stone")) door.materialKind = AcousticMaterialKind.Concrete;
+                else door.materialKind = AcousticMaterialKind.Metal;
+            }
+
+            door.EnsureDefaultCues();
             root.SetActive(true);
             return door;
         }

@@ -1,7 +1,9 @@
 using System.Collections.Generic;
+using System.Linq;
 using System.Text.RegularExpressions;
 using UnityEngine;
 using EchoSound.Interaction;
+using static EchoSound.Companion.CompanionPhrases;
 
 namespace EchoSound.Companion
 {
@@ -16,39 +18,152 @@ namespace EchoSound.Companion
             public Direction Side;
         }
 
-        private static readonly Regex Russian = new Regex(@"^(?:пожалуйста )?(открой|откройте|открою|закрой|закройте|закрою) (ближайшую |эту )?дверь(?: (передо мной|перед мной|впереди|за мной|позади меня|сзади|слева|справа|слева от меня|справа от меня))?(?: пожалуйста)?$");
-        private static readonly Regex English = new Regex(@"^(?:please )?(open|close) (?:the |this )?(nearest )?door(?: (in front of me|in front|behind me|on my left|on my right|to my left|to my right))?(?: please)?$");
-        private static readonly Regex Polish = new Regex(@"^(?:proszę |prosze )?(otwórz|otworz|zamknij) (najbliższe |najblizsze |te )?drzwi(?: (przede mną|przede mna|za mną|za mna|po lewej|po prawej))?(?: proszę| prosze)?$");
+        private const RegexOptions Options = RegexOptions.CultureInvariant;
+        private static readonly Regex[] Orders = { DoorOrder(English), DoorOrder(Polish) };
+        private static readonly Regex[] Questions = { DoorQuestion(English), DoorQuestion(Polish) };
+        private static readonly Regex[] OpenMany = { Bulk(English, true), Bulk(Polish, true) };
+        private static readonly Regex[] CloseMany = { Bulk(English, false), Bulk(Polish, false) };
+        private static readonly Regex DoorVerb = new Regex("^" + Any(book => book.Open.Concat(book.Close).ToArray()) + " ", Options);
+
+        private static string Sides(Phrasebook book) => Any(book, b => b.Front.Concat(b.Back).Concat(b.Left).Concat(b.Right).ToArray());
+        private static string Adjectives(Phrasebook book) => Any(book, b => b.LeftAdjective.Concat(b.RightAdjective).ToArray());
+
+        // "please open the nearest door", "close the door behind me", "otwórz lewe drzwi", "zamknij drzwi za mną".
+        private static Regex DoorOrder(Phrasebook book) => new Regex(
+            "^(?:" + Any(book, b => b.Please) + " )?"
+            + "(?:(?<open>" + Any(book, b => b.Open) + ")|(?<close>" + Any(book, b => b.Close) + ")) "
+            + "(?:" + Any(book, b => b.Determiner) + " )?"
+            + "(?:(?<nearest>" + Any(book, b => b.Nearest) + ") |(?<adjective>" + Adjectives(book) + ") )?"
+            + Any(book, b => b.Door)
+            + "(?: (?<side>" + Sides(book) + "))?"
+            + "(?: " + Any(book, b => b.Please) + ")?$", Options);
+
+        // "is the door on my left open", "czy lewe drzwi są zamknięte".
+        private static Regex DoorQuestion(Phrasebook book) => new Regex(
+            "^" + Any(book, b => b.DoorQuestion) + " "
+            + "(?:" + Any(book, b => b.Determiner) + " )?"
+            + "(?:(?<adjective>" + Adjectives(book) + ") )?"
+            + Any(book, b => b.Door)
+            + "(?: (?<side>" + Sides(book) + "))? "
+            + Any(book, b => b.DoorIsOpen.Concat(b.DoorIsClosed).ToArray()) + "$", Options);
+
+        // "open all the doors on the way", "close the nearby doors", "otwieraj drzwi po drodze", "pozamykaj drzwi".
+        private static Regex Bulk(Phrasebook book, bool open)
+        {
+            string verb = Any(book, b => open ? b.OpenAll : b.CloseAll);
+            string each = Any(book, b => open ? b.OpenEach : b.CloseEach);
+            string doors = Any(book, b => b.Doors);
+            string anyDoor = Any(book, b => b.Doors.Concat(b.Door).ToArray());
+            string adjective = Any(book, b => b.BulkAdjective);
+            string scope = Any(book, b => b.DoorScope);
+            string the = "(?:" + Any(book, b => b.Determiner) + " )?";
+            string target = "(?:" + Any(book, b => b.Quantifier) + " (?:" + adjective + " )?" + anyDoor + "(?: " + scope + ")?"
+                + "|" + the + adjective + " " + doors + "(?: " + scope + ")?"
+                + "|" + the + doors + " " + scope + ")";
+            return new Regex("^(?:" + Any(book, b => b.Please) + " )?"
+                + "(?:" + verb + " " + target + "|" + each + " " + the + doors + "(?: " + scope + ")?)"
+                + "(?: " + Any(book, b => b.Please) + ")?$", Options);
+        }
+
+        /// <summary>Whether a simplified clause asks to open or close several doors at once.</summary>
+        internal static bool IsBulk(string simplified, bool open) => (open ? OpenMany : CloseMany).Any(regex => regex.IsMatch(simplified));
+
+        internal static bool StartsWithDoorVerb(string folded) => DoorVerb.IsMatch(folded);
+
+        /// <summary>"Open all the doors" on its own, or together with "follow me" to open doors on the way.</summary>
+        public static bool TryParseOpenAll(string text, out bool whileFollowing)
+        {
+            whileFollowing = false;
+            if (!QuickCompanionCommand.TrySplit(text, out var clauses)) return false;
+            if (clauses.Count == 1 && clauses[0] == QuickCompanionCommand.Clause.OpenAll) return true;
+            if (clauses.Count == 2 && clauses.Contains(QuickCompanionCommand.Clause.Follow) && clauses.Contains(QuickCompanionCommand.Clause.OpenAll))
+            {
+                whileFollowing = true;
+                return true;
+            }
+            return false;
+        }
+
+        /// <summary>A question about one door's state. It reads the state and never operates the door.</summary>
+        public static bool TryParseStatus(string text, out Direction direction)
+        {
+            direction = Direction.Facing;
+            if (string.IsNullOrWhiteSpace(text) || CompanionLanguage.HasQuote(text)) return false;
+            string value = CompanionLanguage.Simplify(text);
+            foreach (Regex question in Questions)
+            {
+                Match match = question.Match(value);
+                if (!match.Success) continue;
+                return TryReadDirection(match, out direction);
+            }
+            return false;
+        }
 
         public static bool TryParse(string text, out Request request)
         {
             request = default;
-            if (string.IsNullOrWhiteSpace(text) || text.Contains("?")) return false;
-            string value = Regex.Replace(text.Trim().TrimEnd('.', '!', '…').ToLowerInvariant().Replace(',', ' '), @"\s+", " ").Trim();
-            Match match = Russian.Match(value);
-            if (!match.Success) match = English.Match(value);
-            if (!match.Success) match = Polish.Match(value);
-            if (!match.Success) return false;
-            string verb = match.Groups[1].Value;
-            request.Action = verb.StartsWith("откр") || verb == "open" || verb.StartsWith("otw") ? InteractionAction.Open : InteractionAction.Close;
-            request.Side = Direction.Facing;
-            string adjective = match.Groups[2].Value.Trim();
-            if (adjective == "ближайшую" || adjective == "nearest" || adjective == "najbliższe" || adjective == "najblizsze")
-                request.Side = Direction.Nearest;
-            string side = match.Groups[3].Value;
-            // Do not silently discard one of two different target constraints.
-            if (request.Side == Direction.Nearest && side.Length > 0) return false;
-            switch (side)
+            if (string.IsNullOrWhiteSpace(text) || text.Contains("?") || CompanionLanguage.HasQuote(text)) return false;
+            string value = CompanionLanguage.Simplify(text);
+            foreach (Regex order in Orders)
             {
-                case "передо мной": case "перед мной": case "впереди": case "in front of me": case "in front": case "przede mną": case "przede mna": request.Side = Direction.Front; break;
-                case "за мной": case "позади меня": case "сзади": case "behind me": case "za mną": case "za mna": request.Side = Direction.Back; break;
-                case "слева": case "слева от меня": case "on my left": case "to my left": case "po lewej": request.Side = Direction.Left; break;
-                case "справа": case "справа от меня": case "on my right": case "to my right": case "po prawej": request.Side = Direction.Right; break;
+                Match match = order.Match(value);
+                if (!match.Success) continue;
+                request.Action = match.Groups["open"].Success ? InteractionAction.Open : InteractionAction.Close;
+                // Do not silently discard one of two different target constraints.
+                if (match.Groups["nearest"].Success)
+                {
+                    if (match.Groups["side"].Success) return false;
+                    request.Side = Direction.Nearest;
+                    return true;
+                }
+                return TryReadDirection(match, out request.Side);
             }
+            return false;
+        }
+
+        private static bool TryReadDirection(Match match, out Direction direction)
+        {
+            direction = Direction.Facing;
+            Group side = match.Groups["side"], adjective = match.Groups["adjective"];
+            // "the left door on my right" names two places for one door.
+            if (side.Success && adjective.Success) return false;
+            if (side.Success) direction = ParseSide(side.Value);
+            else if (adjective.Success) direction = Contains(b => b.LeftAdjective, adjective.Value) ? Direction.Left : Direction.Right;
             return true;
         }
 
-        public static Door Resolve(IEnumerable<Interactable> perceived, Transform viewer, Request request, Door aimed, out Resolution resolution)
+        private static Direction ParseSide(string side)
+        {
+            if (Contains(b => b.Front, side)) return Direction.Front;
+            if (Contains(b => b.Back, side)) return Direction.Back;
+            if (Contains(b => b.Left, side)) return Direction.Left;
+            if (Contains(b => b.Right, side)) return Direction.Right;
+            return Direction.Facing;
+        }
+
+        private static readonly (Direction Side, Regex Words)[] SideWords =
+        {
+            (Direction.Front, Mention(b => b.Front)),
+            (Direction.Back, Mention(b => b.Back)),
+            (Direction.Left, Mention(b => b.Left)),
+            (Direction.Right, Mention(b => b.Right)),
+            (Direction.Left, new Regex(@"\b" + Any(b => b.LeftAdjective) + " " + Any(b => b.DoorMention) + @"\b", Options)),
+            (Direction.Right, new Regex(@"\b" + Any(b => b.RightAdjective) + " " + Any(b => b.DoorMention) + @"\b", Options)),
+            (Direction.Nearest, Mention(b => b.Nearest)),
+        };
+
+        private static Regex Mention(System.Func<Phrasebook, string[]> select) => new Regex(@"\b" + Any(select) + @"\b", Options);
+
+        /// <summary>Every distinct door direction named anywhere in a folded clause.</summary>
+        public static List<Direction> SidesMentioned(string folded)
+        {
+            var sides = new List<Direction>();
+            foreach (var (side, words) in SideWords)
+                if (!sides.Contains(side) && words.IsMatch(folded)) sides.Add(side);
+            return sides;
+        }
+
+        public static Door Resolve(IEnumerable<Interactable> perceived, Transform viewer, Request request, Door aimed, out Resolution resolution, bool readState = false)
         {
             resolution = Resolution.NoPlayer;
             if (viewer == null) return null;
@@ -59,7 +174,7 @@ namespace EchoSound.Companion
                 // An explicitly aimed door wins even if it already has the requested state.
                 if (request.Side == Direction.Facing && door == aimed)
                 {
-                    resolution = HasDesiredState(door, request) ? Resolution.AlreadyDone : Resolution.Found;
+                    resolution = !readState && HasDesiredState(door, request) ? Resolution.AlreadyDone : Resolution.Found;
                     return door;
                 }
                 if (MatchesDirection(viewer, door.transform.position, request.Side)) candidates.Add(door);
@@ -67,8 +182,11 @@ namespace EchoSound.Companion
             resolution = Resolution.Missing;
             if (candidates.Count == 0) return null;
             // Never choose an open door to open when a closed candidate fits the same description.
-            var actionable = candidates.FindAll(door => !HasDesiredState(door, request));
-            if (actionable.Count > 0) candidates = actionable;
+            if (!readState)
+            {
+                var actionable = candidates.FindAll(door => !HasDesiredState(door, request));
+                if (actionable.Count > 0) candidates = actionable;
+            }
             candidates.Sort((a, b) => Vector3.Distance(viewer.position, a.transform.position).CompareTo(Vector3.Distance(viewer.position, b.transform.position)));
             if (candidates.Count > 1)
             {
@@ -81,7 +199,7 @@ namespace EchoSound.Companion
                 }
             }
             Door selected = candidates[0];
-            resolution = HasDesiredState(selected, request) ? Resolution.AlreadyDone : Resolution.Found;
+            resolution = !readState && HasDesiredState(selected, request) ? Resolution.AlreadyDone : Resolution.Found;
             return selected;
         }
 

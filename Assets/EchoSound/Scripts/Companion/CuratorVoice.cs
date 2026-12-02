@@ -35,9 +35,11 @@ namespace EchoSound.Companion
         {
             if (PlayerPrefs.HasKey(LanguagePreference))
             {
+                // A saved language that is no longer supported falls back to the inspector setting.
                 int saved = PlayerPrefs.GetInt(LanguagePreference);
                 if (Enum.IsDefined(typeof(WhisperClient.SpeechLanguage), saved)) whisper.language = (WhisperClient.SpeechLanguage)saved;
             }
+            UpdateReplyLanguage(whisper.RecognitionLanguage);
         }
 
         public void SetLanguage(WhisperClient.SpeechLanguage selected)
@@ -45,6 +47,13 @@ namespace EchoSound.Companion
             whisper.language = selected;
             PlayerPrefs.SetInt(LanguagePreference, (int)selected);
             PlayerPrefs.Save();
+            UpdateReplyLanguage(whisper.RecognitionLanguage);
+        }
+
+        // Replies follow the player's words; the speech language decides when the words do not tell.
+        private static void UpdateReplyLanguage(string whisperLanguage)
+        {
+            if (CompanionLanguage.FromSpeech(whisperLanguage) is CompanionLanguage.Language language) CompanionLanguage.Preferred = language;
         }
 
         private void OnEnable()
@@ -101,6 +110,30 @@ namespace EchoSound.Companion
         {
             if (transcription != null) StopCoroutine(transcription);
             whisper.Cancel();
+            transcription = null;
+            if (mono == null || mono.Length == 0 || sampleRate < 8000 || sampleRate > 192000)
+            {
+                Failed?.Invoke("Invalid voice recording. Please try again.");
+                return;
+            }
+            double variance = 0, sum = 0;
+            foreach (float sample in mono)
+            {
+                if (float.IsNaN(sample) || float.IsInfinity(sample))
+                {
+                    Failed?.Invoke("Invalid voice recording. Please try again.");
+                    return;
+                }
+                sum += sample;
+                variance += sample * sample;
+            }
+            double mean = sum / mono.Length;
+            // Empty PTT and electrical DC must not become invented speech from the recognizer.
+            if (variance / mono.Length - mean * mean < 1e-8)
+            {
+                StatusChanged?.Invoke("");
+                return;
+            }
             transcription = StartCoroutine(Transcribe(mono, sampleRate));
         }
 
@@ -132,6 +165,7 @@ namespace EchoSound.Companion
                 yield break;
             }
             text = WhisperClient.CleanTranscript(text);
+            UpdateReplyLanguage(whisper.LastLanguage);
             if (text.Length > 0 && companion != null)
             {
                 companion.Command(text);

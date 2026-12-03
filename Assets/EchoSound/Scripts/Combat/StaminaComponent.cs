@@ -146,7 +146,7 @@ namespace EchoSound.Combat
 
             if (exhaustedAcousticRadius > 0f)
             {
-                SoundBus.Emit(transform.position, exhaustedAcousticRadius, 0.4f, SoundType.FootstepWalk, gameObject);
+                SoundBus.Emit(transform.position, exhaustedAcousticRadius, 0.4f, SoundType.Voice, gameObject);
             }
         }
     }

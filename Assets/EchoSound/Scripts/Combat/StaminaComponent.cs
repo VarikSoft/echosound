@@ -54,6 +54,7 @@ namespace EchoSound.Combat
 
         private float nextRegenTime;
         private float nextBreathingTime;
+        private AudioSource activeBreathingSource;
         private static SoundCue defaultBreathingCue;
 
         private void Awake()
@@ -137,14 +138,35 @@ namespace EchoSound.Combat
             {
                 nextBreathingTime = Time.time; // Trigger immediately
             }
+            else
+            {
+                StopBreathingAudio();
+            }
+        }
+
+        private void OnDisable()
+        {
+            StopBreathingAudio();
+        }
+
+        private void StopBreathingAudio()
+        {
+            if (activeBreathingSource != null)
+            {
+                if (activeBreathingSource.isPlaying)
+                {
+                    activeBreathingSource.Stop();
+                }
+                activeBreathingSource = null;
+            }
         }
 
         private void PlayExhaustedPulse()
         {
             EnsureDefaultAudio();
-            if (exhaustedBreathingCue != null)
+            if (exhaustedBreathingCue != null && (activeBreathingSource == null || !activeBreathingSource.isPlaying))
             {
-                AudioManager.Instance.Play(exhaustedBreathingCue, transform.position, transform);
+                activeBreathingSource = AudioManager.Instance.Play(exhaustedBreathingCue, transform.position, transform);
             }
 
             if (exhaustedAcousticRadius > 0f)

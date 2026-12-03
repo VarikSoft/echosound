@@ -42,8 +42,10 @@ namespace EchoSound.Combat
         [Min(1f)] public float stepWaveRadius = 12f;
         [Min(0.15f)] public float patrolWaveInterval = 0.7f;
         [Min(0.15f)] public float huntWaveInterval = 0.4f;
-        [Tooltip("3D footstep SoundCue played in sync with each red walk wave.")]
+        [Tooltip("3D footstep or click SoundCue played in sync with each red walk wave.")]
         public SoundCue stepCue;
+        [Tooltip("If true (e.g. Clicker), keeps emitting clicking waves even while standing still.")]
+        public bool emitWavesWhileIdle = false;
 
         [Header("Runtime State (Read-Only)")]
         [SerializeField] private State currentState = State.Patrol;
@@ -182,8 +184,12 @@ namespace EchoSound.Combat
                 if (sprinting && stamina != null) stamina.ConsumeSprint(Time.deltaTime);
                 EmitWalkWave();
             }
-            else if (currentState == State.Patrol && Time.time >= nextPatrolPickTime) PickNewPatrolPoint();
-            else if (currentState != State.Patrol && Time.time > stateExpireTime - huntTimeout * .5f) ReturnToPatrol();
+            else
+            {
+                if (emitWavesWhileIdle) EmitWalkWave();
+                if (currentState == State.Patrol && Time.time >= nextPatrolPickTime) PickNewPatrolPoint();
+                else if (currentState != State.Patrol && Time.time > stateExpireTime - huntTimeout * .5f) ReturnToPatrol();
+            }
         }
 
         private void EmitWalkWave()

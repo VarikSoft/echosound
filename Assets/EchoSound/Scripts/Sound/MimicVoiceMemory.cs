@@ -7,13 +7,14 @@ namespace EchoSound.Sound
     [RequireComponent(typeof(PushToTalkVoice)), DisallowMultipleComponent]
     public sealed class MimicVoiceMemory : MonoBehaviour
     {
-        private const float MaxSeconds = 2.8f;
+        private const float MaxSeconds = 5f;
         private const float LifetimeSeconds = 12f;
         private readonly List<float> samples = new List<float>();
         private PushToTalkVoice microphone;
-        private int rate, recordedId, voicedSamples;
+        private int rate, recordedId, voicedSamples, lastVoicedSample;
+        private int savedId, savedRate;
         private float expires;
-        private bool saved;
+        private float[] saved;
 
         private void OnEnable()
         {
@@ -31,14 +32,14 @@ namespace EchoSound.Sound
 
         private void Update()
         {
-            if (saved && Time.time >= expires) Forget();
+            if (saved != null && Time.time >= expires) ClearSavedPhrase();
         }
 
         private void Receive(float[] frames, int sampleRate, int channels)
         {
             if (recordedId != microphone.CaptureId)
             {
-                Forget();
+                ClearRecording();
                 recordedId = microphone.CaptureId;
             }
             if (!microphone.IsSpeaking && samples.Count == 0) return;
@@ -51,18 +52,23 @@ namespace EchoSound.Sound
                 for (int channel = 0; channel < channels; channel++) mono += frames[frame * channels + channel];
                 samples.Add(mono / channels);
             }
+            if (microphone.IsSpeaking) lastVoicedSample = samples.Count;
         }
 
         private void Finish(int id, bool released)
         {
             if (recordedId != id) return;
-            if (!released || rate == 0 || voicedSamples < rate * .17f)
+            if (released && rate > 0 && voicedSamples >= rate * .08f)
             {
-                Forget();
-                return;
+                ClearSavedPhrase();
+                savedId = id;
+                savedRate = rate;
+                int length = Mathf.Min(samples.Count, lastVoicedSample + rate / 8);
+                saved = new float[length];
+                samples.CopyTo(0, saved, 0, length);
+                expires = Time.time + LifetimeSeconds;
             }
-            saved = true;
-            expires = Time.time + LifetimeSeconds;
+            ClearRecording();
         }
 
         public bool IsRecording(int id) => microphone.IsRecording && microphone.CaptureId == id;
@@ -71,18 +77,31 @@ namespace EchoSound.Sound
         {
             phrase = null;
             sampleRate = 0;
-            if (!saved || recordedId != id || Time.time >= expires) return false;
-            phrase = samples.ToArray();
-            sampleRate = rate;
+            if (saved == null || savedId != id || Time.time >= expires) return false;
+            phrase = (float[])saved.Clone();
+            sampleRate = savedRate;
             return true;
         }
 
         public void Forget()
         {
+            ClearRecording();
+            ClearSavedPhrase();
+        }
+
+        private void ClearRecording()
+        {
             for (int index = 0; index < samples.Count; index++) samples[index] = 0f;
             samples.Clear();
             voicedSamples = 0;
-            saved = false;
+            lastVoicedSample = 0;
+        }
+
+        private void ClearSavedPhrase()
+        {
+            if (saved == null) return;
+            System.Array.Clear(saved, 0, saved.Length);
+            saved = null;
         }
     }
 }

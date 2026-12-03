@@ -52,6 +52,8 @@ namespace EchoSound.Generation
         [SerializeField, HideInInspector] private Transform generatedRoot;
         public GeneratedLevel Current { get; private set; }
         public event Action<GeneratedLevel> Generated;
+        private readonly LevelNavigation navigation = new LevelNavigation();
+        private float bakedRadius;
 
         public void Generate(int newSeed)
         {
@@ -87,11 +89,23 @@ namespace EchoSound.Generation
             }
 
             List<RoomTemplate> corridors = PlaceCorridors(graph, newSeed);
-            SpawnMonsters(placedRooms, graph, newSeed);
             Current = new GeneratedLevel(graph, placedRooms, corridors);
             Physics.SyncTransforms();
+            if (Application.isPlaying) EnsureNavigation(.32f);
+            SpawnMonsters(placedRooms, graph, newSeed);
             Generated?.Invoke(Current);
         }
+
+        public void EnsureNavigation(float radius)
+        {
+            if (Current == null || Mathf.Approximately(radius, bakedRadius)) return;
+            var rooms = new List<RoomTemplate>(Current.Rooms);
+            rooms.AddRange(Current.Corridors);
+            navigation.Bake(rooms, radius);
+            bakedRadius = radius;
+        }
+
+        private void OnDestroy() => navigation.Dispose();
 
         private void SpawnMonsters(List<RoomTemplate> placedRooms, RoomGraph graph, int layoutSeed)
         {
@@ -244,13 +258,15 @@ namespace EchoSound.Generation
                 Vector3 start = Layout.Position(graph.Nodes[first].Cell);
                 Vector2Int step = DoorLayout.Steps[side];
                 Vector3 direction = new Vector3(step.x, 0, step.y);
+                var arrangement = new System.Random(unchecked(layoutSeed * 971 + index * 257));
+                int ambushSegment = ambushLinks.Contains(index) ? arrangement.Next(1, count + 1) : 0;
+                bool mirror = arrangement.Next(2) == 1;
                 for (int segment = 1; segment <= count; segment++)
                 {
-                    // Reserve at most one module on any shared connection for an ambush.
-                    bool ambush = segment == (count + 1) / 2 && ambushLinks.Contains(index);
+                    bool ambush = segment == ambushSegment;
                     RoomTemplate corridor = CreateRoomInstance(ambush ? corridorAmbushPrefab : corridorPrefab);
                     corridor.transform.localPosition = start + direction * (catalog.roomSize * segment);
-                    corridor.transform.localRotation = Quaternion.Euler(0, side * 90, 0);
+                    corridor.transform.localRotation = Quaternion.Euler(0, side * 90 + (ambush && mirror ? 180 : 0), 0);
                     corridor.name = $"Corridor {first + 1:00}-{second + 1:00} / {segment}";
                     result.Add(corridor);
                 }
@@ -290,6 +306,8 @@ namespace EchoSound.Generation
 
         public void Clear()
         {
+            navigation.Dispose();
+            bakedRadius = 0f;
             if (generatedRoot != null)
             {
                 generatedRoot.gameObject.SetActive(false);

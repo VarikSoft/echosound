@@ -64,12 +64,19 @@ Shader "EchoSound/Echolocation"
                 float3 scene = tex2D(_MainTex, i.uv).rgb;
                 float luminance = dot(scene, float3(0.2126, 0.7152, 0.0722));
                 float fresnel = EchoFresnel(world, normal);
-                float surface = _EchoSurfaceTint * lerp(1, 0.6 + luminance * 0.4, _RevealTexture);
+                float surface = _EchoSurfaceTint;
                 float floorVisibility = EchoFloorVisibility(world,normal);
                 float3 result = echo * (surface + fresnel * _EchoFresnelIntensity + grid * _EchoGridIntensity + edge * _EchoEdgeIntensity) * floorVisibility;
                 // Contact favors object boundaries and shape rather than a glowing patch on the floor.
                 float contactShape = 0.10 + edge * 2.5 + fresnel * 0.65;
                 result += contact * contactShape * lerp(1,0.08,EchoFloorMask(world,normal));
+                // Use the surface's pigment and texture only where the sound actually reaches it.
+                float pressure = saturate(dot(echo + contact, float3(.32,.43,.25)) * 1.5);
+                float peak = max(scene.r,max(scene.g,scene.b));
+                float3 pigment = sqrt(saturate(scene / max(.11, peak)));
+                float reveal = _RevealTexture * smoothstep(.015,.25,peak);
+                result *= lerp(1, (.42 + .83 * luminance) * (.36 + .64 * pigment), reveal);
+                result += scene * (reveal * pressure * .78);
                 // Gentle exposure rolloff preserves color when several steps overlap.
                 result = EchoMaterialCue(result,world,normal,response);
                 result *= EchoCeilingVisibility(world,normal);

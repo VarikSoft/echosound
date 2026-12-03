@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using EchoSound.Interaction;
 using EchoSound.Puzzles;
 using EchoSound.Sound;
@@ -5,19 +6,26 @@ using UnityEngine;
 
 namespace EchoSound
 {
-    /// <summary>Standing over a floor trigger alerts a creature in a nearby drain.</summary>
+    /// <summary>A concealed creature may take a swipe when a player enters its reach.</summary>
     public sealed class TentacleTrap : MonoBehaviour
     {
         [SerializeField] private PressurePlate plate;
+        [SerializeField] private BoxCollider ambushArea;
         [SerializeField] private Signal cutoff;
         [SerializeField] private Transform drain;
         [SerializeField] private TentacleVisual tentacle;
+        [SerializeField] private TentacleVisual innerTendril;
         [SerializeField] private SoundCue warningCue;
         [SerializeField] private SoundCue grabCue;
+        [SerializeField] private SoundCue throatCue;
         [SerializeField, Min(0.1f)] private float windup = 0.32f;
         [SerializeField, Min(0.15f)] private float pullDuration = 1.05f;
         [SerializeField, Min(0.1f)] private float pullSpeed = 6f;
-        [SerializeField, Min(.15f)] private float swallowDuration = .44f;
+        [SerializeField, Min(.15f)] private float swallowDuration = 1.36f;
+        [SerializeField, Range(0, 1)] private float baseChance = .39f;
+        [SerializeField, Min(1f)] private float reach = 4.65f;
+
+        public bool DemonstrationMode { get; set; }
 
         private enum Phase { Waiting, Warning, Pulling, Swallowing, Retracting }
         private enum Attack { LowHook, Overhead, SideSweep }
@@ -25,7 +33,8 @@ namespace EchoSound
         private Phase phase;
         private FirstPersonPlayer victim;
         private float phaseStarted;
-        private float nextDrainNoise;
+        private readonly HashSet<FirstPersonPlayer> inside = new HashSet<FirstPersonPlayer>();
+        private float retryAt;
         private Vector3 releaseFocus;
         private float releaseExtension;
         private float releaseCurl;
@@ -33,10 +42,12 @@ namespace EchoSound
         private Attack attack;
         private int nextAttack;
         private Vector3 swallowFrom;
+        private int throatBeat;
         private float Bend => attack == Attack.LowHook ? -1f : 1f;
 
         private void FixedUpdate()
         {
+            inside.RemoveWhere(player => !CanCatch(player) || !InAmbushArea(player.transform.position));
             if (cutoff != null && cutoff.IsOn)
             {
                 if (phase is Phase.Warning or Phase.Pulling or Phase.Swallowing) Retract();
@@ -56,34 +67,49 @@ namespace EchoSound
 
         private void ListenForFootsteps()
         {
-            bool playerNearby = false;
             foreach (Interactor interactor in Interactor.Active)
             {
                 if (!interactor.TryGetComponent(out FirstPersonPlayer player) || !CanCatch(player)) continue;
-                Vector3 position = player.transform.position;
-                if (plate.ContainsFootPosition(position))
-                {
-                    victim = player;
-                    attack = (Attack)nextAttack;
-                    nextAttack = (nextAttack + 1) % 3;
-                    Begin(Phase.Warning);
-                    Emit(warningCue, 8f, 0.9f);
-                    return;
-                }
-                playerNearby |= (position - drain.position).sqrMagnitude <= 49f;
+                if (!InAmbushArea(player.transform.position) || !inside.Add(player)) continue;
+                if (!DemonstrationMode && (Time.time < retryAt || !RollFor(player) || !CanReach(player))) continue;
+                victim = player;
+                attack = (Attack)nextAttack;
+                nextAttack = (nextAttack + 1) % 3;
+                Begin(Phase.Warning);
+                EmitAt(drain.position, warningCue, 7f, DemonstrationMode ? .85f : .52f);
+                return;
             }
+        }
 
-            if (playerNearby && Time.time >= nextDrainNoise)
-            {
-                nextDrainNoise = Time.time + 8f;
-                Emit(warningCue, 6f, 0.45f);
-            }
+        private bool RollFor(FirstPersonPlayer player)
+        {
+            float chance = player.IsCrouching ? baseChance * .31f : baseChance;
+            if (!player.IsCrouching && player.PlanarSpeed > 5.3f) chance *= 1.48f;
+            return Random.value < Mathf.Clamp01(chance);
+        }
+
+        private bool InAmbushArea(Vector3 position)
+        {
+            if (ambushArea == null) return plate != null && plate.ContainsFootPosition(position);
+            Vector3 local = ambushArea.transform.InverseTransformPoint(position) - ambushArea.center;
+            Vector3 half = ambushArea.size * .5f;
+            return Mathf.Abs(local.x) <= half.x && Mathf.Abs(local.y) <= half.y && Mathf.Abs(local.z) <= half.z;
+        }
+
+        private bool CanReach(FirstPersonPlayer player)
+        {
+            Vector3 start = drain.position - drain.right * .47f;
+            Vector3 target = player.transform.position + Vector3.up * .86f;
+            if ((target - start).sqrMagnitude > reach * reach) return false;
+            return !Physics.Linecast(start, target, out RaycastHit hit, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore) ||
+                hit.transform.IsChildOf(player.transform);
         }
 
         private void Warn()
         {
-            float progress = Mathf.Clamp01((Time.time - phaseStarted) / windup);
-            if (!CanCatch(victim) || !plate.ContainsFootPosition(victim.transform.position))
+            float anticipation = DemonstrationMode ? windup : windup * (attack == Attack.Overhead ? .87f : .70f);
+            float progress = Mathf.Clamp01((Time.time - phaseStarted) / anticipation);
+            if (!CanCatch(victim) || !(DemonstrationMode ? InAmbushArea(victim.transform.position) : CanReach(victim)))
             {
                 Retract();
                 return;
@@ -127,7 +153,7 @@ namespace EchoSound
                 return;
             }
             Vector3 destination = drain.position - drain.right * .43f - Vector3.up * .55f;
-            if (!victim.PullToward(this, destination, pullSpeed))
+            if (!victim.PullToward(this, destination, pullSpeed, Time.fixedDeltaTime))
             {
                 Retract();
                 return;
@@ -146,7 +172,8 @@ namespace EchoSound
             }
             swallowFrom = victim.transform.position;
             Begin(Phase.Swallowing);
-            Emit(warningCue, 7f, .65f);
+            throatBeat = 0;
+            SoundInside(.55f, 1.1f);
         }
 
         private void Swallow()
@@ -158,17 +185,34 @@ namespace EchoSound
             }
             float progress = Mathf.Clamp01((Time.time - phaseStarted) / swallowDuration);
             Vector3 lip = drain.position - drain.right * .28f - Vector3.up * .42f;
-            Vector3 inside = drain.position + drain.right * 1.24f - Vector3.up * .40f;
-            float advance = Mathf.SmoothStep(0f, 1f, progress);
-            Vector3 position = Vector3.Lerp(Vector3.Lerp(swallowFrom, lip, advance), Vector3.Lerp(lip, inside, advance), advance);
-            if (!victim.PushIntoDrain(this, position, drain.position + drain.right * 2.1f, progress))
+            Vector3 inside = drain.position + drain.right * 1.68f - Vector3.up * .39f;
+            float squeeze = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.34f, .68f, progress));
+            float finish = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.69f, 1f, progress));
+            Vector3 atLip = Vector3.Lerp(swallowFrom, lip, Mathf.SmoothStep(0f, 1f, progress / .34f));
+            Vector3 position = Vector3.Lerp(atLip, inside, .62f * squeeze + .38f * finish);
+            Vector3 side = Vector3.Cross(Vector3.up, drain.right);
+            position += side * Bend * (.11f * Mathf.Sin(progress * Mathf.PI * 4f) * Mathf.Sin(progress * Mathf.PI));
+            if (!victim.PushIntoDrain(this, position, drain.position + drain.right * 2.65f, progress))
             {
                 Retract();
                 return;
             }
 
             Vector3 grip = victim.transform.position + Vector3.up * Mathf.Lerp(1.10f, .32f, progress);
-            tentacle.Reach(grip, Mathf.Lerp(1f, .3f, progress), 1f, Bend);
+            tentacle.Reach(grip, Mathf.Lerp(1f, .48f, progress), .88f + .12f * finish, Bend);
+            if (innerTendril != null)
+                innerTendril.Reach(position + Vector3.up * .17f + side * .24f,
+                    Mathf.Sin(progress * Mathf.PI) * .85f, .65f + .35f * squeeze, -Bend);
+            if (throatBeat == 0 && progress >= .34f)
+            {
+                throatBeat++;
+                SoundInside(1.82f, 1.25f);
+            }
+            if (throatBeat == 1 && progress >= .67f)
+            {
+                throatBeat++;
+                SoundInside(2.42f, 1.4f);
+            }
             if (progress < 1f) return;
 
             // A capture finishes through the usual death event, even during damage invulnerability.
@@ -184,6 +228,8 @@ namespace EchoSound
             releaseFocus = tentacle.Focus;
             releaseExtension = tentacle.Extension;
             releaseCurl = tentacle.Curl;
+            retryAt = Time.time + 4f;
+            HideInnerTendril();
             ReleaseVictim();
             Begin(Phase.Retracting);
         }
@@ -209,8 +255,21 @@ namespace EchoSound
         {
             ReleaseVictim();
             phase = Phase.Waiting;
-            nextDrainNoise = 0f;
+            retryAt = 0f;
+            inside.Clear();
             if (tentacle != null) tentacle.Reach(tentacle.transform.position, 0f, 0f, Bend);
+            HideInnerTendril();
+        }
+
+        private void HideInnerTendril()
+        {
+            if (innerTendril != null) innerTendril.Reach(innerTendril.transform.position, 0f, 0f, -Bend);
+        }
+
+        private void SoundInside(float depth, float intensity)
+        {
+            Vector3 origin = drain.position + drain.right * depth;
+            EmitAt(origin, throatCue != null ? throatCue : warningCue, 7f, intensity);
         }
 
         private void Begin(Phase next)
@@ -218,8 +277,6 @@ namespace EchoSound
             phase = next;
             phaseStarted = Time.time;
         }
-
-        private void Emit(SoundCue cue, float radius, float intensity) => EmitAt(drain.position, cue, radius, intensity);
 
         private void EmitAt(Vector3 position, SoundCue cue, float radius, float intensity)
         {

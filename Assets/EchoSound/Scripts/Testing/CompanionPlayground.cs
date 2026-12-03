@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.AI;
 using EchoSound.Companion;
@@ -24,9 +23,6 @@ namespace EchoSound.Testing
         [Tooltip("Keep equal to the companion's NavMeshAgent radius. Pit walkways are 1.6 m wide.")]
         [Min(0.1f)] public float agentRadius = 0.3f;
 
-        private NavMeshData navMeshData;
-        private NavMeshDataInstance navMesh;
-
         private void OnEnable()
         {
             if (generator != null) generator.Generated += PrepareLevel;
@@ -35,12 +31,11 @@ namespace EchoSound.Testing
         private void OnDisable()
         {
             if (generator != null) generator.Generated -= PrepareLevel;
-            if (navMesh.valid) navMesh.Remove();
         }
 
         private void PrepareLevel(GeneratedLevel level)
         {
-            BakeNavMesh(level);
+            generator.EnsureNavigation(agentRadius);
             // Doors appear after baking: a closed door carves the NavMesh instead of being baked in as a wall.
             SpawnDoors(level);
             NameRoomObjects(level);
@@ -51,30 +46,6 @@ namespace EchoSound.Testing
                 companion.ResetConversation();
                 companion.Body.Place(FindPlaceBesideSpawn(level.Spawn));
             }
-        }
-
-        private void BakeNavMesh(GeneratedLevel level)
-        {
-            if (navMesh.valid) navMesh.Remove();
-            if (navMeshData != null) Destroy(navMeshData);
-
-            // Only room geometry is collected: the player and the companion are not children of the generator.
-            var sources = new List<NavMeshBuildSource>();
-            NavMeshBuilder.CollectSources(generator.transform, ~0, NavMeshCollectGeometry.PhysicsColliders, 0,
-                new List<NavMeshBuildMarkup>(), sources);
-
-            float roomSize = generator.catalog.roomSize;
-            var bounds = new Bounds(level.Spawn, Vector3.zero);
-            foreach (RoomTemplate room in level.Rooms)
-            {
-                // Tall enough to include pit bottoms.
-                bounds.Encapsulate(new Bounds(room.transform.position, new Vector3(roomSize, 24, roomSize)));
-            }
-
-            NavMeshBuildSettings settings = NavMesh.GetSettingsByID(0);
-            settings.agentRadius = agentRadius;
-            navMeshData = NavMeshBuilder.BuildNavMeshData(settings, sources, bounds, Vector3.zero, Quaternion.identity);
-            navMesh = NavMesh.AddNavMeshData(navMeshData);
         }
 
         private void SpawnDoors(GeneratedLevel level)

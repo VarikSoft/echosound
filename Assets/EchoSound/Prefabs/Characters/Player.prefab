@@ -20,6 +20,7 @@ GameObject:
   - component: {fileID: 1100000000000000016}
   - component: {fileID: 1100000000000000017}
   - component: {fileID: 1100000000000000018}
+  - component: {fileID: 419045604320615057}
   m_Layer: 0
   m_Name: Player
   m_TagString: Untagged
@@ -384,3 +385,15 @@ Animator:
   m_CorrespondingSourceObject: {fileID: 893919234223478909, guid: 9cb2e5e90641f7b4baa0cedb3a9da1b3, type: 3}
   m_PrefabInstance: {fileID: 1100000000000000020}
   m_PrefabAsset: {fileID: 0}
+--- !u!114 &419045604320615057
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1100000000000000001}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5b98910f5a1937749ad09470007581ca, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: EchoSound.Sound::EchoSound.Sound.MimicVoiceMemory

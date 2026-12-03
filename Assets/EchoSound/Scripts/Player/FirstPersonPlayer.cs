@@ -9,7 +9,7 @@ namespace EchoSound
     /// <summary>Player controls, sound emission, and camera echolocation integration.</summary>
     [RequireComponent(typeof(CharacterController))]
     [RequireComponent(typeof(PlayerSoundEmitter))]
-    public sealed class FirstPersonPlayer : MonoBehaviour
+    public sealed class FirstPersonPlayer : MonoBehaviour, ICreatureGrabTarget
     {
         [Header("Movement")]
         public float crouchSpeed = 1.6f;
@@ -46,7 +46,7 @@ namespace EchoSound
         private float standingHeight;
         private float standingCenterY;
         private float standingCameraY;
-        private TentacleTrap grabber;
+        private MonoBehaviour grabber;
         private float grabStarted;
         private float grabRoll;
         private Vector3 grabVelocity;
@@ -59,6 +59,7 @@ namespace EchoSound
         private bool captureCamera;
 
         public bool IsCrouching { get; private set; }
+        public float PlanarSpeed => Vector3.ProjectOnPlane(controller.velocity, Vector3.up).magnitude;
         public StaminaComponent Stamina => stamina != null ? stamina : (stamina = GetComponent<StaminaComponent>());
         public HealthComponent Health => health != null ? health : (health = GetComponent<HealthComponent>());
 
@@ -110,6 +111,10 @@ namespace EchoSound
             if (voice == null) voice = gameObject.AddComponent<PushToTalkVoice>();
             if (voice.mouth == null) voice.mouth = view.transform;
 
+            // Scene-local players as well as the shared prefab can give a nearby mimic a phrase.
+            if (TryGetComponent(out PushToTalkVoice _) && !TryGetComponent(out MimicVoiceMemory _))
+                gameObject.AddComponent<MimicVoiceMemory>();
+
             // Ensure Echolocation effect is active on the player's view camera
             if (view.GetComponent<EcholocationEffect>() == null)
             {
@@ -156,7 +161,8 @@ namespace EchoSound
             // Lower the player's view before it crosses the lip of the opening.
             float lower = Mathf.SmoothStep(0f, 1f, throatProgress / .36f);
             Vector3 eye = grabViewPosition;
-            eye.x += grabRoll * impact * .075f;
+            float squeeze = Mathf.Sin(throatProgress * Mathf.PI * 4f) * Mathf.Sin(throatProgress * Mathf.PI);
+            eye.x += grabRoll * impact * .075f + squeeze * .07f;
             eye.y = Mathf.Lerp(eye.y - Mathf.Abs(impact) * .10f, .43f, lower);
             view.transform.localPosition = eye;
 
@@ -164,17 +170,17 @@ namespace EchoSound
             if (direction.sqrMagnitude < .001f) return;
             Quaternion look = Quaternion.LookRotation(direction, Vector3.up);
             float turn = Mathf.SmoothStep(0f, 1f, elapsed / .29f);
-            float roll = grabRoll * (impact * 18f + lower * 11f);
+            float roll = grabRoll * (impact * 18f + lower * 11f) + squeeze * 9f;
             view.transform.rotation = Quaternion.Slerp(grabViewRotation, look, turn) * Quaternion.Euler(0, 0, roll);
         }
 
         private void OnGUI()
         {
-            if (Event.current.type != EventType.Repaint || throatProgress <= .36f) return;
+            if (Event.current.type != EventType.Repaint || throatProgress <= .84f) return;
             Color previous = GUI.color;
             int depth = GUI.depth;
             GUI.depth = 100;
-            GUI.color = new Color(0, 0, 0, Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.36f, .91f, throatProgress)));
+            GUI.color = new Color(0, 0, 0, Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.84f, 1f, throatProgress)));
             GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), Texture2D.whiteTexture);
             GUI.color = previous;
             GUI.depth = depth;
@@ -298,10 +304,10 @@ namespace EchoSound
             if (avatar != null) avatar.ResetMotion();
         }
 
-        internal bool TryGrab(TentacleTrap trap, Vector3 launchVelocity, Vector3 lookAt, float roll)
+        public bool TryGrab(MonoBehaviour owner, Vector3 launchVelocity, Vector3 lookAt, float roll)
         {
             if (grabber != null || !isActiveAndEnabled || !controller.enabled || !Health || !Health.IsAlive) return false;
-            grabber = trap;
+            grabber = owner;
             grabStarted = Time.time;
             grabVelocity = Vector3.ClampMagnitude(controller.velocity * .35f, 2.4f) + launchVelocity;
             grabLookAt = lookAt;
@@ -313,10 +319,9 @@ namespace EchoSound
             return true;
         }
 
-        internal bool PullToward(TentacleTrap trap, Vector3 destination, float speed)
+        public bool PullToward(MonoBehaviour owner, Vector3 destination, float speed, float dt)
         {
-            if (!IsHeldBy(trap) || !controller.enabled) return false;
-            float dt = Time.fixedDeltaTime;
+            if (!IsHeldBy(owner) || !controller.enabled) return false;
             Vector3 planar = Vector3.ProjectOnPlane(grabVelocity, Vector3.up);
             Vector3 wanted = Vector3.ClampMagnitude(Vector3.ProjectOnPlane(destination - transform.position, Vector3.up) * 7f, speed);
             planar = Vector3.MoveTowards(planar, wanted, 19f * dt);
@@ -346,11 +351,12 @@ namespace EchoSound
             return true;
         }
 
-        private bool IsHeldBy(TentacleTrap trap) => grabber == trap && isActiveAndEnabled && Health != null && Health.IsAlive;
+        private bool IsHeldBy(MonoBehaviour owner) => owner != null && grabber == owner &&
+            isActiveAndEnabled && Health != null && Health.IsAlive;
 
-        internal void ReleaseGrab(TentacleTrap trap)
+        public void ReleaseGrab(MonoBehaviour owner)
         {
-            if (grabber != trap) return;
+            if (grabber != owner) return;
             grabber = null;
             if (Health == null || !Health.IsAlive) return;
             if (insideDrain)

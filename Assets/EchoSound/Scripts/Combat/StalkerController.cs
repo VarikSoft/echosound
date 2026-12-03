@@ -9,7 +9,7 @@ namespace EchoSound.Combat
     /// Accumulates sound wave hits (4-5 hits) to pinpoint the player's last wave position and hunt there.
     /// Cannot detect or kill a completely silent player.
     /// </summary>
-    [RequireComponent(typeof(MonsterStats))]
+    [RequireComponent(typeof(MonsterStats), typeof(CharacterController))]
     [AddComponentMenu("EchoSound/Combat/Stalker Controller")]
     public class StalkerController : MonoBehaviour, ISoundListener
     {
@@ -36,7 +36,6 @@ namespace EchoSound.Combat
         [Min(0.1f)] public float huntSpeed = 4.8f;
         [Min(0.1f)] public float turnSpeed = 7f;
         [Min(2f)] public float patrolRadius = 10f;
-        [Min(0.5f)] public float obstacleCheckDistance = 1.1f;
 
         [Header("Red Echolocation Waves (Enemy Footsteps)")]
         [Tooltip("Radius of red SoundType.Enemy waves emitted as the monster walks.")]
@@ -58,7 +57,7 @@ namespace EchoSound.Combat
 
         private MonsterStats stats;
         private StaminaComponent stamina;
-        private CharacterController controller;
+        private CreatureLocomotion legs;
 
         private Vector3 spawnOrigin;
         private Vector3 targetPosition;
@@ -73,7 +72,7 @@ namespace EchoSound.Combat
         {
             stats = GetComponent<MonsterStats>();
             stamina = GetComponent<StaminaComponent>();
-            controller = GetComponent<CharacterController>();
+            legs = new CreatureLocomotion(GetComponent<CharacterController>());
             if (stepCue == null) stepCue = Resources.Load<SoundCue>("Audio/Monsters/Stalker_Footstep");
             spawnOrigin = transform.position;
             PickNewPatrolPoint();
@@ -160,7 +159,10 @@ namespace EchoSound.Combat
             if (currentState == State.Hunt && targetDamageable != null && targetDamageable.IsAlive && targetTransform != null)
             {
                 float distToLastSound = Vector3.Distance(targetTransform.position, targetPosition);
-                if (distToLastSound <= stats.attackRange + 1.0f && stats.CanAttack(targetTransform.position))
+                if (distToLastSound <= stats.attackRange + 1.0f && stats.CanAttack(targetTransform.position) &&
+                    (!Physics.Linecast(transform.position + Vector3.up, targetTransform.position + Vector3.up,
+                        out RaycastHit obstruction, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore) ||
+                     obstruction.transform.IsChildOf(targetTransform)))
                 {
                     stats.TryAttack(targetDamageable);
                 }
@@ -171,74 +173,17 @@ namespace EchoSound.Combat
 
         private void UpdateMovement()
         {
-            Vector3 toTarget = targetPosition - transform.position;
-            toTarget.y = 0f;
-            float sqrDist = toTarget.sqrMagnitude;
-
             float stopDist = currentState == State.Patrol ? 0.7f : Mathf.Max(0.5f, stats.attackRange * 0.7f);
-            if (sqrDist <= stopDist * stopDist)
-            {
-                if (currentState == State.Patrol)
-                {
-                    if (Time.time >= nextPatrolPickTime)
-                    {
-                        PickNewPatrolPoint();
-                    }
-                }
-                else
-                {
-                    // Reached the last heard wave position; wait until stateExpireTime then return to patrol
-                    if (Time.time > stateExpireTime - (huntTimeout * 0.5f))
-                    {
-                        ReturnToPatrol();
-                    }
-                }
-                return;
-            }
-
-            Vector3 dir = toTarget.normalized;
-
-            // Simple obstacle avoidance while patrolling so monster doesn't get stuck on walls
-            if (currentState == State.Patrol && Physics.Raycast(transform.position + Vector3.up * 0.6f, dir, obstacleCheckDistance))
-            {
-                PickNewPatrolPoint();
-                return;
-            }
-
-            Quaternion targetRot = Quaternion.LookRotation(dir);
-            transform.rotation = Quaternion.Slerp(transform.rotation, targetRot, turnSpeed * Time.deltaTime);
-
+            bool sprinting = currentState == State.Hunt && (stamina == null || stamina.CanSprint);
             float speed = patrolSpeed;
-            if (currentState == State.Investigate)
+            if (currentState != State.Patrol) speed = sprinting ? huntSpeed : investigateSpeed;
+            if (legs.Travel(targetPosition, stopDist, speed, turnSpeed))
             {
-                speed = investigateSpeed;
+                if (sprinting && stamina != null) stamina.ConsumeSprint(Time.deltaTime);
+                EmitWalkWave();
             }
-            else if (currentState == State.Hunt)
-            {
-                bool canSprint = stamina == null || stamina.CanSprint;
-                if (canSprint)
-                {
-                    speed = huntSpeed;
-                    if (stamina != null) stamina.ConsumeSprint(Time.deltaTime);
-                }
-                else
-                {
-                    speed = investigateSpeed;
-                }
-            }
-
-            Vector3 motion = dir * speed * Time.deltaTime;
-            if (controller != null && controller.enabled)
-            {
-                motion.y = -9.81f * Time.deltaTime;
-                controller.Move(motion);
-            }
-            else
-            {
-                transform.position += motion;
-            }
-
-            EmitWalkWave();
+            else if (currentState == State.Patrol && Time.time >= nextPatrolPickTime) PickNewPatrolPoint();
+            else if (currentState != State.Patrol && Time.time > stateExpireTime - huntTimeout * .5f) ReturnToPatrol();
         }
 
         private void EmitWalkWave()
@@ -257,9 +202,9 @@ namespace EchoSound.Combat
 
         private void PickNewPatrolPoint()
         {
-            Vector2 randomCircle = Random.insideUnitCircle * patrolRadius;
-            targetPosition = spawnOrigin + new Vector3(randomCircle.x, 0f, randomCircle.y);
-            nextPatrolPickTime = Time.time + Random.Range(2f, 5f);
+            targetPosition = legs.PickPatrolPoint(spawnOrigin, patrolRadius);
+            nextPatrolPickTime = Time.time + Random.Range(.9f, 2.4f);
+            legs.ResetPath();
         }
 
         private void ReturnToPatrol()

@@ -10,7 +10,7 @@ namespace EchoSound
         [SerializeField] private Material suckerMaterial;
 
         private const int Rings = 43;
-        private const int Sides = 16;
+        private const int Sides = 22;
         private const int ArmRings = 27;
         private const int CupPairs = 14;
         private const int CupSides = 12;
@@ -61,15 +61,18 @@ namespace EchoSound
             float coilRadius = Mathf.Lerp(.10f, .44f, Extension);
             float sweep = Mathf.Lerp(.42f, 5.3f, Curl);
             Vector3 join = focus + radial * coilRadius - forward * (.18f * (1f - Curl));
-            Vector3 shoulder = join * .28f + Vector3.up * (.78f * Extension) - side * (.48f * Extension);
+            Vector3 shoulder = join * .28f + Vector3.up * (.63f * Extension) - side * (.48f * Extension);
             Vector3 elbow = join - forward * Mathf.Max(.12f, join.magnitude * .30f);
 
             for (int ring = 0; ring < ArmRings; ring++)
             {
                 float t = ring / (ArmRings - 1f);
                 float back = 1f - t;
-                float wave = Mathf.Sin(t * Mathf.PI) * Mathf.Sin(time * 12f - t * 9f) * .19f * Extension;
-                centres[ring] = 3f * back * back * t * shoulder + 3f * back * t * t * elbow + t * t * t * join + side * wave;
+                float envelope = Mathf.Sin(t * Mathf.PI);
+                float wave = Mathf.Sin(time * 11f - t * 10f) * envelope * .17f * Extension;
+                float flex = Mathf.Sin(time * 7f - t * 15f) * envelope * .09f * Extension;
+                centres[ring] = 3f * back * back * t * shoulder + 3f * back * t * t * elbow + t * t * t * join +
+                    side * wave + Vector3.up * flex;
             }
 
             for (int ring = ArmRings; ring < Rings; ring++)
@@ -106,7 +109,8 @@ namespace EchoSound
                 for (int sideIndex = 0; sideIndex < Sides; sideIndex++)
                 {
                     float angle = sideIndex * Mathf.PI * 2f / Sides;
-                    vertices[ring * Sides + sideIndex] = centres[ring] + radius *
+                    float ridge = 1f + Mathf.Cos(angle * 4f + t * 9f) * .045f + Mathf.Sin(t * 48f - time * 5f) * .035f;
+                    vertices[ring * Sides + sideIndex] = centres[ring] + radius * ridge *
                         (Mathf.Cos(angle) * .86f * belly + Mathf.Sin(angle) * across);
                 }
             }
@@ -159,6 +163,15 @@ namespace EchoSound
             mesh = new Mesh { name = "Tentacle skin and suckers", subMeshCount = 2 };
             mesh.MarkDynamic();
             mesh.vertices = vertices;
+            var pigment = new Color[vertices.Length];
+            for (int ring = 0; ring < Rings; ring++)
+            for (int side = 0; side < Sides; side++)
+                pigment[ring * Sides + side] = new Color(.5f + .5f * Mathf.Cos(side * Mathf.PI * 2f / Sides), 0f, 0f);
+            for (int cup = 0; cup < CupPairs * 2; cup++)
+            for (int band = 0; band < CupBands; band++)
+            for (int side = 0; side < CupSides; side++)
+                pigment[Rings * Sides + (cup * CupBands + band) * CupSides + side] = new Color(band < 3 ? 1f : .26f, 0f, 0f);
+            mesh.colors = pigment;
             mesh.SetTriangles(flesh, 0);
             mesh.SetTriangles(rims, 1);
             skin.sharedMaterials = new[] { skin.sharedMaterial, suckerMaterial };

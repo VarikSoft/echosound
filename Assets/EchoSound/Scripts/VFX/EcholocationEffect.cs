@@ -22,7 +22,7 @@ namespace EchoSound.VFX
 
         [Tooltip("Subtle material detail under the source-colored emissive scan.")]
         [Range(0f, 1f)]
-        public float revealOriginalTexture = 0.1f;
+        public float revealOriginalTexture = 0.46f;
 
         [Range(0f, 1f)] public float bloomStrength = 0.12f;
 

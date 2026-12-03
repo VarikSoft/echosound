@@ -3,7 +3,7 @@ using UnityEditor.SceneManagement;
 
 namespace EchoSound.Editor
 {
-    /// <summary>Shortcuts for opening the two authoring and testing scenes.</summary>
+    /// <summary>Shortcuts for opening authoring and testing scenes.</summary>
     public static class GenerationTools
     {
         [MenuItem("EchoSound/Hide ceilings in Scene view")]
@@ -43,6 +43,9 @@ namespace EchoSound.Editor
 
         [MenuItem("EchoSound/Open tentacle test")]
         public static void OpenTentacleTest() => OpenScene("Assets/EchoSound/Scenes/TentacleTest.unity");
+
+        [MenuItem("EchoSound/Open room secrets test")]
+        public static void OpenRoomSecrets() => OpenScene("Assets/EchoSound/Scenes/RoomSecrets.unity");
 
         private static void OpenScene(string path)
         {

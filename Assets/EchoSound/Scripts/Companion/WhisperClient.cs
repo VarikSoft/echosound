@@ -122,7 +122,7 @@ namespace EchoSound.Companion
             return padded;
         }
 
-        private IEnumerator Send(byte[] wav, string language, int audioContext, bool reportLanguage, Action<JObject> onReply, Action<string> onError)
+        public static List<IMultipartFormSection> CreateForm(byte[] wav, string language, int audioContext, bool reportLanguage)
         {
             var form = new List<IMultipartFormSection>
             {
@@ -134,12 +134,19 @@ namespace EchoSound.Companion
                 new MultipartFormDataSection("beam_size", "1"),
                 new MultipartFormDataSection("no_timestamps", "true"),
                 new MultipartFormDataSection("token_timestamps", "false"),
-                new MultipartFormDataSection("audio_ctx", audioContext.ToString(System.Globalization.CultureInfo.InvariantCulture)),
-                // Recognition vocabulary, not an instruction to convert uncertain audio into a command.
-                new MultipartFormDataSection("prompt", LanguageHint(language)),
-                new MultipartFormFileSection("file", wav, "phrase.wav", "audio/wav")
+                new MultipartFormDataSection("audio_ctx", audioContext.ToString(System.Globalization.CultureInfo.InvariantCulture))
             };
-            UnityWebRequest web = UnityWebRequest.Post(url, form);
+            // Recognition vocabulary, not an instruction to convert uncertain audio into a command.
+            // Auto has no hint, and Unity rejects an empty form field, so the field is left out.
+            string hint = LanguageHint(language);
+            if (hint.Length > 0) form.Add(new MultipartFormDataSection("prompt", hint));
+            form.Add(new MultipartFormFileSection("file", wav, "phrase.wav", "audio/wav"));
+            return form;
+        }
+
+        private IEnumerator Send(byte[] wav, string language, int audioContext, bool reportLanguage, Action<JObject> onReply, Action<string> onError)
+        {
+            UnityWebRequest web = UnityWebRequest.Post(url, CreateForm(wav, language, audioContext, reportLanguage));
             web.timeout = timeoutSeconds;
             pending = web;
 

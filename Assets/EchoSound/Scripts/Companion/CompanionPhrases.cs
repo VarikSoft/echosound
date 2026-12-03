@@ -26,7 +26,10 @@ namespace EchoSound.Companion
 
             // A single door: verbs of complete orders, nouns and the words that pick the door.
             public string[] Open, Close, Door, DoorMention, Determiner, Nearest;
+            // Sides are the companion's ("on the left", "on your left"), and so are the adjectives ("the left door").
+            // Only sides the player names as their own ("on my left", "behind me") are the player's.
             public string[] Front, Back, Left, Right, LeftAdjective, RightAdjective;
+            public string[] PlayerFront, PlayerBack, PlayerLeft, PlayerRight;
             public string[] DoorQuestion, DoorIsOpen, DoorIsClosed;
 
             // Several doors at once: "open all the doors on the way". Doors is plural; a scope word alone
@@ -73,12 +76,16 @@ namespace EchoSound.Companion
             DoorMention = new[] { "door", "doors", "doorway" },
             Determiner = new[] { "the", "this", "that" },
             Nearest = new[] { "nearest", "closest" },
-            Front = new[] { "in front of me", "in front of us", "in front", "ahead", "ahead of me", "ahead of us" },
-            Back = new[] { "behind me", "behind us", "at my back" },
-            Left = new[] { "on my left", "on the left", "to my left", "to the left" },
-            Right = new[] { "on my right", "on the right", "to my right", "to the right" },
+            Front = new[] { "in front", "ahead", "in front of you", "ahead of you" },
+            Back = new[] { "behind you", "at your back" },
+            Left = new[] { "on the left", "to the left", "on your left", "to your left" },
+            Right = new[] { "on the right", "to the right", "on your right", "to your right" },
             LeftAdjective = new[] { "left" },
             RightAdjective = new[] { "right" },
+            PlayerFront = new[] { "in front of me", "in front of us", "ahead of me", "ahead of us" },
+            PlayerBack = new[] { "behind me", "behind us", "at my back" },
+            PlayerLeft = new[] { "on my left", "to my left" },
+            PlayerRight = new[] { "on my right", "to my right" },
             DoorQuestion = new[] { "is" },
             DoorIsOpen = new[] { "open" },
             DoorIsClosed = new[] { "closed", "shut" },
@@ -145,12 +152,18 @@ namespace EchoSound.Companion
             DoorMention = new[] { "drzwi", "drzwiach", "drzwiami" },
             Determiner = new[] { "te", "tamte" },
             Nearest = new[] { "najbliższe" },
-            Front = new[] { "przede mną", "przed nami", "z przodu", "na wprost" },
-            Back = new[] { "za mną", "za nami", "z tyłu", "za plecami", "za moimi plecami" },
-            Left = new[] { "po lewej", "po lewej stronie", "po mojej lewej", "z lewej", "z lewej strony", "na lewo" },
-            Right = new[] { "po prawej", "po prawej stronie", "po mojej prawej", "z prawej", "z prawej strony", "na prawo" },
+            Front = new[] { "z przodu", "na wprost", "przed tobą" },
+            Back = new[] { "z tyłu", "za tobą", "za twoimi plecami" },
+            Left = new[] { "po lewej", "po lewej stronie", "z lewej", "z lewej strony", "na lewo", "po twojej lewej", "po twojej lewej stronie",
+                "z twojej lewej strony", "na lewo od ciebie" },
+            Right = new[] { "po prawej", "po prawej stronie", "z prawej", "z prawej strony", "na prawo", "po twojej prawej", "po twojej prawej stronie",
+                "z twojej prawej strony", "na prawo od ciebie" },
             LeftAdjective = new[] { "lewe" },
             RightAdjective = new[] { "prawe" },
+            PlayerFront = new[] { "przede mną", "przed nami" },
+            PlayerBack = new[] { "za mną", "za nami", "za plecami", "za moimi plecami" },
+            PlayerLeft = new[] { "po mojej lewej", "po mojej lewej stronie", "z mojej lewej strony", "na lewo ode mnie" },
+            PlayerRight = new[] { "po mojej prawej", "po mojej prawej stronie", "z mojej prawej strony", "na prawo ode mnie" },
             DoorQuestion = new[] { "czy" },
             DoorIsOpen = new[] { "są otwarte", "otwarte" },
             DoorIsClosed = new[] { "są zamknięte", "zamknięte" },

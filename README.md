@@ -271,6 +271,22 @@ checkout or CI machine. To check a prepared bundle without network access:
 ./Tools/Prepare-LocalAI.ps1 -VerifyOnly
 ```
 
+**macOS developers (editor only):** install the engines with Homebrew and download
+the models once:
+
+```bash
+brew install whisper.cpp llama.cpp
+./Tools/Prepare-LocalAI.sh
+```
+
+The script downloads the same pinned model revisions into `Runtime/AI/models` and
+verifies their checksums. In the macOS editor the game starts `whisper-server` and
+`llama-server` from `/opt/homebrew/bin` or `/usr/local/bin`, with the same arguments
+as on Windows. Homebrew engine versions are not pinned, so they can differ from the
+Windows bundle. There is no macOS player build. Allow Unity under **System Settings →
+Privacy & Security → Microphone**, or recordings stay silent. Unlike Windows, an editor
+crash can leave the servers running; end them with `pkill -f 'whisper-server|llama-server'`.
+
 1. In Unity, select **EchoSound → Create companion test scene**, then press Play.
    Existing companion components also start the bundled engines automatically.
 2. For a distributable build, select **EchoSound → Build → Windows offline companion**.
@@ -289,7 +305,8 @@ are not presented as complete replies.
 It does not reserve dedicated VRAM for AI.
 RAM use, response latency and gameplay FPS still depend on hardware; minimum
 requirements have not been established by testing low-end computers. Windows x64
-is the currently packaged platform; other platforms require their own native bundles.
+is the currently packaged platform; the macOS editor uses Homebrew engines for development,
+and other platforms require their own native bundles.
 
 Game code checks for an explicit order before it sends anything to the gameplay planner.
 The bundled Qwen3 1.7B can propose up to two actions, and each one must match its clause.

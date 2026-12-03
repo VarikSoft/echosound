@@ -164,8 +164,12 @@ namespace EchoSound.Companion
                 Failed?.Invoke(error);
                 yield break;
             }
+            string heard = text?.Trim() ?? "";
             text = WhisperClient.CleanTranscript(text);
             UpdateReplyLanguage(whisper.LastLanguage);
+            // The raw transcript, including sound tags such as [BLANK_AUDIO] that never reach the companion.
+            string outcome = text.Length == 0 ? " ignored=no speech" : text != heard ? $" order=\"{text}\"" : "";
+            Debug.Log($"[Voice] whisper=\"{heard}\" language={whisper.LastLanguage}{outcome}", this);
             if (text.Length > 0 && companion != null)
             {
                 companion.Command(text);

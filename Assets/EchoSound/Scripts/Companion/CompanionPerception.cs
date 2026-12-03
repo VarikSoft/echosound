@@ -82,7 +82,8 @@ namespace EchoSound.Companion
                     text.Append(" Relative to the curator: ").Append(Direction(curator, item.transform.position))
                         .Append(", ").Append(Meters(Vector3.Distance(curator.position, item.transform.position))).Append('.');
                 }
-                text.Append(" From you: ").Append(Meters(Distance(item))).Append('.');
+                text.Append(" Relative to you: ").Append(Direction(transform, item.transform.position))
+                    .Append(", ").Append(Meters(Distance(item))).Append('.');
                 if (!string.IsNullOrEmpty(item.locationHint)) text.Append(" Location: ").Append(item.locationHint).Append('.');
                 text.AppendLine();
             }
@@ -100,13 +101,13 @@ namespace EchoSound.Companion
             {
                 Interactable item = items[i];
                 text.Append(item.Kind).Append(": ").Append(item.State);
-                if (body.curator != null) text.Append(", ").Append(Direction(body.curator, item.transform.position)).Append(" of player");
-                text.Append("; ");
+                if (body.curator != null) text.Append(", player: ").Append(Direction(body.curator, item.transform.position));
+                text.Append(", you: ").Append(Direction(transform, item.transform.position)).Append("; ");
             }
             return text.ToString();
         }
 
-        // Lets the LLM resolve the curator's "in front of me", "behind me", "on my left".
+        // Lets the LLM resolve the curator's own sides ("behind me", "on my left") and the companion's ("on the left", "on your left").
         private static string Direction(Transform viewer, Vector3 point)
         {
             Vector3 offset = point - viewer.position;

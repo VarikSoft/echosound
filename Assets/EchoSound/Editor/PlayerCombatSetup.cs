@@ -76,8 +76,8 @@ namespace EchoSound.Editor
                     stamina.jumpCost = 15f;
                     stamina.regenRate = 20f;
                     stamina.regenDelay = 1.2f;
-                    stamina.recoveryThreshold = 0.20f;
-                    stamina.exhaustedAcousticRadius = 6f;
+                    stamina.recoveryThreshold = 1.0f;
+                    stamina.exhaustedAcousticRadius = 10f;
 
                     var cue = AssetDatabase.LoadAssetAtPath<SoundCue>(BreathingCuePath);
                     if (cue != null) stamina.exhaustedBreathingCue = cue;

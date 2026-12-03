@@ -11,11 +11,14 @@ namespace EchoSound.Companion
     public static class QuickDoorCommand
     {
         public enum Direction { Facing, Front, Back, Left, Right, Nearest }
+        /// <summary>Whose body a direction is measured from. The player's aim and "my" sides belong to the player.</summary>
+        public enum Frame { Player, Companion }
         public enum Resolution { Found, AlreadyDone, Ambiguous, Missing, NoPlayer }
         public struct Request
         {
             public InteractionAction Action;
             public Direction Side;
+            public Frame Frame;
         }
 
         private const RegexOptions Options = RegexOptions.CultureInvariant;
@@ -25,7 +28,9 @@ namespace EchoSound.Companion
         private static readonly Regex[] CloseMany = { Bulk(English, false), Bulk(Polish, false) };
         private static readonly Regex DoorVerb = new Regex("^" + Any(book => book.Open.Concat(book.Close).ToArray()) + " ", Options);
 
-        private static string Sides(Phrasebook book) => Any(book, b => b.Front.Concat(b.Back).Concat(b.Left).Concat(b.Right).ToArray());
+        private static string[] AllSides(Phrasebook b) => b.Front.Concat(b.Back).Concat(b.Left).Concat(b.Right)
+            .Concat(b.PlayerFront).Concat(b.PlayerBack).Concat(b.PlayerLeft).Concat(b.PlayerRight).ToArray();
+        private static string Sides(Phrasebook book) => Any(book, AllSides);
         private static string Adjectives(Phrasebook book) => Any(book, b => b.LeftAdjective.Concat(b.RightAdjective).ToArray());
 
         // "please open the nearest door", "close the door behind me", "otwórz lewe drzwi", "zamknij drzwi za mną".
@@ -85,16 +90,16 @@ namespace EchoSound.Companion
         }
 
         /// <summary>A question about one door's state. It reads the state and never operates the door.</summary>
-        public static bool TryParseStatus(string text, out Direction direction)
+        public static bool TryParseStatus(string text, out Request place)
         {
-            direction = Direction.Facing;
+            place = default;
             if (string.IsNullOrWhiteSpace(text) || CompanionLanguage.HasQuote(text)) return false;
             string value = CompanionLanguage.Simplify(text);
             foreach (Regex question in Questions)
             {
                 Match match = question.Match(value);
                 if (!match.Success) continue;
-                return TryReadDirection(match, out direction);
+                return TryReadDirection(match, ref place);
             }
             return false;
         }
@@ -114,58 +119,69 @@ namespace EchoSound.Companion
                 {
                     if (match.Groups["side"].Success) return false;
                     request.Side = Direction.Nearest;
+                    request.Frame = Frame.Companion;
                     return true;
                 }
-                return TryReadDirection(match, out request.Side);
+                return TryReadDirection(match, ref request);
             }
             return false;
         }
 
-        private static bool TryReadDirection(Match match, out Direction direction)
+        // Without a side, the door is the one the player aims at or faces.
+        private static bool TryReadDirection(Match match, ref Request place)
         {
-            direction = Direction.Facing;
+            place.Side = Direction.Facing;
+            place.Frame = Frame.Player;
             Group side = match.Groups["side"], adjective = match.Groups["adjective"];
             // "the left door on my right" names two places for one door.
             if (side.Success && adjective.Success) return false;
-            if (side.Success) direction = ParseSide(side.Value);
-            else if (adjective.Success) direction = Contains(b => b.LeftAdjective, adjective.Value) ? Direction.Left : Direction.Right;
+            if (side.Success) (place.Side, place.Frame) = ParseSide(side.Value);
+            else if (adjective.Success) (place.Side, place.Frame) = (Contains(b => b.LeftAdjective, adjective.Value) ? Direction.Left : Direction.Right, Frame.Companion);
             return true;
         }
 
-        private static Direction ParseSide(string side)
+        private static readonly (Direction Side, Frame Frame, System.Func<Phrasebook, string[]> Words)[] Places =
         {
-            if (Contains(b => b.Front, side)) return Direction.Front;
-            if (Contains(b => b.Back, side)) return Direction.Back;
-            if (Contains(b => b.Left, side)) return Direction.Left;
-            if (Contains(b => b.Right, side)) return Direction.Right;
-            return Direction.Facing;
-        }
-
-        private static readonly (Direction Side, Regex Words)[] SideWords =
-        {
-            (Direction.Front, Mention(b => b.Front)),
-            (Direction.Back, Mention(b => b.Back)),
-            (Direction.Left, Mention(b => b.Left)),
-            (Direction.Right, Mention(b => b.Right)),
-            (Direction.Left, new Regex(@"\b" + Any(b => b.LeftAdjective) + " " + Any(b => b.DoorMention) + @"\b", Options)),
-            (Direction.Right, new Regex(@"\b" + Any(b => b.RightAdjective) + " " + Any(b => b.DoorMention) + @"\b", Options)),
-            (Direction.Nearest, Mention(b => b.Nearest)),
+            (Direction.Front, Frame.Companion, b => b.Front), (Direction.Back, Frame.Companion, b => b.Back),
+            (Direction.Left, Frame.Companion, b => b.Left), (Direction.Right, Frame.Companion, b => b.Right),
+            (Direction.Front, Frame.Player, b => b.PlayerFront), (Direction.Back, Frame.Player, b => b.PlayerBack),
+            (Direction.Left, Frame.Player, b => b.PlayerLeft), (Direction.Right, Frame.Player, b => b.PlayerRight),
         };
 
-        private static Regex Mention(System.Func<Phrasebook, string[]> select) => new Regex(@"\b" + Any(select) + @"\b", Options);
-
-        /// <summary>Every distinct door direction named anywhere in a folded clause.</summary>
-        public static List<Direction> SidesMentioned(string folded)
+        private static (Direction, Frame) ParseSide(string side)
         {
-            var sides = new List<Direction>();
-            foreach (var (side, words) in SideWords)
-                if (!sides.Contains(side) && words.IsMatch(folded)) sides.Add(side);
-            return sides;
+            foreach (var place in Places)
+                if (Contains(place.Words, side)) return (place.Side, place.Frame);
+            return (Direction.Facing, Frame.Player);
         }
 
-        public static Door Resolve(IEnumerable<Interactable> perceived, Transform viewer, Request request, Door aimed, out Resolution resolution, bool readState = false)
+        // Longest phrases first, so "in front of me" is only the player's front and not also the companion's "in front".
+        private static readonly Regex SideMention = new Regex(@"\b" + Any(AllSides) + @"\b", Options);
+        private static readonly Regex AdjectiveMention = new Regex(@"\b(?<adjective>" + Any(b => b.LeftAdjective.Concat(b.RightAdjective).ToArray())
+            + ") " + Any(b => b.DoorMention) + @"\b", Options);
+        private static readonly Regex NearestMention = new Regex(@"\b" + Any(b => b.Nearest) + @"\b", Options);
+
+        /// <summary>Every distinct door direction, with whose body it is measured from, named anywhere in a folded clause.</summary>
+        public static List<(Direction Side, Frame Frame)> SidesMentioned(string folded)
+        {
+            var places = new List<(Direction Side, Frame Frame)>();
+            void Add((Direction, Frame) place) { if (!places.Contains(place)) places.Add(place); }
+            foreach (Match match in SideMention.Matches(folded)) Add(ParseSide(match.Value));
+            foreach (Match match in AdjectiveMention.Matches(folded))
+                Add((Contains(b => b.LeftAdjective, match.Groups["adjective"].Value) ? Direction.Left : Direction.Right, Frame.Companion));
+            if (NearestMention.IsMatch(folded)) Add((Direction.Nearest, Frame.Companion));
+            return places;
+        }
+
+        /// <summary>
+        /// Sides are measured from the body the phrase names: the companion's ("on the left", "on your left", "nearest")
+        /// or the player's ("on my left", "behind me"). Without a side, the player's aimed or facing door is chosen.
+        /// </summary>
+        public static Door Resolve(IEnumerable<Interactable> perceived, Transform player, Transform companion, Request request, Door aimed,
+            out Resolution resolution, bool readState = false)
         {
             resolution = Resolution.NoPlayer;
+            Transform viewer = request.Frame == Frame.Companion ? companion : player;
             if (viewer == null) return null;
             var candidates = new List<Door>();
             foreach (Interactable item in perceived)

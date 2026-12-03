@@ -80,14 +80,12 @@ namespace EchoSound.Companion
             string endpoint = null;
             try
             {
-                if (Application.platform != RuntimePlatform.WindowsPlayer && Application.platform != RuntimePlatform.WindowsEditor)
-                    throw new NotSupportedException("The bundled AI currently requires Windows x64.");
-                string folder = Path.Combine(BundleRoot, "windows-x64", language ? "llama" : "whisper");
-                string executable = Path.Combine(folder, language ? "llama-server.exe" : "whisper-server.exe");
+                string executable = ServerExecutable(language);
                 string model = Path.Combine(BundleRoot, "models", language ? LanguageModel : SpeechModel);
                 string vad = Path.Combine(BundleRoot, "models", VadModel);
                 foreach (string file in language ? new[] { executable, model } : new[] { executable, model, vad })
-                    if (!File.Exists(file)) throw new FileNotFoundException("AI bundle is incomplete", file);
+                    if (!File.Exists(file))
+                        throw new FileNotFoundException("AI bundle is incomplete. Missing " + file + (OnWindows ? "" : ". Run Tools/Prepare-LocalAI.sh."), file);
                 int port = FreePort();
                 int threads = Mathf.Clamp(SystemInfo.processorCount / 2, 1, 4);
                 endpoint = "http://127.0.0.1:" + port;
@@ -146,6 +144,26 @@ namespace EchoSound.Companion
             }
         }
 
+        private static bool OnWindows =>
+            Application.platform == RuntimePlatform.WindowsPlayer || Application.platform == RuntimePlatform.WindowsEditor;
+
+        // Windows runs the bundled engines. The macOS editor runs Homebrew's engines for development;
+        // there is no macOS player build because Homebrew binaries are not redistributable.
+        private static string ServerExecutable(bool language)
+        {
+            string name = language ? "llama-server" : "whisper-server";
+            if (OnWindows) return Path.Combine(BundleRoot, "windows-x64", language ? "llama" : "whisper", name + ".exe");
+            if (Application.platform != RuntimePlatform.OSXEditor)
+                throw new NotSupportedException("The bundled AI requires Windows x64; the macOS editor uses Homebrew engines.");
+            // The editor started from Unity Hub does not inherit the shell PATH: look in Homebrew's prefixes.
+            foreach (string folder in new[] { "/opt/homebrew/bin", "/usr/local/bin" })
+            {
+                string path = Path.Combine(folder, name);
+                if (File.Exists(path)) return path;
+            }
+            throw new FileNotFoundException("Missing " + name + ". Install it with: brew install whisper.cpp llama.cpp", name);
+        }
+
         private static int FreePort()
         {
             var listener = new TcpListener(IPAddress.Loopback, 0);
@@ -175,7 +193,9 @@ namespace EchoSound.Companion
             public string Diagnostic { get { lock (gate) return diagnostic; } }
             public OwnedServer(string executable, string arguments)
             {
-                job = new ChildProcessJob();
+                // Job objects are Windows-only. On macOS the servers stop with Play mode, but an editor
+                // crash can leave them running until they are ended manually.
+                job = OnWindows ? new ChildProcessJob() : null;
                 process = new Process
                 {
                     StartInfo = new ProcessStartInfo(executable, arguments)
@@ -191,7 +211,7 @@ namespace EchoSound.Companion
                 try
                 {
                     process.Start();
-                    job.Add(process);
+                    job?.Add(process);
                     process.BeginOutputReadLine();
                     process.BeginErrorReadLine();
                 }
@@ -211,7 +231,7 @@ namespace EchoSound.Companion
                 try { if (!process.HasExited) process.Kill(); }
                 catch (InvalidOperationException) { }
                 catch (System.ComponentModel.Win32Exception) { }
-                job.Dispose();
+                job?.Dispose();
                 process.Dispose();
             }
         }

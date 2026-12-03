@@ -131,6 +131,11 @@ namespace EchoSound.Editor.Tests
             Require(!Enum.IsDefined(typeof(WhisperClient.SpeechLanguage), 1) && (int)WhisperClient.SpeechLanguage.Polish == 2
                 && (int)WhisperClient.SpeechLanguage.English == 3 && (int)WhisperClient.SpeechLanguage.Auto == 4,
                 "Saved languages keep their values; the removed Russian value falls back to the default.");
+            foreach (string language in new[] { "polish", "english", "auto" })
+            {
+                bool hinted = WhisperClient.CreateForm(new byte[44], language, 512, language == "auto").Exists(section => section.sectionName == "prompt");
+                Require(hinted == (language != "auto"), "Fixed languages send a vocabulary hint; Auto sends none instead of an empty field.");
+            }
 
             var client = new LocalChatClient();
             JObject request = client.CreateRequest(new JArray(new JObject { ["role"] = "user", ["content"] = "hello" }), new JArray());

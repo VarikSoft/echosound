@@ -200,7 +200,7 @@ Wyważ drzwi -> [""clarify""]";
                     || code == "come" && Come.Starts(head, polite)) continue;
                 if (code != "open" && code != "close" || !(code == "open" ? OpenDoor : CloseDoor).Starts(head, polite)) return false;
                 if (!TryDoorRequest(code, clause, out var request)) return false;
-                if (i > 0 && code == plan[0] && resolved[0]?.Side == request.Side) return false;
+                if (i > 0 && code == plan[0] && resolved[0]?.Side == request.Side && resolved[0]?.Frame == request.Frame) return false;
                 resolved[i] = request;
             }
             doors = resolved;
@@ -220,9 +220,10 @@ Wyważ drzwi -> [""clarify""]";
 
             // Directions come from this clause only. Without one, use the usual gaze-based selection.
             request.Side = QuickDoorCommand.Direction.Facing;
-            List<QuickDoorCommand.Direction> sides = QuickDoorCommand.SidesMentioned(clause);
+            request.Frame = QuickDoorCommand.Frame.Player;
+            var sides = QuickDoorCommand.SidesMentioned(clause);
             if (sides.Count > 1) return false;
-            if (sides.Count == 1) request.Side = sides[0];
+            if (sides.Count == 1) (request.Side, request.Frame) = sides[0];
             else
             {
                 Match mention = DoorMention.Match(clause);

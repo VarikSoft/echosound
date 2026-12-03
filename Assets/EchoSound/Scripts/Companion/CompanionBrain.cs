@@ -27,11 +27,13 @@ Come here/return to me means go_to with target curator (walk once and stop).
 Object actions walk to their target automatically; do not add go_to before open_door or close_door.
 For multi-step orders, select the steps in order. After game results, do not repeat completed steps.
 Use only listed target ids. If several objects fit equally well, ask which one, with no actions.
-Directions (front, behind, left, right) are relative to the curator, not you.
+Sides the player names as their own (behind me, on my left) are relative to the curator.
+Other sides (ahead, on the left, on your left, behind you) are relative to you.
 
 Questions about the world are not orders: answer from perception, with no actions.
 Example: ""Is the door behind me open?"" -> actions: [], reply describing that door's actual state.
 Example: ""Open the door behind me"" -> open_door on the listed door behind the curator.
+Example: ""Open the door on the left"" -> open_door on the listed door on your left.
 Respect negations: ""Don't open it, wait"" -> wait_here only.
 For small talk, answer briefly with no actions. Never invent objects or successful outcomes.
 Reply in the language of the latest player order, in one short sentence. Do not speak object ids.";
@@ -174,9 +176,9 @@ Reply in the language of the latest player order, in one short sentence. Do not 
                 return;
             }
 
-            if (QuickDoorCommand.TryParseStatus(order, out var direction))
+            if (QuickDoorCommand.TryParseStatus(order, out var place))
             {
-                AnswerDoorStatus(order, direction);
+                AnswerDoorStatus(order, place);
                 return;
             }
             if (TryReplyLocally(order, out string grounded) || dialogue.TryReply(order, out grounded))
@@ -536,9 +538,9 @@ Reply in the language of the latest player order, in one short sentence. Do not 
             SetStatus("");
         }
 
-        private void AnswerDoorStatus(string order, QuickDoorCommand.Direction direction)
+        private void AnswerDoorStatus(string order, QuickDoorCommand.Request place)
         {
-            Door door = ResolveDoor(new QuickDoorCommand.Request { Side = direction }, true, out var resolution);
+            Door door = ResolveDoor(place, true, out var resolution);
             string answer = door != null ? DoorStateReply(order, door) : DoorResolutionReply(order, resolution);
             LastCommandRoute = "door-status";
             // A read-only question doesn't interrupt an action or add messages mid-plan.
@@ -563,7 +565,7 @@ Reply in the language of the latest player order, in one short sentence. Do not 
                 if (Physics.Raycast(origin, forward, out RaycastHit hit, Perception.radius, ~0, QueryTriggerInteraction.Ignore))
                     aimed = hit.collider.GetComponentInParent<Door>();
             }
-            return QuickDoorCommand.Resolve(Perception.Perceived(), player, request, aimed, out resolution, readState);
+            return QuickDoorCommand.Resolve(Perception.Perceived(), player, Body.transform, request, aimed, out resolution, readState);
         }
 
         private static string DoorResolutionReply(string order, QuickDoorCommand.Resolution resolution)

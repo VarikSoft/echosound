@@ -89,9 +89,10 @@ namespace EchoSound.VFX
             EnsureConfig();
             var profile = config.GetProfile(sound.Type);
             bool footstep = sound.Type == SoundType.FootstepWalk || sound.Type == SoundType.FootstepRun;
+            bool isCrouchStep = sound.Tag is string tag && tag == "Crouch";
             float radius = VisualRadius(sound.Radius, sound.Intensity) * (profile.rangeMultiplier > 0 ? profile.rangeMultiplier : 1f);
             float intensity = sound.Intensity * profile.intensityMultiplier;
-            if (footstep)
+            if (footstep && !isCrouchStep)
             {
                 radius = Mathf.Max(radius, config.minimumFootstepVisualRadius);
                 intensity = Mathf.Max(intensity, config.minimumFootstepVisualIntensity);

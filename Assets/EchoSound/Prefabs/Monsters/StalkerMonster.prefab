@@ -190,6 +190,7 @@ MonoBehaviour:
   recoveryThreshold: 0.2
   exhaustedBreathingCue: {fileID: 0}
   exhaustedAcousticRadius: 0
+  exhaustedWaveIntensity: 0.85
   breathingInterval: 2.2
 --- !u!114 &1651313448650255899
 MonoBehaviour:
@@ -230,9 +231,12 @@ MonoBehaviour:
   huntSpeed: 4.8
   turnSpeed: 8
   patrolRadius: 10
+  roamFullMap: 1
+  roamRadius: 80
   stepWaveRadius: 12
   patrolWaveInterval: 0.7
   huntWaveInterval: 0.4
   stepCue: {fileID: 11400000, guid: a4020001000000000000000000000001, type: 2}
+  emitWavesWhileIdle: 0
   currentState: 0
   soundHitCount: 0

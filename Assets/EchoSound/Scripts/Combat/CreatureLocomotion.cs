@@ -21,6 +21,30 @@ namespace EchoSound.Combat
             root = body.transform;
         }
 
+        public Vector3 PickRoamPoint(float roamRadius)
+        {
+            bool onMesh = NavMesh.SamplePosition(root.position, out NavMeshHit origin, 1.5f, NavMesh.AllAreas);
+            for (int attempt = 0; attempt < 16; attempt++)
+            {
+                float dist = Random.Range(Mathf.Min(12f, roamRadius * 0.25f), roamRadius);
+                Vector2 dir2D = Random.insideUnitCircle.normalized;
+                Vector3 target = root.position + new Vector3(dir2D.x, 0f, dir2D.y) * dist;
+
+                if (!onMesh)
+                {
+                    if (GroundAhead(Flat(target - root.position).normalized, 1f)) return target;
+                    continue;
+                }
+
+                if (!NavMesh.SamplePosition(target, out NavMeshHit end, 8f, NavMesh.AllAreas) ||
+                    !NavMesh.CalculatePath(origin.position, end.position, NavMesh.AllAreas, path) ||
+                    path.status != NavMeshPathStatus.PathComplete ||
+                    Flat(end.position - root.position).sqrMagnitude < 16f) continue;
+                return end.position;
+            }
+            return PickPatrolPoint(root.position, Mathf.Max(15f, roamRadius * 0.25f));
+        }
+
         public Vector3 PickPatrolPoint(Vector3 home, float radius)
         {
             bool onMesh = NavMesh.SamplePosition(root.position, out NavMeshHit origin, .85f, NavMesh.AllAreas);

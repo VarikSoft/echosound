@@ -36,14 +36,19 @@ namespace EchoSound.Combat
         [Min(0.1f)] public float huntSpeed = 4.8f;
         [Min(0.1f)] public float turnSpeed = 7f;
         [Min(2f)] public float patrolRadius = 10f;
+        [Tooltip("If true, roams across the entire map instead of staying near its spawn room.")]
+        public bool roamFullMap = false;
+        [Min(10f)] public float roamRadius = 80f;
 
         [Header("Red Echolocation Waves (Enemy Footsteps)")]
         [Tooltip("Radius of red SoundType.Enemy waves emitted as the monster walks.")]
         [Min(1f)] public float stepWaveRadius = 12f;
         [Min(0.15f)] public float patrolWaveInterval = 0.7f;
         [Min(0.15f)] public float huntWaveInterval = 0.4f;
-        [Tooltip("3D footstep SoundCue played in sync with each red walk wave.")]
+        [Tooltip("3D footstep or click SoundCue played in sync with each red walk wave.")]
         public SoundCue stepCue;
+        [Tooltip("If true (e.g. Clicker), keeps emitting clicking waves even while standing still.")]
+        public bool emitWavesWhileIdle = false;
 
         [Header("Runtime State (Read-Only)")]
         [SerializeField] private State currentState = State.Patrol;
@@ -182,8 +187,12 @@ namespace EchoSound.Combat
                 if (sprinting && stamina != null) stamina.ConsumeSprint(Time.deltaTime);
                 EmitWalkWave();
             }
-            else if (currentState == State.Patrol && Time.time >= nextPatrolPickTime) PickNewPatrolPoint();
-            else if (currentState != State.Patrol && Time.time > stateExpireTime - huntTimeout * .5f) ReturnToPatrol();
+            else
+            {
+                if (emitWavesWhileIdle) EmitWalkWave();
+                if (currentState == State.Patrol && Time.time >= nextPatrolPickTime) PickNewPatrolPoint();
+                else if (currentState != State.Patrol && Time.time > stateExpireTime - huntTimeout * .5f) ReturnToPatrol();
+            }
         }
 
         private void EmitWalkWave()
@@ -202,7 +211,7 @@ namespace EchoSound.Combat
 
         private void PickNewPatrolPoint()
         {
-            targetPosition = legs.PickPatrolPoint(spawnOrigin, patrolRadius);
+            targetPosition = roamFullMap ? legs.PickRoamPoint(roamRadius) : legs.PickPatrolPoint(spawnOrigin, patrolRadius);
             nextPatrolPickTime = Time.time + Random.Range(.9f, 2.4f);
             legs.ResetPath();
         }

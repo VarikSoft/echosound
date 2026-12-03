@@ -14,7 +14,15 @@ namespace EchoSound.UI
         [Tooltip("Name of the gameplay level scene to load when Start Level is clicked.")]
         public string levelSceneName = "GenerationTest";
 
-        private bool showingSettings;
+        private enum MenuView
+        {
+            Main,
+            BunkerMap,
+            Settings
+        }
+
+        private MenuView currentView = MenuView.Main;
+        private GUIStyle selectedBadgeStyle;
 
         private void Start()
         {
@@ -28,32 +36,61 @@ namespace EchoSound.UI
             SettingsMenuUI.EnsureStyles();
             GUI.DrawTexture(new Rect(0f, 0f, Screen.width, Screen.height), SettingsMenuUI.BackdropTex);
 
-            float width = showingSettings ? 420f : 340f;
-            float height = showingSettings ? 340f : 280f;
-            Rect panelRect = new Rect((Screen.width - width) * 0.5f, (Screen.height - height) * 0.5f, width, height);
-
-            if (showingSettings)
+            if (currentView == MenuView.BunkerMap)
             {
-                SettingsMenuUI.DrawSettingsPanel(panelRect, () => showingSettings = false);
+                float mapW = 500f;
+                float mapH = 470f;
+                Rect mapRect = new Rect((Screen.width - mapW) * 0.5f, (Screen.height - mapH) * 0.5f, mapW, mapH);
+                BunkerLevelMapUI.DrawBunkerMapPanel(mapRect, LoadSelectedLevel, () => currentView = MenuView.Main);
                 return;
             }
 
-            GUI.DrawTexture(panelRect, SettingsMenuUI.PanelBg);
-            GUILayout.BeginArea(new Rect(panelRect.x + 28f, panelRect.y + 24f, panelRect.width - 56f, panelRect.height - 48f));
+            if (currentView == MenuView.Settings)
+            {
+                float setW = 420f;
+                float setH = 340f;
+                Rect setRect = new Rect((Screen.width - setW) * 0.5f, (Screen.height - setH) * 0.5f, setW, setH);
+                SettingsMenuUI.DrawSettingsPanel(setRect, () => currentView = MenuView.Main);
+                return;
+            }
 
-            GUILayout.Label("ECHOSOUND", SettingsMenuUI.TitleStyle, GUILayout.Height(46f));
-            GUILayout.Space(20f);
+            float width = 360f;
+            float height = 340f;
+            Rect panelRect = new Rect((Screen.width - width) * 0.5f, (Screen.height - height) * 0.5f, width, height);
+
+            GUI.DrawTexture(panelRect, SettingsMenuUI.PanelBg);
+            GUILayout.BeginArea(new Rect(panelRect.x + 28f, panelRect.y + 22f, panelRect.width - 56f, panelRect.height - 44f));
+
+            GUILayout.Label("ECHOSOUND", SettingsMenuUI.TitleStyle, GUILayout.Height(42f));
+
+            if (selectedBadgeStyle == null)
+            {
+                selectedBadgeStyle = new GUIStyle(GUI.skin.label)
+                {
+                    fontSize = 12,
+                    alignment = TextAnchor.MiddleCenter
+                };
+                selectedBadgeStyle.normal.textColor = new Color(0.75f, 0.85f, 0.95f);
+            }
+            var tier = BunkerLevelMapUI.SelectedTier;
+            GUILayout.Label($"Sector: {tier.Code} — {tier.Name} ({tier.Difficulty})", selectedBadgeStyle, GUILayout.Height(22f));
+            GUILayout.Space(12f);
 
             if (GUILayout.Button("Start Level", SettingsMenuUI.ButtonStyle, GUILayout.Height(42f)))
             {
-                Time.timeScale = 1f;
-                SceneManager.LoadScene(levelSceneName);
+                LoadSelectedLevel();
+            }
+
+            GUILayout.Space(10f);
+            if (GUILayout.Button("Bunker Map", SettingsMenuUI.ButtonStyle, GUILayout.Height(40f)))
+            {
+                currentView = MenuView.BunkerMap;
             }
 
             GUILayout.Space(10f);
             if (GUILayout.Button("Settings", SettingsMenuUI.ButtonStyle, GUILayout.Height(40f)))
             {
-                showingSettings = true;
+                currentView = MenuView.Settings;
             }
 
             GUILayout.Space(10f);
@@ -63,6 +100,12 @@ namespace EchoSound.UI
             }
 
             GUILayout.EndArea();
+        }
+
+        private void LoadSelectedLevel()
+        {
+            Time.timeScale = 1f;
+            SceneManager.LoadScene(levelSceneName);
         }
 
         private static void QuitApplication()

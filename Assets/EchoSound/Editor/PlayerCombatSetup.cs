@@ -170,10 +170,19 @@ namespace EchoSound.Editor
                     }
 
                     var existingStalker = existingRoot.GetComponent<StalkerController>();
-                    if (existingStalker != null && existingStalker.stepCue == null)
+                    if (existingStalker != null)
                     {
-                        existingStalker.stepCue = AssetDatabase.LoadAssetAtPath<SoundCue>(StalkerFootstepCuePath);
-                        if (existingStalker.stepCue != null) modified = true;
+                        if (existingStalker.stepCue == null)
+                        {
+                            existingStalker.stepCue = AssetDatabase.LoadAssetAtPath<SoundCue>(StalkerFootstepCuePath);
+                            if (existingStalker.stepCue != null) modified = true;
+                        }
+                        if (!existingStalker.roamFullMap)
+                        {
+                            existingStalker.roamFullMap = true;
+                            existingStalker.roamRadius = 80f;
+                            modified = true;
+                        }
                     }
 
                     if (modified)
@@ -235,6 +244,8 @@ namespace EchoSound.Editor
                 stats.alertCue = AssetDatabase.LoadAssetAtPath<SoundCue>(StalkerAlertCuePath);
 
                 var stalker = root.AddComponent<StalkerController>();
+                stalker.roamFullMap = true;
+                stalker.roamRadius = 80f;
                 stalker.stepCue = AssetDatabase.LoadAssetAtPath<SoundCue>(StalkerFootstepCuePath);
 
                 PrefabUtility.SaveAsPrefabAsset(root, MonsterPrefabPath);

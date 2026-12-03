@@ -36,6 +36,9 @@ namespace EchoSound.Combat
         [Min(0.1f)] public float huntSpeed = 4.8f;
         [Min(0.1f)] public float turnSpeed = 7f;
         [Min(2f)] public float patrolRadius = 10f;
+        [Tooltip("If true, roams across the entire map instead of staying near its spawn room.")]
+        public bool roamFullMap = false;
+        [Min(10f)] public float roamRadius = 80f;
 
         [Header("Red Echolocation Waves (Enemy Footsteps)")]
         [Tooltip("Radius of red SoundType.Enemy waves emitted as the monster walks.")]
@@ -208,7 +211,7 @@ namespace EchoSound.Combat
 
         private void PickNewPatrolPoint()
         {
-            targetPosition = legs.PickPatrolPoint(spawnOrigin, patrolRadius);
+            targetPosition = roamFullMap ? legs.PickRoamPoint(roamRadius) : legs.PickPatrolPoint(spawnOrigin, patrolRadius);
             nextPatrolPickTime = Time.time + Random.Range(.9f, 2.4f);
             legs.ResetPath();
         }

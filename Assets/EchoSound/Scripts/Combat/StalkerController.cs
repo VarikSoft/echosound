@@ -415,6 +415,13 @@ namespace EchoSound.Combat
                 PlayFootstep(position);
         }
 
+        public void SetNextCapture(CreatureFinisher finisher, bool slamGrab)
+        {
+            if (held != null) return;
+            finisherIndex = (int)finisher - 1;
+            slamNext = slamGrab;
+        }
+
         private void PlayFootstep(Vector3 position)
         {
             if (stepCue == null) stepCue = Resources.Load<SoundCue>("Audio/Monsters/Stalker_Footstep");

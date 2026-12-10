@@ -435,6 +435,7 @@ namespace EchoSound
         public void Teleport(Vector3 position)
         {
             grabber = null;
+            grabImmuneUntil = 0f;
             insideDrain = false;
             finisherBlackout = 0f;
             RestorePlayerView();
@@ -449,6 +450,14 @@ namespace EchoSound
             if (soundEmitter != null) soundEmitter.ResetTracking();
             var avatar = GetComponentInChildren<ExplorerAvatar>();
             if (avatar != null) avatar.ResetMotion();
+        }
+
+        public void Teleport(Vector3 position, Quaternion rotation)
+        {
+            Teleport(position);
+            transform.rotation = rotation;
+            cameraPitch = 0f;
+            if (view != null) view.transform.localRotation = Quaternion.identity;
         }
 
         public bool TryGrab(MonoBehaviour owner, Vector3 launchVelocity, Vector3 lookAt, float roll,

@@ -248,6 +248,8 @@ Run these from the Unity menu:
 
 Run `Builds/Bunker/EchoSound.exe` and select **Start Level** or **Bunker Map → Enter Bunker**. Keep the complete `Builds/Bunker` folder together. To rebuild it, prepare the Windows AI bundle as described below, then select **EchoSound → Build → Windows bunker** in Unity.
 
+Choose **Monster Lab** from the main menu to rehearse encounters. **1–4** select the stalker, floor mimic, ceiling mimic, or both monsters. **H** makes noise at the player, **F** toggles inspection echoes, and **T** resets the encounter. **C** selects the stalker's finisher and **X** switches its grab. Tap **Space** to escape a grab.
+
 ### AI companion playground
 
 **Players:** open the Windows companion build folder and run `EchoSound.exe`.

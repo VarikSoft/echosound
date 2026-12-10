@@ -25,8 +25,21 @@ namespace EchoSound.Combat
             hull = root.gameObject.AddComponent<SphereCollider>();
             hull.radius = radius;
             hull.center = Vector3.up * radius;
-            center = root.position + Vector3.up * radius;
+            Normal = root.up;
+            center = root.position + Normal * radius;
             heading = root.forward;
+            if (Cast(center + Normal * .1f, -Normal, radius + .28f, out RaycastHit support) &&
+                Vector3.Dot(support.normal, Normal) > .6f)
+            {
+                Attach(support);
+            }
+            else
+            {
+                Normal = Vector3.up;
+                center = root.position + Normal * radius;
+                heading = Vector3.ProjectOnPlane(root.forward, Normal).normalized;
+                if (heading.sqrMagnitude < .01f) heading = Vector3.forward;
+            }
         }
 
         public void Step(Vector3 direction, float speed)

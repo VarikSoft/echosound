@@ -102,7 +102,8 @@ namespace EchoSound.Editor
         public static void BuildWindowsBunker()
         {
             MenuSceneSetup.EnsureMainMenuAndBuildSettings();
-            BuildWindowsPlayer(new[] { MenuSceneSetup.MainMenuScenePath, MenuSceneSetup.LevelScenePath },
+            BuildWindowsPlayer(new[] { MenuSceneSetup.MainMenuScenePath, MenuSceneSetup.LevelScenePath,
+                    MenuSceneSetup.MonsterLabScenePath },
                 "Builds/Bunker/EchoSound.exe");
         }
 

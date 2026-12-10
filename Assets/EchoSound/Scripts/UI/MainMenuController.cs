@@ -13,6 +13,7 @@ namespace EchoSound.UI
         [Header("Scene Navigation")]
         [Tooltip("Name of the gameplay level scene to load when Start Level is clicked.")]
         public string levelSceneName = "GenerationTest";
+        [SerializeField] private string monsterLabSceneName = "MonsterLab";
 
         private enum MenuView
         {
@@ -55,7 +56,8 @@ namespace EchoSound.UI
             }
 
             float width = 360f;
-            float height = 340f;
+            bool hasMonsterLab = Application.CanStreamedLevelBeLoaded(monsterLabSceneName);
+            float height = hasMonsterLab ? 390f : 340f;
             Rect panelRect = new Rect((Screen.width - width) * 0.5f, (Screen.height - height) * 0.5f, width, height);
 
             GUI.DrawTexture(panelRect, SettingsMenuUI.PanelBg);
@@ -87,6 +89,13 @@ namespace EchoSound.UI
                 currentView = MenuView.BunkerMap;
             }
 
+            if (hasMonsterLab)
+            {
+                GUILayout.Space(10f);
+                if (GUILayout.Button("Monster Lab", SettingsMenuUI.ButtonStyle, GUILayout.Height(40f)))
+                    LoadMonsterLab();
+            }
+
             GUILayout.Space(10f);
             if (GUILayout.Button("Settings", SettingsMenuUI.ButtonStyle, GUILayout.Height(40f)))
             {
@@ -106,6 +115,12 @@ namespace EchoSound.UI
         {
             Time.timeScale = 1f;
             SceneManager.LoadScene(levelSceneName);
+        }
+
+        private void LoadMonsterLab()
+        {
+            Time.timeScale = 1f;
+            SceneManager.LoadScene(monsterLabSceneName);
         }
 
         private static void QuitApplication()

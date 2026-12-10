@@ -2,7 +2,6 @@ using EchoSound.Combat;
 using EchoSound.Generation;
 using EchoSound.Rooms;
 using EchoSound.Sound;
-using EchoSound.UI;
 using EchoSound.VFX;
 using UnityEngine;
 
@@ -50,9 +49,6 @@ namespace EchoSound.Testing
                 enabled = false;
                 return;
             }
-
-            var statsHud = playerObject.GetComponentInChildren<PlayerStatsHUD>(true);
-            if (statsHud != null) statsHud.redirectOnDeath = false;
 
             Physics.SyncTransforms();
             navigation.Bake(new[] { arena }, .32f);

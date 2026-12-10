@@ -132,7 +132,7 @@ Examples:
             web.SetRequestHeader("Authorization", "Bearer " + runtime.ApiKey);
             pending = web;
             var operation = web.SendWebRequest();
-            // Qwen3.5 4B on four CPU threads took 7-9 s per order on an Apple M-series laptop, mostly reading the scene.
+            // About 1 s on the GPU, but the CPU fallback took 8-10 s per order on four threads, mostly reading the scene.
             double budget = deadline > 0 ? deadline : detailed ? 20 : 15;
             while (!operation.isDone && timer.Elapsed.TotalSeconds < budget) yield return null;
             if (pending != web) yield break;

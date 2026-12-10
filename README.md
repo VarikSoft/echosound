@@ -176,7 +176,7 @@ Each object below is a separate example response:
 | :--- | :--- | :--- |
 | Engine | Unity **6000.6.7f1**, C# | Current |
 | Rendering | URP / Shader Graph echolocation | Planned |
-| Language model | Bundled Qwen3.5 4B Q4_K_M + llama.cpp, CPU | Current (companion test scene) |
+| Language model | Bundled Qwen3.5 4B Q4_K_M + llama.cpp, GPU (Vulkan / Metal) with CPU fallback | Current (companion test scene) |
 | Speech recognition | Bundled whisper.cpp + multilingual Whisper base Q5_1 + Silero VAD, CPU | Current (companion test scene) |
 | Speech synthesis | Piper | Planned |
 | Agent navigation | NavMesh + behaviour tree / finite state machine | Planned |
@@ -302,8 +302,11 @@ crash can leave the servers running; end them with `pkill -f 'whisper-server|lla
    AI bundle into `EchoSound_Data/StreamingAssets/AI`, including its licenses.
    Missing/corrupt bundles fail the build instead of creating an unusable release.
 
-The baseline uses CPU inference with at most four threads per engine and a 4096-token
-context. It does not reserve dedicated VRAM for AI.
+The language model runs on the GPU with all layers offloaded and a 4096-token context: through
+Vulkan in the Windows bundle (NVIDIA, AMD and Intel drivers provide it) and through Metal in the
+macOS editor. It takes about 3 GB of video memory next to the game. If the model does not start
+on the GPU, for example for lack of video memory, it starts again on the CPU with at most four
+threads. Speech recognition always runs on the CPU.
 RAM use, response latency and gameplay FPS still depend on hardware; minimum
 requirements have not been established by testing low-end computers. Windows x64
 is the currently packaged platform; the macOS editor uses Homebrew engines for development,
@@ -327,10 +330,11 @@ are the only words game code reads itself. Doors are named by the rooms they joi
 “door 3-4”. “Go to room N” walks through the fewest doors, opening closed ones on the way.
 Escort follows the player and opens closed doors between them and in front of the player.
 
-The planner allows 15 seconds per order (20 in Free dialogue) and asks the player to repeat
-on a timeout. In a December 2026 bench on an Apple M-series laptop, Qwen3.5 4B took 7–9 s
-per order on four CPU threads, 4–6 s on eight, and about 1 s with Metal GPU offload, with rare
-much slower outliers. Speech recognition, walking and door animation take additional time.
+The planner allows 15 seconds per order (20 in Free dialogue), enough for the CPU fallback, and
+asks the player to repeat on a timeout. In a December 2026 bench on an Apple M-series laptop with
+the game's server arguments, Qwen3.5 4B took about 1 s per order with Metal GPU offload and
+8–10 s on four CPU threads, with rare much slower outliers. The Vulkan build has not yet been
+measured on Windows hardware. Speech recognition, walking and door animation take additional time.
 It answered 15 of 17 English and Polish test orders as intended. This is still a small model:
 unfamiliar wording can produce the wrong intent. No fine-tuning has been performed.
 

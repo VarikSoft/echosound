@@ -30,7 +30,9 @@ function Get-Archive($Name, $Url, $Hash) {
     Expand-Archive -LiteralPath $archive -DestinationPath "$cache/$Name" -Force
 }
 
-Get-Archive 'llama' 'https://github.com/ggml-org/llama.cpp/releases/download/b12291/llama-b12291-bin-win-cpu-x64.zip' '6b712208c51fa71108351f9dd4d31c7d6b9f1e3646199494698f0677008b71cb'
+# The Vulkan build runs the language model on any recent NVIDIA, AMD or Intel GPU through the driver's own
+# vulkan-1.dll; without one it loads the bundled ggml-cpu backends instead.
+Get-Archive 'llama-vulkan' 'https://github.com/ggml-org/llama.cpp/releases/download/b12291/llama-b12291-bin-win-vulkan-x64.zip' 'e8d82670365a918e12edcf77610fb6b956cb035681fa0f69c3cf82bad903e3f7'
 Get-Archive 'whisper' 'https://github.com/ggml-org/whisper.cpp/releases/download/v1.8.6/whisper-bin-x64.zip' 'b07ea0b1b4115a38e1a7b07debf581f0b77d999925f8acb8f39d322b0ba0a822'
 
 $files = [System.Collections.Generic.List[string]]::new()
@@ -38,7 +40,7 @@ function Copy-RuntimeFile($Source, $Relative) {
     Copy-Item -LiteralPath $Source -Destination (Join-Path $bundle $Relative) -Force
     $files.Add($Relative)
 }
-foreach ($file in Get-ChildItem "$cache/llama" -File) {
+foreach ($file in Get-ChildItem "$cache/llama-vulkan" -File) {
     if ($file.Name -match '^(ggml.*\.dll|libomp\.dll|llama\.dll|llama-common\.dll|llama-server-impl\.dll|mtmd\.dll|llama-server\.exe|LICENSE.*)$') {
         Copy-RuntimeFile $file.FullName "windows-x64/llama/$($file.Name)"
     }
@@ -101,6 +103,6 @@ $entries = foreach ($relative in $files) {
     $item = Get-Item -LiteralPath (Join-Path $bundle $relative)
     @{ path=$relative; bytes=$item.Length; sha256=(Get-FileHash -LiteralPath $item.FullName -Algorithm SHA256).Hash.ToLowerInvariant() }
 }
-@{ schema=1; platform='windows-x64'; llama='b12291'; whisper='v1.8.6'; visualCpp=$redistVersion; models=$models; files=@($entries) } |
+@{ schema=1; platform='windows-x64'; llama='b12291-vulkan'; whisper='v1.8.6'; visualCpp=$redistVersion; models=$models; files=@($entries) } |
     ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $manifestPath -Encoding utf8
 Write-Output "Prepared offline AI bundle: $($files.Count) files. Build the game in Unity; ship the whole build folder."

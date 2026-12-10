@@ -17,6 +17,9 @@ namespace EchoSound.Companion
         [Min(1)] public float radius = 30;
         [Min(1)] public int maxObjects = 12;
 
+        /// <summary>The level's numbered rooms. Null in scenes without a generated level.</summary>
+        public RoomMap Rooms { get; set; }
+
         private CompanionAgent body;
 
         private void Awake()

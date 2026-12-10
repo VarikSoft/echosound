@@ -12,7 +12,7 @@ namespace EchoSound.Companion
     /// <summary>Owns the bundled CPU servers. Nothing is installed or downloaded on a player's PC.</summary>
     public sealed class LocalAiRuntime : MonoBehaviour
     {
-        public const string LanguageModel = "Qwen_Qwen3-1.7B-Q4_K_M.gguf";
+        public const string LanguageModel = "Qwen_Qwen3.5-4B-Q4_K_M.gguf";
         public const string SpeechModel = "ggml-base-q5_1.bin";
         public const string VadModel = "ggml-silero-v5.1.2.bin";
         private static LocalAiRuntime instance;
@@ -55,7 +55,7 @@ namespace EchoSound.Companion
             StartCoroutine(StartServer(false));
         }
 
-        // Fast gameplay needs speech only. Load the large model on the first free-dialogue request.
+        // Speech starts with the runtime; the language model starts when a companion first asks for it.
         public void EnsureChatStarted()
         {
             if (ChatReady || ChatStarting || ChatError != null) return;

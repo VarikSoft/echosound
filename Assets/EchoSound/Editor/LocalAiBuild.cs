@@ -45,7 +45,7 @@ namespace EchoSound.Editor
             }
             foreach (string required in new[] { "windows-x64/llama/llama-server.exe", "windows-x64/whisper/whisper-server.exe",
                 "models/" + LocalAiRuntime.LanguageModel, "models/" + LocalAiRuntime.SpeechModel, "models/" + LocalAiRuntime.VadModel,
-                "licenses/NOTICES.txt", "licenses/Qwen3.txt", "licenses/llama.cpp.txt", "licenses/whisper.cpp.txt",
+                "licenses/NOTICES.txt", "licenses/Qwen3.5.txt", "licenses/llama.cpp.txt", "licenses/whisper.cpp.txt",
                 "licenses/Whisper-model.txt", "licenses/Silero-VAD.txt" })
             {
                 bool found = false;

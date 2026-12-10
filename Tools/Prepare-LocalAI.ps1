@@ -70,7 +70,7 @@ foreach ($engine in @('llama','whisper')) {
 }
 
 $models = @(
-    @{ repo='bartowski/Qwen_Qwen3-1.7B-GGUF'; revision='dcb19155b962dbb6389f4691a982043a8e651022'; name='Qwen_Qwen3-1.7B-Q4_K_M.gguf' },
+    @{ repo='bartowski/Qwen_Qwen3.5-4B-GGUF'; revision='4168f45a16a1290d65a4ec0fa312ae917a4c15d6'; name='Qwen_Qwen3.5-4B-Q4_K_M.gguf' },
     @{ repo='ggerganov/whisper.cpp'; revision='5359861c739e955e79d9a303bcbc70fb988958b1'; name='ggml-base-q5_1.bin' },
     @{ repo='ggml-org/whisper-vad'; revision='9ffd54a1e1ee413ddf265af9913beaf518d1639b'; name='ggml-silero-v5.1.2.bin' }
 )
@@ -88,7 +88,7 @@ foreach ($model in $models) {
 $licenses = @{
     'llama.cpp.txt'='https://raw.githubusercontent.com/ggml-org/llama.cpp/b12291/LICENSE';
     'whisper.cpp.txt'='https://raw.githubusercontent.com/ggml-org/whisper.cpp/v1.8.6/LICENSE';
-    'Qwen3.txt'='https://huggingface.co/Qwen/Qwen3-1.7B-GGUF/resolve/90862c4b9d2787eaed51d12237eafdfe7c5f6077/LICENSE';
+    'Qwen3.5.txt'='https://huggingface.co/Qwen/Qwen3.5-4B/resolve/851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a/LICENSE';
     'Whisper-model.txt'='https://raw.githubusercontent.com/openai/whisper/v20250625/LICENSE';
     'Silero-VAD.txt'='https://raw.githubusercontent.com/snakers4/silero-vad/v5.1.2/LICENSE'
 }

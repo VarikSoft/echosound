@@ -92,8 +92,9 @@ namespace EchoSound.Generation
                 placedRooms.Add(room);
             }
 
-            List<RoomTemplate> corridors = PlaceCorridors(graph, newSeed);
-            Current = new GeneratedLevel(graph, placedRooms, corridors);
+            var corridorRooms = new List<(int First, int Second)>();
+            List<RoomTemplate> corridors = PlaceCorridors(graph, newSeed, corridorRooms);
+            Current = new GeneratedLevel(graph, placedRooms, corridors, corridorRooms);
             Physics.SyncTransforms();
             if (Application.isPlaying) EnsureNavigation(.32f);
             SpawnMonsters(placedRooms, graph, newSeed);
@@ -262,7 +263,8 @@ namespace EchoSound.Generation
                 throw new InvalidOperationException(prefab.name + " must be a north/south RoomTemplate with matching footprint.");
         }
 
-        private List<RoomTemplate> PlaceCorridors(RoomGraph graph, int layoutSeed)
+        // connects receives, for each placed segment, the indices of the two rooms it joins.
+        private List<RoomTemplate> PlaceCorridors(RoomGraph graph, int layoutSeed, List<(int First, int Second)> connects)
         {
             var result = new List<RoomTemplate>();
             if (corridorPrefab == null) return result;
@@ -300,6 +302,7 @@ namespace EchoSound.Generation
                     corridor.transform.localRotation = Quaternion.Euler(0, side * 90 + (ambush && mirror ? 180 : 0), 0);
                     corridor.name = $"Corridor {first + 1:00}-{second + 1:00} / {segment}";
                     result.Add(corridor);
+                    connects.Add((first, second));
                 }
             }
             return result;

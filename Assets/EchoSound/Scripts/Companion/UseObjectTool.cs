@@ -65,6 +65,15 @@ namespace EchoSound.Companion
             yield return RunOn(companion, item, report);
         }
 
+        /// <summary>Walks to an object the scene allowed and uses it. finished receives whether the use worked.</summary>
+        internal static IEnumerator Use(CompanionBrain companion, Interactable item, InteractionAction action,
+            Action<string> report, Action<bool> finished)
+        {
+            var tool = new UseObjectTool(action, item.Kind);
+            yield return tool.RunOn(companion, item, report);
+            finished(tool.Succeeded);
+        }
+
         internal static IEnumerator UseDoor(CompanionBrain companion, Door door, InteractionAction action)
         {
             if (door == null || !door.isActiveAndEnabled || door.IsOpen == (action == InteractionAction.Open)) yield break;

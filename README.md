@@ -363,13 +363,6 @@ Unity/player log; the chat does not ask players to install developer tools.
 
 ### Offline AI checks
 
-The [dialogue update report](Tests/Reports/2026-11-17-dialogue-v2/README.md) separates
-authored conversation, generated answers, actual streamed first text and complete replies.
-
-The [2026-11-17 acceptance report](Tests/Reports/2026-11-17/README.md) includes raw
-results, latency misses and dialogue quality findings. The one-second target is
-not yet met for every input.
-
 The built-player acceptance suite measures time from submitting a complete PCM buffer
 or typed order to the first complete reply or the start of an action. Navigation and
 door animation completion are checked separately. It records every one-second miss.

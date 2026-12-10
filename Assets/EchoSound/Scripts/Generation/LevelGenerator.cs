@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 using EchoSound.Rooms;
+using UnityEngine.AI;
 
 namespace EchoSound.Generation
 {
@@ -35,10 +36,13 @@ namespace EchoSound.Generation
         [Tooltip("Monster prefab to spawn in rooms away from the player spawn (e.g. StalkerMonster).")]
         public GameObject monsterPrefab;
         [Range(0, 10)] public int monsterCount = 2;
-        [Tooltip("Put the first Stalker two door links away when the layout allows it.")]
+        [Tooltip("Place the first Stalker near the starting room.")]
         public bool earlyStalkerEncounter;
+        [Min(1)] public int earlyStalkerDistance = 2;
         [Tooltip("Optional sound-mimicking enemy. Uses a different room from the Stalkers.")]
         public GameObject mimicPrefab;
+        [Tooltip("Reserve a nearby room for the mimic.")]
+        public bool earlyMimicEncounter;
         [Tooltip("Minimum room index away from Spawn (Rooms[0]) where monsters can spawn.")]
         [Min(1)] public int minMonsterRoomIndex = 2;
 
@@ -137,11 +141,16 @@ namespace EchoSound.Generation
             }
 
             int toSpawn = prefab == null ? 0 : Mathf.Clamp(monsterCount, 0, candidates.Count);
-            if (earlyStalkerEncounter && toSpawn > 0)
+            bool reserveMimic = earlyMimicEncounter && mimicPrefab != null && candidates.Count > (toSpawn > 0 ? 1 : 0);
+            if (reserveMimic) toSpawn = Mathf.Min(toSpawn, candidates.Count - 1);
+            if ((earlyStalkerEncounter && toSpawn > 0) || reserveMimic)
             {
                 int[] distances = graph.Distances();
-                int nearby = candidates.FindIndex(room => distances[room] == 2);
-                if (nearby > 0) (candidates[0], candidates[nearby]) = (candidates[nearby], candidates[0]);
+                bool placeStalkerFirst = earlyStalkerEncounter && toSpawn > 0;
+                if (placeStalkerFirst)
+                    PlaceNearStart(candidates, graph, distances, 0, 0, earlyStalkerDistance);
+                if (reserveMimic)
+                    PlaceNearStart(candidates, graph, distances, placeStalkerFirst ? 1 : 0, toSpawn, 2);
             }
             for (int i = 0; i < toSpawn; i++)
             {
@@ -152,9 +161,31 @@ namespace EchoSound.Generation
                 PlaceEnemy(mimicPrefab, placedRooms[candidates[toSpawn]], "Mimic");
         }
 
+        private void PlaceNearStart(List<int> candidates, RoomGraph graph, int[] distances, int first,
+            int slot, int preferredDoorCount)
+        {
+            int best = slot;
+            int bestDifference = int.MaxValue;
+            float bestRange = float.PositiveInfinity;
+            for (int i = first; i < candidates.Count; i++)
+            {
+                int room = candidates[i];
+                int difference = Mathf.Abs(distances[room] - preferredDoorCount);
+                float range = Layout.Position(graph.Nodes[room].Cell).sqrMagnitude;
+                if (difference > bestDifference || difference == bestDifference && range >= bestRange) continue;
+                best = i;
+                bestDifference = difference;
+                bestRange = range;
+            }
+            (candidates[slot], candidates[best]) = (candidates[best], candidates[slot]);
+        }
+
         private void PlaceEnemy(GameObject prefab, RoomTemplate room, string label)
         {
             Vector3 spawnPos = room.AnchorPosition + Vector3.up * 0.1f;
+            if (Application.isPlaying && NavMesh.SamplePosition(spawnPos, out NavMeshHit walkable, 2.5f, NavMesh.AllAreas)
+                && Mathf.Abs(walkable.position.y - spawnPos.y) < .7f)
+                spawnPos = walkable.position + Vector3.up * .1f;
             GameObject instance;
 #if UNITY_EDITOR
             if (!Application.isPlaying)

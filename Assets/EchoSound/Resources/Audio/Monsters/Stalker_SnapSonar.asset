@@ -1,0 +1,33 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 35fc37ec5b194e66b16d2565e71eee8d, type: 3}
+  m_Name: Stalker_SnapSonar
+  m_EditorClassIdentifier: EchoSound.Sound::EchoSound.Sound.SoundCue
+  clips:
+  - {fileID: 8300000, guid: 80fd0f4ed57c588690eb7877add656e9, type: 3}
+  - {fileID: 8300000, guid: e88ad0fdc43e5f21bcd1fd4b5f61f657, type: 3}
+  - {fileID: 8300000, guid: 4d3a360adc8854a48b9395421c2bea36, type: 3}
+  selectionMode: 1
+  baseVolume: 0.73
+  volumeVariation: {x: 0.9, y: 1}
+  basePitch: 1
+  pitchVariation: {x: 0.97, y: 1.035}
+  spatialBlend: 1
+  rolloffMode: 0
+  minDistance: 1.5
+  maxDistance: 26
+  cooldown: 0.1
+  mixerGroup: {fileID: 0}
+  emitToSoundBus: 0
+  soundType: 9
+  busRadius: 12
+  busIntensity: 1

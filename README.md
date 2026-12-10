@@ -244,9 +244,13 @@ Run these from the Unity menu:
 | **EchoSound → Checks → Validate 1000 layouts** | Connectivity, deterministic generation, matching doorways and prefab rotation |
 | **EchoSound → Checks → Validate prefab walkways** | Physical routes from each room's safe anchor to its doorways, including pit walkways |
 
+### Main bunker on Windows
+
+Run `Builds/Bunker/EchoSound.exe` and select **Start Level** or **Bunker Map → Enter Bunker**. Keep the complete `Builds/Bunker` folder together. To rebuild it, prepare the Windows AI bundle as described below, then select **EchoSound → Build → Windows bunker** in Unity.
+
 ### AI companion playground
 
-**Players:** download/extract the complete Windows build folder and run `EchoSound.exe`.
+**Players:** open the Windows companion build folder and run `EchoSound.exe`.
 The build includes the language model, speech model and native engines. No Ollama,
 Python, model download, account, internet connection or dedicated GPU is required
 at runtime. Keep `EchoSound_Data` beside the executable. Wait for the companion to
@@ -289,7 +293,7 @@ crash can leave the servers running; end them with `pkill -f 'whisper-server|lla
 
 1. In Unity, select **EchoSound → Create companion test scene**, then press Play.
    Existing companion components also start the bundled engines automatically.
-2. For a distributable build, select **EchoSound → Build → Windows offline companion**.
+2. For a distributable companion build, select **EchoSound → Build → Windows offline companion**.
    Output: `Builds/Windows/EchoSound.exe`. This builds the companion playground;
    it does not turn the rest of the planned game into a finished release.
 3. Distribute the **whole** `Builds/Windows` folder. Build hooks verify and copy the

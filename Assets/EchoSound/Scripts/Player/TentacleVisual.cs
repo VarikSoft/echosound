@@ -8,6 +8,7 @@ namespace EchoSound
     public sealed class TentacleVisual : MonoBehaviour
     {
         [SerializeField] private Material suckerMaterial;
+        [SerializeField] private bool showSuckers = true;
 
         private const int Rings = 43;
         private const int Sides = 22;
@@ -46,7 +47,7 @@ namespace EchoSound
             if (Extension <= .025f) return;
             if (mesh == null) CreateMesh();
             PoseArm(transform.InverseTransformPoint(Focus), Time.time);
-            PoseSuckers();
+            if (showSuckers) PoseSuckers();
             mesh.vertices = vertices;
             mesh.RecalculateNormals();
             mesh.RecalculateBounds();
@@ -149,32 +150,36 @@ namespace EchoSound
 
         private void CreateMesh()
         {
-            vertices = new Vector3[Rings * Sides + CupPairs * 2 * CupBands * CupSides];
+            int cups = showSuckers ? CupPairs * 2 : 0;
+            vertices = new Vector3[Rings * Sides + cups * CupBands * CupSides];
             var flesh = new List<int>();
             var rims = new List<int>();
             for (int ring = 0; ring < Rings - 1; ring++) StitchRing(flesh, ring * Sides, Sides);
-            for (int cup = 0; cup < CupPairs * 2; cup++)
+            for (int cup = 0; cup < cups; cup++)
             {
                 int start = Rings * Sides + cup * CupBands * CupSides;
                 for (int band = 0; band < CupBands - 1; band++)
                     StitchRing(band < 3 ? rims : flesh, start + band * CupSides, CupSides);
             }
 
-            mesh = new Mesh { name = "Tentacle skin and suckers", subMeshCount = 2 };
+            mesh = new Mesh { name = "Tentacle skin", subMeshCount = showSuckers ? 2 : 1 };
             mesh.MarkDynamic();
             mesh.vertices = vertices;
             var pigment = new Color[vertices.Length];
             for (int ring = 0; ring < Rings; ring++)
             for (int side = 0; side < Sides; side++)
                 pigment[ring * Sides + side] = new Color(.5f + .5f * Mathf.Cos(side * Mathf.PI * 2f / Sides), 0f, 0f);
-            for (int cup = 0; cup < CupPairs * 2; cup++)
+            for (int cup = 0; cup < cups; cup++)
             for (int band = 0; band < CupBands; band++)
             for (int side = 0; side < CupSides; side++)
                 pigment[Rings * Sides + (cup * CupBands + band) * CupSides + side] = new Color(band < 3 ? 1f : .26f, 0f, 0f);
             mesh.colors = pigment;
             mesh.SetTriangles(flesh, 0);
-            mesh.SetTriangles(rims, 1);
-            skin.sharedMaterials = new[] { skin.sharedMaterial, suckerMaterial };
+            if (showSuckers)
+            {
+                mesh.SetTriangles(rims, 1);
+                skin.sharedMaterials = new[] { skin.sharedMaterial, suckerMaterial };
+            }
             GetComponent<MeshFilter>().sharedMesh = mesh;
         }
 

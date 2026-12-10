@@ -13,8 +13,8 @@ namespace EchoSound.Editor
     /// </summary>
     public static class MenuSceneSetup
     {
-        private const string MainMenuScenePath = "Assets/EchoSound/Scenes/MainMenu.unity";
-        private const string LevelScenePath = "Assets/EchoSound/Scenes/GenerationTest.unity";
+        internal const string MainMenuScenePath = "Assets/EchoSound/Scenes/MainMenu.unity";
+        internal const string LevelScenePath = "Assets/EchoSound/Scenes/GenerationTest.unity";
 
         [InitializeOnLoadMethod]
         private static void AutoInit()

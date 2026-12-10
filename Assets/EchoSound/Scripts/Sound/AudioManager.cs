@@ -43,7 +43,6 @@ namespace EchoSound.Sound
         public AudioMixerGroup uiGroup;
 
         [Header("Mixer Exposed Parameters")]
-        public string masterVolumeParam = "MasterVolume";
         public string sfxVolumeParam = "SFXVolume";
         public string voiceVolumeParam = "VoiceVolume";
         public string ambienceVolumeParam = "AmbienceVolume";
@@ -54,6 +53,7 @@ namespace EchoSound.Sound
 
         private readonly Stack<PooledAudioSource> pool = new Stack<PooledAudioSource>();
         private readonly List<PooledAudioSource> activeSources = new List<PooledAudioSource>();
+        private bool canSetMixerLevels;
 
         public int ActiveCount => activeSources.Count;
         public int AvailableCount => pool.Count;
@@ -90,6 +90,14 @@ namespace EchoSound.Sound
             EnsureMixerLoaded();
             LoadVolumePreferences();
             WarmPool(initialPoolSize);
+        }
+
+        private void Start()
+        {
+            canSetMixerLevels = true;
+            ApplyMixerVolume(sfxVolumeParam, SFXVolume);
+            ApplyMixerVolume(voiceVolumeParam, VoiceVolume);
+            ApplyMixerVolume(ambienceVolumeParam, AmbienceVolume);
         }
 
         public void EnsureMixerLoaded()
@@ -135,7 +143,6 @@ namespace EchoSound.Sound
         public void SetMasterVolume(float linear)
         {
             MasterVolume = Mathf.Clamp01(linear);
-            ApplyMixerVolume(masterVolumeParam, IsMuted ? 0f : MasterVolume);
             AudioListener.volume = IsMuted ? 0f : MasterVolume;
             PlayerPrefs.SetFloat(PrefsPrefix + "Master", MasterVolume);
             OnMasterVolumeChanged?.Invoke(MasterVolume);
@@ -168,7 +175,6 @@ namespace EchoSound.Sound
         public void SetMuted(bool muted)
         {
             IsMuted = muted;
-            ApplyMixerVolume(masterVolumeParam, IsMuted ? 0f : MasterVolume);
             AudioListener.volume = IsMuted ? 0f : MasterVolume;
             PlayerPrefs.SetInt(PrefsPrefix + "Muted", IsMuted ? 1 : 0);
             OnMuteChanged?.Invoke(IsMuted);
@@ -176,24 +182,19 @@ namespace EchoSound.Sound
 
         private void ApplyMixerVolume(string paramName, float linear)
         {
-            if (masterMixer == null || string.IsNullOrEmpty(paramName)) return;
+            if (!canSetMixerLevels || masterMixer == null || string.IsNullOrEmpty(paramName)) return;
             float db = LinearToDecibels(linear);
             masterMixer.SetFloat(paramName, db);
         }
 
         private void LoadVolumePreferences()
         {
-            MasterVolume = PlayerPrefs.GetFloat(PrefsPrefix + "Master", 1f);
-            SFXVolume = PlayerPrefs.GetFloat(PrefsPrefix + "SFX", 1f);
-            VoiceVolume = PlayerPrefs.GetFloat(PrefsPrefix + "Voice", 1f);
-            AmbienceVolume = PlayerPrefs.GetFloat(PrefsPrefix + "Ambience", 1f);
+            MasterVolume = Mathf.Clamp01(PlayerPrefs.GetFloat(PrefsPrefix + "Master", 1f));
+            SFXVolume = Mathf.Clamp01(PlayerPrefs.GetFloat(PrefsPrefix + "SFX", 1f));
+            VoiceVolume = Mathf.Clamp01(PlayerPrefs.GetFloat(PrefsPrefix + "Voice", 1f));
+            AmbienceVolume = Mathf.Clamp01(PlayerPrefs.GetFloat(PrefsPrefix + "Ambience", 1f));
             IsMuted = PlayerPrefs.GetInt(PrefsPrefix + "Muted", 0) == 1;
-
-            SetMasterVolume(MasterVolume);
-            SetSFXVolume(SFXVolume);
-            SetVoiceVolume(VoiceVolume);
-            SetAmbienceVolume(AmbienceVolume);
-            if (IsMuted) SetMuted(true);
+            AudioListener.volume = IsMuted ? 0f : MasterVolume;
         }
 
         /// <summary>

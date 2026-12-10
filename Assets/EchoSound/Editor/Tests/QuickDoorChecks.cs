@@ -90,27 +90,27 @@ namespace EchoSound.Editor.Tests
                 Door back = MakeDoor(host.transform, "back", new Vector3(0, 0, -3));
                 var objects = new Interactable[] { open, closed, back };
                 QuickDoorCommand.TryParse("Otwórz drzwi", out var request);
-                Require(QuickDoorCommand.Resolve(objects, viewer, request, null, out var stateResult, readState: true) == open
+                Require(QuickDoorCommand.Resolve(objects, viewer, viewer, request, null, out var stateResult, readState: true) == open
                     && stateResult == QuickDoorCommand.Resolution.Found, "A state question selects the nearest suitable door regardless of its state.");
-                Require(QuickDoorCommand.Resolve(objects, viewer, request, null, out var result) == closed && result == QuickDoorCommand.Resolution.Found,
+                Require(QuickDoorCommand.Resolve(objects, viewer, viewer, request, null, out var result) == closed && result == QuickDoorCommand.Resolution.Found,
                     "Skip already open door; don't select closed door behind player.");
-                Require(QuickDoorCommand.Resolve(objects, viewer, request, open, out result) == open && result == QuickDoorCommand.Resolution.AlreadyDone,
+                Require(QuickDoorCommand.Resolve(objects, viewer, viewer, request, open, out result) == open && result == QuickDoorCommand.Resolution.AlreadyDone,
                     "Aimed open door is acknowledged; never silently switch targets.");
                 QuickDoorCommand.TryParse("Close the door", out request);
-                Require(QuickDoorCommand.Resolve(objects, viewer, request, null, out result) == open, "Close selects open door.");
+                Require(QuickDoorCommand.Resolve(objects, viewer, viewer, request, null, out result) == open, "Close selects open door.");
                 QuickDoorCommand.TryParse("Otwórz drzwi za mną", out request);
-                Require(QuickDoorCommand.Resolve(objects, viewer, request, open, out result) == back, "Explicit direction overrides gaze.");
+                Require(QuickDoorCommand.Resolve(objects, viewer, viewer, request, open, out result) == back, "Explicit direction overrides gaze.");
                 viewer.rotation = Quaternion.Euler(0, 90, 0);
                 QuickDoorCommand.TryParse("Open the door on my left", out request);
-                Require(QuickDoorCommand.Resolve(objects, viewer, request, null, out result) == closed, "Directions rotate with player.");
+                Require(QuickDoorCommand.Resolve(objects, viewer, viewer, request, null, out result) == closed, "Directions rotate with player.");
                 viewer.rotation = Quaternion.identity;
                 Door equal = MakeDoor(host.transform, "equal", new Vector3(1, 0, 5));
                 QuickDoorCommand.TryParse("Open the door", out request);
-                Require(QuickDoorCommand.Resolve(new Interactable[] { closed, equal }, viewer, request, null, out result) == null
+                Require(QuickDoorCommand.Resolve(new Interactable[] { closed, equal }, viewer, viewer, request, null, out result) == null
                     && result == QuickDoorCommand.Resolution.Ambiguous, "Ask about similarly close doors.");
-                Require(QuickDoorCommand.Resolve(new Interactable[] { back }, viewer, request, closed, out result) == null
+                Require(QuickDoorCommand.Resolve(new Interactable[] { back }, viewer, viewer, request, closed, out result) == null
                     && result == QuickDoorCommand.Resolution.Missing, "Never use an unperceived aimed door or guess behind the player.");
-                Require(QuickDoorCommand.Resolve(objects, null, request, null, out result) == null
+                Require(QuickDoorCommand.Resolve(objects, null, null, request, null, out result) == null
                     && result == QuickDoorCommand.Resolution.NoPlayer, "Missing player is handled.");
             }
             finally { UnityEngine.Object.DestroyImmediate(host); }
@@ -134,7 +134,7 @@ namespace EchoSound.Editor.Tests
 
         private static void Status(string text, QuickDoorCommand.Direction side, string message)
         {
-            Require(QuickDoorCommand.TryParseStatus(text, out var direction) && direction == side, message + " " + text);
+            Require(QuickDoorCommand.TryParseStatus(text, out var request) && request.Side == side, message + " " + text);
         }
 
         private static void Require(bool value, string message)

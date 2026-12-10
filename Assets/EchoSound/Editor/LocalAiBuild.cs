@@ -95,12 +95,27 @@ namespace EchoSound.Editor
             ValidateBundle();
             if (!File.Exists(scene)) CompanionSceneSetup.CreateScene();
             if (!File.Exists(scene)) throw new BuildFailedException("Companion scene creation was cancelled.");
+            BuildWindowsPlayer(new[] { scene }, "Builds/Windows/EchoSound.exe");
+        }
+
+        [MenuItem("EchoSound/Build/Windows bunker")]
+        public static void BuildWindowsBunker()
+        {
+            MenuSceneSetup.EnsureMainMenuAndBuildSettings();
+            BuildWindowsPlayer(new[] { MenuSceneSetup.MainMenuScenePath, MenuSceneSetup.LevelScenePath },
+                "Builds/Bunker/EchoSound.exe");
+        }
+
+        private static void BuildWindowsPlayer(string[] scenes, string outputPath)
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(outputPath));
             BuildReport report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
             {
-                scenes = new[] { scene }, locationPathName = "Builds/Windows/EchoSound.exe",
+                scenes = scenes, locationPathName = outputPath,
                 target = BuildTarget.StandaloneWindows64, options = BuildOptions.None
             });
-            if (report.summary.result != BuildResult.Succeeded) throw new BuildFailedException("Windows build failed.");
+            if (report.summary.result != BuildResult.Succeeded) throw new BuildFailedException("Windows build failed: " + outputPath);
+            Debug.Log("Windows build ready: " + report.summary.outputPath);
         }
     }
 }

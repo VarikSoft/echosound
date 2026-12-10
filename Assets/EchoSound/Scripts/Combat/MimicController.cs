@@ -4,70 +4,50 @@ using UnityEngine;
 
 namespace EchoSound.Combat
 {
-    /// <summary>A blind wanderer that investigates acoustic trails, lures and seizes nearby prey.</summary>
     [RequireComponent(typeof(MonsterStats), typeof(CharacterController))]
     public sealed class MimicController : MonoBehaviour, ISoundListener
     {
-        [Serializable]
-        private struct Phrase
-        {
-            public AudioClip english;
-            public AudioClip russian;
-            public AudioClip Clip => english != null ? english : russian;
-        }
-
         [SerializeField] private AudioSource mouth;
         [SerializeField] private Transform jaw;
-        [SerializeField] private Phrase steps;
-        [SerializeField] private Phrase mechanism;
-        [SerializeField] private Phrase impact;
-        [SerializeField] private Phrase voice;
-        [SerializeField] private SoundCue movementCue;
+        [SerializeField] private SoundCue lungeCue, coilCue, dropCue;
         [SerializeField, Min(.1f)] private float approachSpeed = 2.45f;
         [SerializeField, Min(.1f)] private float patrolSpeed = 1.65f;
-        [SerializeField, Min(2f)] private float patrolRadius = 9f;
+        [SerializeField, Min(.1f)] private float confirmationTime = .85f;
+        [SerializeField, Min(2f)] private float gripDuration = 3.2f;
 
         public enum AttackPhase { None, Windup, Lunge, Grip, Recover }
         public AttackPhase Phase { get; private set; }
+        public bool IsListening => waitingAtSound || Phase == AttackPhase.Windup;
         public float PoseProgress => Mathf.Clamp01((Time.time - phaseStarted) / phaseDuration);
         public float StrikeSide { get; private set; } = 1f;
         public Vector3 StrikePoint { get; private set; }
-
-        private MonsterStats stats;
-        private CreatureLocomotion legs;
-        private IDamageable prey;
-        private Transform preyTransform;
-        private Vector3 home, lastSound, patrolPoint;
-        private float patrolAfter, investigateUntil, nextStrikeAt, movementSoundAt;
-        private Transform strikeTarget;
-        private IDamageable strikeVictim;
-        private ICreatureGrabTarget held;
-        private Vector3 strikeDirection;
-        private float phaseStarted, phaseDuration = 1f;
-        private Quaternion restJaw;
-        private MimicVoiceMemory heardVoice, lastVoiceSource;
-        private AudioClip replay;
-        private int capture, priority;
-        private float voiceHeardAt;
-        private SoundType pendingSound;
-        private float answerAt, repeatAfter;
-
+        public Vector3 CrawlVelocity => motor != null ? motor.Velocity : Vector3.zero;
+        public bool Dropping { get; private set; }
+        public CreatureGrabStyle GripStyle { get; private set; }
         public Vector3 ListenerPosition => mouth != null ? mouth.transform.position : transform.position;
         public float HearingSensitivity => stats != null ? stats.hearingSensitivity : 1f;
 
+        private MonsterStats stats;
+        private SurfaceCrawl motor;
+        private IDamageable prey, strikeVictim;
+        private Transform preyTransform, strikeTarget;
+        private Vector3 lastSound, strikeOrigin, strikeDirection;
+        private float turnAt, investigateUntil, nextStrikeAt, preyHeardAt, strikeConfirmedAt;
+        private bool waitingAtSound;
+        private bool coilNext = true;
+        private ICreatureGrabTarget held;
+        private float phaseStarted, phaseDuration = 1f;
+        private Quaternion restJaw;
+        private MimicVoiceMemory heardVoice;
+        private AudioClip replay;
+        private int capture;
+        private float voiceHeardAt = float.NegativeInfinity;
+
         private void Awake()
         {
-            if (mouth == null)
-            {
-                enabled = false;
-                return;
-            }
             stats = GetComponent<MonsterStats>();
-            legs = new CreatureLocomotion(GetComponent<CharacterController>());
-            movementCue ??= Resources.Load<SoundCue>("Audio/Monsters/Stalker_Footstep");
-            home = transform.position;
-            patrolPoint = home;
-            patrolAfter = Time.time + .6f;
+            motor = new SurfaceCrawl(GetComponent<CharacterController>());
+            turnAt = Time.time + 5.5f;
             if (jaw != null) restJaw = jaw.localRotation;
         }
 
@@ -77,141 +57,99 @@ namespace EchoSound.Combat
         {
             SoundBus.UnregisterListener(this);
             Release();
+            StopVoice();
             Phase = AttackPhase.None;
-            if (mouth != null)
-            {
-                mouth.Stop();
-                mouth.clip = null;
-            }
-            if (replay != null) Destroy(replay);
-            replay = null;
             heardVoice = null;
-            lastVoiceSource = null;
             prey = null;
             preyTransform = null;
-            priority = 0;
             investigateUntil = 0f;
-            voiceHeardAt = float.NegativeInfinity;
+            waitingAtSound = false;
         }
 
         public void OnSoundHeard(in SoundEvent sound, float distance)
         {
-            if (!stats.IsAlive || sound.IsReflection || sound.Type == SoundType.Enemy) return;
-            if (sound.Source != null && sound.Source.TryGetComponent(out MonsterStats _)) return;
-            int rank = sound.Type switch
-            {
-                SoundType.Voice => 3,
-                SoundType.Interaction or SoundType.Impact => 2,
-                SoundType.FootstepWalk or SoundType.FootstepRun or SoundType.Land => 1,
-                _ => 0
-            };
-            if (rank == 0) return;
+            if (stats == null || !stats.IsAlive || sound.IsReflection || sound.Type == SoundType.Enemy ||
+                sound.Source != null && sound.Source.TryGetComponent(out MonsterStats _)) return;
+            if (sound.Type is not (SoundType.Voice or SoundType.Interaction or SoundType.Impact or SoundType.FootstepWalk
+                or SoundType.FootstepRun or SoundType.Land)) return;
 
             lastSound = sound.Position;
             investigateUntil = Time.time + 7f;
-            if (sound.Source != null && sound.Source.TryGetComponent(out IDamageable target) && target.IsAlive)
-            {
-                prey = target;
-                preyTransform = sound.Source.transform;
-            }
-            else
+            waitingAtSound = false;
+            if (sound.Source == null || !sound.Source.TryGetComponent(out IDamageable target) || !target.IsAlive)
             {
                 prey = null;
                 preyTransform = null;
-            }
-
-            if (sound.Type == SoundType.Voice && sound.Tag is int id && sound.Source != null &&
-                sound.Source.TryGetComponent(out MimicVoiceMemory memory))
-            {
-                if (sound.Timestamp < voiceHeardAt || (lastVoiceSource == memory && capture == id)) return;
-                voiceHeardAt = sound.Timestamp;
-                lastVoiceSource = memory;
-                heardVoice = memory;
-                capture = id;
-                priority = rank;
-                pendingSound = sound.Type;
-                answerAt = Time.time + .32f;
                 return;
             }
 
-            if (Time.time < repeatAfter || rank <= priority || replay != null) return;
-            priority = rank;
-            pendingSound = sound.Type;
-            answerAt = Time.time + .68f;
+            prey = target;
+            preyTransform = sound.Source.transform;
+            preyHeardAt = sound.Timestamp;
+            if (sound.Type == SoundType.Voice && sound.Tag is int id && sound.Timestamp >= voiceHeardAt &&
+                sound.Source.TryGetComponent(out MimicVoiceMemory memory))
+            {
+                heardVoice = memory;
+                voiceHeardAt = sound.Timestamp;
+                capture = id;
+            }
+            if (Phase == AttackPhase.Windup && preyTransform == strikeTarget && sound.Timestamp >= phaseStarted &&
+                CanPounce(sound.Position, preyTransform))
+            {
+                strikeConfirmedAt = sound.Timestamp;
+                AimStrike(sound.Position);
+            }
         }
 
         private void Update()
         {
             if (!stats.IsAlive)
             {
+                if (Phase != AttackPhase.None) StopVoice();
                 Release();
                 Phase = AttackPhase.None;
+                motor.Step(Vector3.zero, 0f);
                 return;
             }
-            if (replay != null && !mouth.isPlaying)
-            {
-                mouth.clip = null;
-                Destroy(replay);
-                replay = null;
-            }
-            if (priority > 0 && Time.time >= answerAt && replay == null) Reply();
+
             if (Phase != AttackPhase.None) UpdateAttack();
             else if (!PrepareAttack()) Roam();
 
-            if (jaw != null)
+            if (jaw == null) return;
+            float opening = Phase switch
             {
-                float movement = mouth.isPlaying ? 19f + Mathf.Sin(Time.time * 17f) * 11f : 0f;
-                if (Phase == AttackPhase.Lunge) movement = 42f;
-                if (Phase == AttackPhase.Grip) movement = Mathf.Lerp(47f, 4f, PoseProgress);
-                jaw.localRotation = restJaw * Quaternion.Euler(movement, 0, 0);
-            }
-        }
-
-        private void Reply()
-        {
-            if (heardVoice != null && heardVoice.IsRecording(capture)) return;
-            if (heardVoice != null && heardVoice.TryCopy(capture, out float[] phrase, out int sampleRate))
-            {
-                Filter(phrase, sampleRate);
-                replay = AudioClip.Create("Mimicked phrase", phrase.Length, 1, sampleRate, false);
-                replay.SetData(phrase, 0);
-            }
-            heardVoice = null;
-            AudioClip answer = replay != null ? replay : pendingSound switch
-            {
-                SoundType.Voice => voice.Clip,
-                SoundType.Impact => impact.Clip,
-                SoundType.Interaction => mechanism.Clip,
-                _ => steps.Clip
+                AttackPhase.Windup => Mathf.Lerp(4f, 18f, PoseProgress),
+                AttackPhase.Lunge => 46f,
+                AttackPhase.Grip => GripStyle == CreatureGrabStyle.MimicDrop
+                    ? 35f + Mathf.Sin(PoseProgress * 27f) * 13f
+                    : 25f + Mathf.Sin(PoseProgress * 17f) * 18f,
+                AttackPhase.Recover => Mathf.Lerp(23f, 0f, PoseProgress),
+                _ => 0f
             };
-
-            priority = 0;
-            mouth.pitch = replay != null ? .95f : .89f;
-            mouth.clip = answer;
-            float length = answer != null ? answer.length / mouth.pitch : 0f;
-            if (answer != null) mouth.Play();
-            // Its voice reveals the speaker, but does not feed any Stalker's hearing or its own memory.
-            SoundBus.Emit(ListenerPosition, 26f, .8f, SoundType.Enemy, gameObject);
-            repeatAfter = Time.time + Mathf.Max(7f, length + 4f);
+            jaw.localRotation = restJaw * Quaternion.Euler(opening, 0f, 0f);
         }
 
         private bool PrepareAttack()
         {
-            if (Time.time < nextStrikeAt || Time.time >= investigateUntil ||
-                preyTransform == null || prey == null || !prey.IsAlive) return false;
-            Vector3 target = preyTransform.position;
-            if ((target - lastSound).sqrMagnitude > 7.3f || (target - transform.position).sqrMagnitude > 7.3f ||
-                !HasReach(preyTransform)) return false;
+            if (!motor.Attached || Time.time < nextStrikeAt || Time.time - preyHeardAt > confirmationTime ||
+                preyTransform == null || prey == null || !prey.IsAlive || !CanPounce(lastSound, preyTransform)) return false;
 
             strikeTarget = preyTransform;
             strikeVictim = prey;
-            StrikePoint = target + Vector3.up * 1.15f;
-            strikeDirection = Vector3.ProjectOnPlane(target - transform.position, Vector3.up).normalized;
+            strikeConfirmedAt = float.NegativeInfinity;
+            AimStrike(lastSound);
             StrikeSide = -StrikeSide;
-            StartAttack(AttackPhase.Windup, .46f);
-            stats.PlayAlertSound();
-            SoundBus.Emit(ListenerPosition, 9f, .65f, SoundType.Enemy, gameObject);
+            Dropping = motor.Normal.y < .5f;
+            StartAttack(AttackPhase.Windup, confirmationTime);
             return true;
+        }
+
+        private void AimStrike(Vector3 soundOrigin)
+        {
+            strikeOrigin = soundOrigin;
+            StrikePoint = soundOrigin + Vector3.up * .86f;
+            Vector3 direction = Vector3.ProjectOnPlane(soundOrigin - transform.position, Vector3.up);
+            strikeDirection = direction.sqrMagnitude > .001f ? direction.normalized : motor.Heading;
         }
 
         private void UpdateAttack()
@@ -219,66 +157,105 @@ namespace EchoSound.Combat
             switch (Phase)
             {
                 case AttackPhase.Windup:
-                    legs.Ground();
-                    legs.Face(strikeDirection, 13f);
-                    if (PoseProgress >= 1f) StartAttack(AttackPhase.Lunge, .25f);
+                    motor.Step(strikeOrigin - transform.position, 0f);
+                    if (PoseProgress < 1f) break;
+                    if (strikeConfirmedAt >= phaseStarted) Lunge();
+                    else Recover();
                     break;
                 case AttackPhase.Lunge:
-                    if (legs.CanAdvance(strikeDirection)) legs.Move(strikeDirection, 5.9f);
-                    if (PoseProgress >= .24f && TrySecure()) return;
+                    motor.Step(strikeDirection, Dropping ? 0f : 5.9f);
+                    if (PoseProgress >= .15f && TrySecure()) return;
                     if (PoseProgress >= 1f) Recover();
                     break;
                 case AttackPhase.Grip:
-                    legs.Ground();
+                    motor.Step(Vector3.zero, 0f);
                     if (strikeTarget == null || strikeVictim == null || !strikeVictim.IsAlive ||
-                        !held.PullToward(this, transform.position + transform.forward * .86f, 4.5f, Time.deltaTime))
+                        !held.PullToward(this, PullPoint(), 4f, Time.deltaTime))
                     {
                         Recover();
                         break;
                     }
-                    StrikePoint = strikeTarget.position + Vector3.up * 1.17f;
+                    held.AimGrab(this, ListenerPosition);
+                    StrikePoint = strikeTarget.position + Vector3.up * .88f;
                     if (PoseProgress < 1f) break;
-                    stats.TryAttack(strikeVictim);
+                    if (HasReach(strikeTarget.position + Vector3.up * .7f, strikeTarget))
+                        stats.TryAttack(strikeVictim);
                     Recover();
                     break;
                 case AttackPhase.Recover:
-                    legs.Ground();
+                    motor.Step(Vector3.zero, 0f);
                     if (PoseProgress >= 1f) Phase = AttackPhase.None;
                     break;
             }
         }
 
+        private void Lunge()
+        {
+            if (Dropping)
+            {
+                Vector3 delta = strikeOrigin - transform.position;
+                float dropTime = Mathf.Sqrt(Mathf.Max(.35f, -.19f * delta.y));
+                motor.Drop(delta, Mathf.Min(5.5f, Vector3.ProjectOnPlane(delta, Vector3.up).magnitude / dropTime));
+                StartAttack(AttackPhase.Lunge, dropTime + .45f);
+            }
+            else StartAttack(AttackPhase.Lunge, .34f);
+            if (lungeCue != null) AudioManager.Instance.Play(lungeCue, ListenerPosition);
+            SoundBus.Emit(ListenerPosition, 11f, .8f, SoundType.Enemy, gameObject);
+        }
+
         private bool TrySecure()
         {
             if (strikeTarget == null || strikeVictim == null || !strikeVictim.IsAlive ||
-                !stats.CanAttack(strikeTarget.position) || !HasReach(strikeTarget)) return false;
-            Vector3 towardsPrey = Vector3.ProjectOnPlane(strikeTarget.position - transform.position, Vector3.up).normalized;
-            if (Vector3.Dot(strikeDirection, towardsPrey) < .57f) return false;
+                !stats.CanAttack(strikeTarget.position) || !HasReach(strikeTarget.position + Vector3.up * .7f, strikeTarget)) return false;
+            Vector3 offset = Vector3.ProjectOnPlane(strikeTarget.position - transform.position, Vector3.up);
+            if (offset.sqrMagnitude > .16f && Vector3.Dot(strikeDirection, offset.normalized) < .48f) return false;
             if (!strikeTarget.TryGetComponent(out ICreatureGrabTarget grabTarget))
             {
                 stats.TryAttack(strikeVictim);
                 Recover();
                 return true;
             }
-            Vector3 sideways = Vector3.Cross(Vector3.up, strikeDirection);
-            Vector3 lift = Vector3.up * 2.85f - strikeDirection * .92f + sideways * (StrikeSide * 1.35f);
-            if (!grabTarget.TryGrab(this, lift, ListenerPosition, StrikeSide)) return false;
+            CreatureGrabStyle style = Dropping || !coilNext ? CreatureGrabStyle.MimicDrop : CreatureGrabStyle.MimicCoil;
+            Vector3 side = Vector3.Cross(Vector3.up, strikeDirection) * StrikeSide;
+            Vector3 yank = style == CreatureGrabStyle.MimicDrop
+                ? Vector3.up * .9f - strikeDirection * .8f
+                : Vector3.up * 1.5f + side * 1.55f;
+            if (!grabTarget.TryGrab(this, yank, ListenerPosition, StrikeSide, style, gripDuration)) return false;
             held = grabTarget;
-            SoundBus.Emit(ListenerPosition, 15f, 1.05f, SoundType.Enemy, gameObject);
-            StartAttack(AttackPhase.Grip, .77f);
+            GripStyle = style;
+            coilNext = style == CreatureGrabStyle.MimicDrop;
+            PlayGripSound();
+            SoundBus.Emit(ListenerPosition, 16f, 1.04f, SoundType.Enemy, gameObject);
+            StartAttack(AttackPhase.Grip, gripDuration);
             return true;
         }
 
-        private bool HasReach(Transform target) =>
-            !Physics.Linecast(transform.position + Vector3.up, target.position + Vector3.up * .94f,
-                out RaycastHit hit, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore) ||
-            hit.transform.IsChildOf(target);
+        private Vector3 PullPoint()
+        {
+            Vector3 forward = Vector3.ProjectOnPlane(motor.Heading, Vector3.up).normalized;
+            if (forward.sqrMagnitude < .001f) forward = strikeDirection;
+            Vector3 side = Vector3.Cross(Vector3.up, forward);
+            float sway = GripStyle == CreatureGrabStyle.MimicCoil ? Mathf.Sin(PoseProgress * 13f) * .32f : 0f;
+            return transform.position + forward * .9f + side * sway;
+        }
+
+        private bool CanPounce(Vector3 soundPosition, Transform target)
+        {
+            Vector3 delta = soundPosition - transform.position;
+            bool near = motor.Normal.y > .5f ? delta.sqrMagnitude <= 2.75f * 2.75f
+                : delta.y <= .85f && delta.y >= -6.2f && Vector3.ProjectOnPlane(delta, Vector3.up).sqrMagnitude <= 2.7f * 2.7f;
+            return near && HasReach(soundPosition + Vector3.up * .66f, target);
+        }
+
+        private bool HasReach(Vector3 position, Transform target) =>
+            !Physics.Linecast(ListenerPosition, position, out RaycastHit hit, Physics.DefaultRaycastLayers,
+                QueryTriggerInteraction.Ignore) || hit.transform.IsChildOf(target);
 
         private void Recover()
         {
             Release();
-            nextStrikeAt = Time.time + 2.3f;
-            legs.ResetPath();
+            StopVoice();
+            nextStrikeAt = Time.time + 2.5f;
             StartAttack(AttackPhase.Recover, .62f);
         }
 
@@ -301,49 +278,64 @@ namespace EchoSound.Combat
         {
             if (Time.time < investigateUntil)
             {
-                if (legs.Travel(lastSound, .66f, approachSpeed, 7f)) GiveFootstep(.46f);
+                Vector3 delta = lastSound - transform.position;
+                bool reached = Vector3.ProjectOnPlane(delta, motor.Normal).sqrMagnitude < .62f;
+                motor.Step(reached ? Vector3.zero : delta, reached ? 0f : approachSpeed);
+                if (reached && !waitingAtSound)
+                {
+                    waitingAtSound = true;
+                    investigateUntil = Mathf.Min(investigateUntil, Time.time + 1.15f);
+                }
                 return;
             }
-            if (legs.Travel(patrolPoint, .58f, patrolSpeed, 6f))
+            waitingAtSound = false;
+            Vector3 heading = motor.Heading;
+            if (Time.time >= turnAt)
             {
-                GiveFootstep(.74f);
-                return;
+                heading = Quaternion.AngleAxis(UnityEngine.Random.Range(-70f, 70f), motor.Normal) * heading;
+                turnAt = Time.time + UnityEngine.Random.Range(3.2f, 8.5f);
+                // Give a new crawl heading time to take effect instead of resetting it after one frame.
+                patrolTurn = heading;
+                turnUntil = Time.time + .6f;
             }
-            if (Time.time < patrolAfter) return;
-            patrolPoint = legs.PickPatrolPoint(home, patrolRadius);
-            patrolAfter = Time.time + UnityEngine.Random.Range(.65f, 1.6f);
-            legs.ResetPath();
+            motor.Step(Time.time < turnUntil ? patrolTurn : heading, patrolSpeed);
         }
 
-        private void GiveFootstep(float interval)
+        private Vector3 patrolTurn;
+        private float turnUntil;
+
+        private void PlayGripSound()
         {
-            if (Time.time < movementSoundAt) return;
-            movementSoundAt = Time.time + interval;
-            if (movementCue != null)
+            if (mouth == null) return;
+            mouth.outputAudioMixerGroup = AudioManager.Instance.sfxGroup;
+            mouth.pitch = 1f;
+            SoundCue cue = GripStyle == CreatureGrabStyle.MimicDrop ? dropCue : coilCue;
+            if (cue != null)
             {
-                AudioSource source = AudioManager.Instance.Play(movementCue, transform.position);
-                if (source != null) source.volume *= .43f;
+                var (clip, volume, _) = cue.EvaluatePlayback();
+                if (clip != null) mouth.PlayOneShot(clip, volume);
             }
-            if (movementCue == null || !movementCue.emitToSoundBus)
-                SoundBus.Emit(transform.position, 6.4f, .29f, SoundType.Enemy, gameObject);
+            if (heardVoice != null && Time.time - voiceHeardAt < 12f &&
+                heardVoice.TryCopy(capture, out float[] phrase, out int rate))
+            {
+                int length = Mathf.Min(phrase.Length, rate * 2);
+                if (length == 0) return;
+                if (phrase.Length > length) Array.Resize(ref phrase, length);
+                replay = AudioClip.Create("Mimic attack phrase", length, 1, rate, false);
+                replay.SetData(phrase, 0);
+                mouth.PlayOneShot(replay, .24f);
+            }
         }
 
-        private static void Filter(float[] phrase, int rate)
+        private void StopVoice()
         {
-            float smooth = 0f, slow = 0f;
-            float peak = .04f;
-            float fastGain = 1f - Mathf.Exp(-22000f / rate);
-            float slowGain = 1f - Mathf.Exp(-570f / rate);
-            for (int i = 0; i < phrase.Length; i++)
+            if (mouth != null)
             {
-                smooth += (phrase[i] - smooth) * fastGain;
-                slow += (smooth - slow) * slowGain;
-                float flutter = .96f + .04f * Mathf.Sin(i * (24f * Mathf.PI / rate));
-                float fade = Mathf.Clamp01(Mathf.Min(i, phrase.Length - 1 - i) / (rate * .022f));
-                phrase[i] = (smooth - slow * .7f) * flutter * fade;
-                peak = Mathf.Max(peak, Mathf.Abs(phrase[i]));
+                mouth.Stop();
+                mouth.clip = null;
             }
-            for (int i = 0; i < phrase.Length; i++) phrase[i] *= .83f / peak;
+            if (replay != null) Destroy(replay);
+            replay = null;
         }
     }
 }

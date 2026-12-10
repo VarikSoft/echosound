@@ -47,7 +47,7 @@ download ggerganov/whisper.cpp 5359861c739e955e79d9a303bcbc70fb988958b1 ggml-bas
     422f1ae452ade6f30a004d7e5c6a43195e4433bc370bf23fac9cc591f01a8898
 download ggml-org/whisper-vad 9ffd54a1e1ee413ddf265af9913beaf518d1639b ggml-silero-v5.1.2.bin \
     29940d98d42b91fbd05ce489f3ecf7c72f0a42f027e4875919a28fb4c04ea2cf
-download bartowski/Qwen_Qwen3-1.7B-GGUF dcb19155b962dbb6389f4691a982043a8e651022 Qwen_Qwen3-1.7B-Q4_K_M.gguf \
-    72c5c3cb38fa32d5256e2fe30d03e7a64c6c79e668ad84057e3bd66e250b24fb
+download bartowski/Qwen_Qwen3.5-4B-GGUF 4168f45a16a1290d65a4ec0fa312ae917a4c15d6 Qwen_Qwen3.5-4B-Q4_K_M.gguf \
+    13c16f426047e2de38cd075bdade4a7bcbc8c774384876f677740cda65f8a983
 
 echo "Local AI is ready for the macOS editor. Open the companion test scene and press Play."

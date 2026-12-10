@@ -12,7 +12,7 @@ namespace EchoSound.Companion
     /// <summary>Owns the bundled CPU servers. Nothing is installed or downloaded on a player's PC.</summary>
     public sealed class LocalAiRuntime : MonoBehaviour
     {
-        public const string LanguageModel = "Qwen_Qwen3-1.7B-Q4_K_M.gguf";
+        public const string LanguageModel = "Qwen_Qwen3.5-4B-Q4_K_M.gguf";
         public const string SpeechModel = "ggml-base-q5_1.bin";
         public const string VadModel = "ggml-silero-v5.1.2.bin";
         private static LocalAiRuntime instance;
@@ -55,12 +55,12 @@ namespace EchoSound.Companion
             StartCoroutine(StartServer(false));
         }
 
-        // Fast gameplay needs speech only. Load the large model on the first free-dialogue request.
+        // Speech starts with the runtime; the language model starts when a companion first asks for it.
         public void EnsureChatStarted()
         {
             if (ChatReady || ChatStarting || ChatError != null) return;
             ChatStarting = true;
-            chatStartup = StartCoroutine(StartServer(true));
+            chatStartup = StartCoroutine(StartServer(true, gpu: true));
         }
 
         public void StopChat()
@@ -73,7 +73,11 @@ namespace EchoSound.Companion
             ChatError = null;
         }
 
-        private IEnumerator StartServer(bool language)
+        /// <param name="gpu">
+        /// Puts every model layer on the GPU (Metal on macOS, Vulkan on Windows); an engine without a usable GPU
+        /// ignores it. When the GPU start fails, for example for lack of video memory, the model starts again on the CPU.
+        /// </param>
+        private IEnumerator StartServer(bool language, bool gpu = false)
         {
             string error = null;
             OwnedServer server = null;
@@ -90,7 +94,7 @@ namespace EchoSound.Companion
                 int threads = Mathf.Clamp(SystemInfo.processorCount / 2, 1, 4);
                 endpoint = "http://127.0.0.1:" + port;
                 string args = language
-                    ? $"-m {Quote(model)} --host 127.0.0.1 --port {port} -ngl 0 -c 4096 -np 1 -t {threads} -tb {threads} --jinja --reasoning-budget 0 --api-key {ApiKey}"
+                    ? $"-m {Quote(model)} --host 127.0.0.1 --port {port} -ngl {(gpu ? 99 : 0)} -c 4096 -np 1 -t {threads} -tb {threads} --jinja --reasoning-budget 0 --api-key {ApiKey}"
                     : $"-m {Quote(model)} --host 127.0.0.1 --port {port} -ng -t {threads} --vad -vm {Quote(vad)} -vp 300 -nlp";
                 server = new OwnedServer(executable, args);
                 if (language) { chat = server; ChatUrl = endpoint + "/v1/chat/completions"; }
@@ -116,6 +120,15 @@ namespace EchoSound.Companion
                 }
                 yield return new WaitForSecondsRealtime(0.25f);
             }
+            if (language && gpu && server != null)
+            {
+                UnityEngine.Debug.LogWarning("[Local AI] The language model did not start on the GPU; starting it on the CPU.\n"
+                    + (error ?? "Startup timed out. " + server.Diagnostic));
+                server.Dispose();
+                chat = null;
+                yield return StartServer(true, gpu: false);
+                yield break;
+            }
             Fail(language, error ?? "Startup timed out. " + server?.Diagnostic);
         }
 
@@ -131,7 +144,7 @@ namespace EchoSound.Companion
             if (language)
             {
                 ChatStarting = ChatReady = false;
-                ChatError = "Free conversation is unavailable. You can still use follow, stop and come here.";
+                ChatError = "The companion cannot understand words right now. Press Esc for the Follow me, Stop and Come here buttons.";
                 chat?.Dispose();
                 chat = null;
             }

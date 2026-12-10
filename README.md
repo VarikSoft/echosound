@@ -176,7 +176,7 @@ Each object below is a separate example response:
 | :--- | :--- | :--- |
 | Engine | Unity **6000.6.7f1**, C# | Current |
 | Rendering | URP / Shader Graph echolocation | Planned |
-| Language model | Bundled Qwen3 1.7B Q4_K_M + llama.cpp, CPU | Current (companion test scene) |
+| Language model | Bundled Qwen3.5 4B Q4_K_M + llama.cpp, GPU (Vulkan / Metal) with CPU fallback | Current (companion test scene) |
 | Speech recognition | Bundled whisper.cpp + multilingual Whisper base Q5_1 + Silero VAD, CPU | Current (companion test scene) |
 | Speech synthesis | Piper | Planned |
 | Agent navigation | NavMesh + behaviour tree / finite state machine | Planned |
@@ -302,76 +302,47 @@ crash can leave the servers running; end them with `pkill -f 'whisper-server|lla
    AI bundle into `EchoSound_Data/StreamingAssets/AI`, including its licenses.
    Missing/corrupt bundles fail the build instead of creating an unusable release.
 
-The baseline uses CPU inference with at most four threads per engine and a 4096-token
-context. The command interpreter allows 12 output tokens. Conversation uses a
-separate compact prompt and streams plain text: Fast LLM allows 48 output tokens
-and one sentence; Free dialogue allows 80 tokens and two sentences. Complete
-sentences are retained when a reply reaches its deadline; unfinished fragments
-are not presented as complete replies.
-It does not reserve dedicated VRAM for AI.
+The language model runs on the GPU with all layers offloaded and a 4096-token context: through
+Vulkan in the Windows bundle (NVIDIA, AMD and Intel drivers provide it) and through Metal in the
+macOS editor. It takes about 3 GB of video memory next to the game. If the model does not start
+on the GPU, for example for lack of video memory, it starts again on the CPU with at most four
+threads. Speech recognition always runs on the CPU.
 RAM use, response latency and gameplay FPS still depend on hardware; minimum
 requirements have not been established by testing low-end computers. Windows x64
 is the currently packaged platform; the macOS editor uses Homebrew engines for development,
 and other platforms require their own native bundles.
 
-Game code checks for an explicit order before it sends anything to the gameplay planner.
-The bundled Qwen3 1.7B can propose up to two actions, and each one must match its clause.
-Conversation goes through a reply-only request in both LLM modes. It preserves ongoing
-actions, retains up to four recent exchanges within a bounded window and tracks explicit player
-names and cat names separately from generated text. Game code resolves
-each door's direction from its own clause and uses current perception to select a target.
-Explicit sequences such as “open the door on the left, then close the door on the right”
-must have a valid action for each step before any action starts. The planner has a
-1.5-second inference deadline; fast chat has a 1.9-second deadline and Free dialogue
-has a 3.5-second deadline. Speech recognition,
-startup, walking and door animation take additional time.
+Every order goes to the bundled Qwen3.5 4B together with a short description of the scene
+(`Scripts/Companion/CompanionScene.cs`): the rooms the player and the companion are in, the
+objects there with their state, side and distance for both of them, the neighbouring rooms
+and the list of actions allowed right now. The model answers with JSON
+(`Scripts/Companion/CompanionPlanner.cs`): whether the words are an order, a question or
+talk, up to six actions copied from that list, and one short sentence to say. A JSON schema
+limits the actions to the list, so the model cannot invent a target, and game code checks them
+again before anything runs. The game matches no phrases itself. The model is instructed to
+treat negated, conditional and quoted orders as talk; game code does not enforce this.
+Questions and talk do not interrupt an ongoing action; a new order does.
 
-Press **Esc** to choose **Quick commands**, **Fast LLM**, or **Free dialogue (slower)**.
-Quick commands uses only exact shortcuts and does not load the language model.
-Fast LLM accepts paraphrased commands with explicit action words. Quoted or reported
-orders never reach the planner. Unsupported or ambiguous orders may require rephrasing.
-Free dialogue uses the same command rules and allows two short sentences. Questions
-about nearby objects receive a compact sample of current observations. Switching to Quick commands cancels
-inference and unloads the language model. Speech recognition stays available in all modes.
-Direct shortcuts remain available while Fast LLM is preparing.
-Common teammate conversation (mood, reassurance, jokes and their explanations) uses
-authored replies in all modes. Follow-up reasons track the last topic or command;
-asking for another joke selects a different line. This is distinct from model-generated
-conversation, which remains less reliable on unfamiliar topics. Actual generated text
-appears progressively in the chat; a new input clears the previous unfinished reply.
-Player and cat names can be introduced together and corrected independently.
-Door status questions such as “Is the door on my left open?” read the current door state
-and reply without interrupting an ongoing action. They are available in all modes.
-“Follow me and open all the doors” starts escort. The companion opens closed doors
-between it and the player or directly in front of the nearby player, then resumes
-following. “Stop” cancels escort. “Open all the doors” opens reachable doors within
-the companion's initial perception and reports if some were out of reach. Both
-commands use the same door interactions as the player and work in all modes.
+Rooms are numbered as on the facility map (`Scripts/Companion/RoomMap.cs`). Without a room
+number the companion acts only in the rooms the player and the companion are in; naming a
+room (“open the door in room 5”, “idź do pokoju 3”) makes its objects available. Room numbers
+are the only words game code reads itself. Doors are named by the rooms they join, such as
+“door 3-4”. “Go to room N” walks through the fewest doors, opening closed ones on the way.
+Escort follows the player and opens closed doors between them and in front of the player.
 
-The companion understands English and Polish. Every phrase that game code acts on without
-the language model is listed once per language in `Scripts/Companion/CompanionPhrases.cs`;
-matching ignores punctuation and Polish diacritics, so “otworz drzwi” works like
-“otwórz drzwi”. Replies follow the language of the player's words; when the words do not
-tell (“stop”, a name), the speech language setting decides.
+The planner allows 15 seconds per order (20 in Free dialogue), enough for the CPU fallback, and
+asks the player to repeat on a timeout. In a December 2026 bench on an Apple M-series laptop with
+the game's server arguments, Qwen3.5 4B took about 1 s per order with Metal GPU offload and
+8–10 s on four CPU threads, with rare much slower outliers. The Vulkan build has not yet been
+measured on Windows hardware. Speech recognition, walking and door animation take additional time.
+It answered 15 of 17 English and Polish test orders as intended. This is still a small model:
+unfamiliar wording can produce the wrong intent. No fine-tuning has been performed.
 
-Exact standalone follow / stop / come-here phrases bypass generation. A recognised movement suffix after an explicit
-door order (such as "open the door and then follow me") is executed separately.
-Simple open/close door commands also bypass generation, including front/behind/left/right
-relative to the player. For an unspecified door, a perceived door under the player's
-crosshair takes priority; otherwise choose a door in front needing the requested change.
-Similarly close candidates trigger a clarification. An explicitly aimed door that is
-already open/closed is acknowledged without choosing another target. Door actions still
-use the shared navigation and interaction rules. Timing to begin an action excludes the
-time needed to walk to the door and animate its panel.
-A few fixed compound orders also bypass generation: “don't follow me” optionally followed by
-“and close all the doors” or “and don't open doors”, and “follow me” followed by “cover me”
-and/or “open all the doors on the way”. Every clause must be a listed one; anything else is
-left for interpretation. A polite Polish request may use the infinitive (“czy możesz
-otworzyć drzwi po lewej?”). Questions, conditions and unrecognised suffixes are left intact
-for interpretation.
-Each model request produces one bounded plan; execution results cannot start another
-model-driven action loop. This is a small model: unfamiliar wording can still
-produce the wrong intent. No fine-tuning has been performed.
+Press **Esc** to choose **Short replies** or **Free dialogue (slower)**, which allows two short
+sentences. The **Follow me**, **Stop** and **Come here** buttons there act without the model.
+The companion understands English and Polish and replies in the language of the player's
+words; when the words do not tell (“stop”, a name), the speech language setting decides.
+It remembers the last four exchanges, so follow-ups such as “and the other one?” keep their meaning.
 
 Speech defaults to Polish on a Polish system and to English everywhere else. Press **Esc**
 and choose **Polish / English / Auto** in the chat to change it; the choice is saved. A fixed
@@ -387,7 +358,7 @@ Padding adds samples without waiting for extra recording time. Silence and DC re
 discarded before recognition. Microphone capture drains complete remaining frames
 on a normal PTT release. Uncertain transcripts can still need correction, especially names.
 If speech recognition fails, text input remains available. If inference fails,
-the basic movement shortcuts remain available. Engine errors are recorded in the
+the Follow me, Stop and Come here buttons still work. Engine errors are recorded in the
 Unity/player log; the chat does not ask players to install developer tools.
 
 ### Offline AI checks
@@ -421,30 +392,6 @@ the one-second target was missed. Use `--render` to retain the graphics device.
 The suite confirms state assertions and a reply, with generated dialogue retained for
 manual quality review. It does not establish real-microphone accuracy or low-end requirements.
 
-- **EchoSound → Checks → Validate local AI commands** checks shortcut boundaries,
-  rejected/unknown targets, structured output, voice encoding and bundle integrity.
-  It also checks English and Polish detection, that every phrase list has both languages,
-  and the route each built-player test phrase takes, so routing changes show up on any OS.
-  It exports the actual client's test requests to `.utmp/ai-fixtures.json`.
-- `python Tools/Test-LocalAI.py` starts the bundled CPU servers, checks multilingual
-  actions, questions, negation, multi-step orders and silence, then closes its servers.
-  Optional `--audio path/to/jfk.wav` checks the public whisper.cpp JFK speech sample.
-  Reports/logs go to `.utmp`; this is a developer test, not a player prerequisite.
-- `python Tools/Test-FastLLM.py` checks the actual exported Fast LLM requests, conservative
-  guards and target-direction resolution on English/Polish cases, including
-  held-out paraphrases. It reports warm inference latency separately from the cold prompt.
-  LocalAiChecks exports `.utmp/fast-llm-fixtures.json`; pass `--fixtures` to use another path.
-- `./Tools/Test-OfflineBuild.ps1` launches the built game headlessly, checks actual
-  navigation, conversation, actions and speech, then verifies the missing-model
-  fallback and process cleanup. It verifies direct door actions, immediate clarification,
-  and that Quick commands does not load the language model, before testing optional dialogue.
-  It temporarily renames the built LLM weights and
-  restores them in a `finally` block. Do not run it while playing that same build.
-- Optional `-VoiceFixtures path/to/folder` also sends `follow.wav`, `stop.wav`,
-  `follow2.wav`, `door.wav` and `fast-door.wav` through the actual game voice component.
-  The last file must say a non-shortcut phrase such as “Uchyl drzwi z przodu” and must
-  execute through Fast LLM. Fixtures must be mono PCM16 WAVs with Polish commands. The player log
-  records recognition, release-to-command and model latency separately.
 - `python Tools/Benchmark-Voice.py path/to/folder --language polish` compares the
   previous auto-language pipeline with the current single-pass pipeline on the same
   local WAV files. It never captures a microphone. Synthetic fixtures measure latency

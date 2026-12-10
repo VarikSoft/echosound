@@ -2,6 +2,7 @@ using EchoSound.Combat;
 using EchoSound.Generation;
 using EchoSound.Rooms;
 using EchoSound.Sound;
+using EchoSound.UI;
 using EchoSound.VFX;
 using UnityEngine;
 
@@ -12,7 +13,7 @@ namespace EchoSound.Testing
     {
         private enum Encounter { Stalker = 1, FloorMimic, CeilingMimic, Both }
 
-        [SerializeField] private FirstPersonPlayer player;
+        [SerializeField] private GameObject playerPrefab;
         [SerializeField] private RoomTemplate arena;
         [SerializeField] private Transform playerStart, stalkerStart, floorStart, ceilingStart;
         [SerializeField] private StalkerController stalkerPrefab;
@@ -26,11 +27,33 @@ namespace EchoSound.Testing
         private bool inspection = true;
         private int remainingNoise;
         private float nextNoise, nextInspection;
+        private FirstPersonPlayer player;
+        private HealthComponent health;
         private StalkerController stalker;
         private MimicController mimic;
 
         private void Start()
         {
+            if (playerPrefab == null || arena == null || playerStart == null || stalkerStart == null ||
+                floorStart == null || ceilingStart == null || stalkerPrefab == null || mimicPrefab == null)
+            {
+                Debug.LogError("Monster Lab needs its arena, spawn points, and player and monster prefabs.", this);
+                enabled = false;
+                return;
+            }
+
+            var playerObject = Instantiate(playerPrefab, playerStart.position, playerStart.rotation, transform);
+            if (!playerObject.TryGetComponent(out player) || player.view == null || (health = player.Health) == null)
+            {
+                Debug.LogError("Monster Lab requires a player prefab with a first-person camera and HealthComponent.", this);
+                Destroy(playerObject);
+                enabled = false;
+                return;
+            }
+
+            var statsHud = playerObject.GetComponentInChildren<PlayerStatsHUD>(true);
+            if (statsHud != null) statsHud.redirectOnDeath = false;
+
             Physics.SyncTransforms();
             navigation.Bake(new[] { arena }, .32f);
             ResetTrial();
@@ -40,7 +63,7 @@ namespace EchoSound.Testing
 
         private void Update()
         {
-            if (Time.timeScale <= 0f) return;
+            if (Time.timeScale <= 0f || player == null || health == null) return;
             if (Input.GetKeyDown(KeyCode.Alpha1)) SelectTrial(Encounter.Stalker);
             else if (Input.GetKeyDown(KeyCode.Alpha2)) SelectTrial(Encounter.FloorMimic);
             else if (Input.GetKeyDown(KeyCode.Alpha3)) SelectTrial(Encounter.CeilingMimic);
@@ -62,13 +85,13 @@ namespace EchoSound.Testing
                 inspection = !inspection;
                 nextInspection = 0f;
             }
-            if (inspection && Time.time >= nextInspection)
+            if (inspection && player.view != null && Time.time >= nextInspection)
             {
                 nextInspection = Time.time + .34f;
                 EcholocationManager.Instance?.HandleSoundEmitted(
                     new SoundEvent(player.view.transform.position, 27f, .85f, SoundType.CameraPing));
             }
-            if (!player.Health.IsAlive) return;
+            if (!health.IsAlive) return;
             if (Input.GetKeyDown(KeyCode.H)) StartNoise();
             if (remainingNoise > 0 && Time.time >= nextNoise)
             {
@@ -102,7 +125,7 @@ namespace EchoSound.Testing
             SoundBus.ClearPending();
             EcholocationManager.Instance?.ClearAllPulses();
 
-            player.Health.SetHealth(player.Health.MaxHealth);
+            health.SetHealth(health.MaxHealth);
             player.Teleport(playerStart.position, playerStart.rotation);
             Cursor.lockState = CursorLockMode.Locked;
             Cursor.visible = false;
@@ -110,13 +133,13 @@ namespace EchoSound.Testing
 
             if (encounter is Encounter.Stalker or Encounter.Both)
             {
-                stalker = Instantiate(stalkerPrefab, stalkerStart.position, stalkerStart.rotation);
+                stalker = Instantiate(stalkerPrefab, stalkerStart.position, stalkerStart.rotation, transform);
                 stalker.SetNextCapture(finisher, slamGrab);
             }
             if (encounter != Encounter.Stalker)
             {
                 Transform spawn = encounter == Encounter.CeilingMimic ? ceilingStart : floorStart;
-                mimic = Instantiate(mimicPrefab, spawn.position, spawn.rotation);
+                mimic = Instantiate(mimicPrefab, spawn.position, spawn.rotation, transform);
             }
         }
 
@@ -129,7 +152,7 @@ namespace EchoSound.Testing
 
         private void OnGUI()
         {
-            if (Event.current.type != EventType.Repaint || Time.timeScale <= 0f) return;
+            if (Event.current.type != EventType.Repaint || Time.timeScale <= 0f || health == null) return;
             string active = encounter switch
             {
                 Encounter.Stalker => "Stalker",
@@ -145,7 +168,7 @@ namespace EchoSound.Testing
             };
             float width = Mathf.Min(542, Screen.width - 30);
             GUI.Box(new Rect(15, 15, width, 107), GUIContent.none);
-            GUI.Label(new Rect(27, 21, width - 24, 21), player.Health.IsAlive ? active : "YOU DIED  ·  T  Retry");
+            GUI.Label(new Rect(27, 21, width - 24, 21), health.IsAlive ? active : "YOU DIED  ·  T  Retry");
             GUI.Label(new Rect(27, 43, width - 24, 21), "1  Stalker    2  Floor mimic    3  Ceiling mimic    4  Both");
             GUI.Label(new Rect(27, 65, width - 24, 21),
                 $"H  Draw attention    F  Inspection {(inspection ? "on" : "off")}    T  Reset");

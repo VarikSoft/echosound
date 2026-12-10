@@ -1549,7 +1549,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 905d7cfba79144bfa199777bb06aa578, type: 3}
   m_Name:
   m_EditorClassIdentifier: EchoSound.Testing::EchoSound.Testing.MonsterLab
-  player: {fileID: 1881866219}
+  playerPrefab: {fileID: 8450935133214359365, guid: df99b9ca13810ae4fa536e2aaa63d003, type: 3}
   arena: {fileID: 1229020711}
   playerStart: {fileID: 1902185546}
   stalkerStart: {fileID: 258657112}
@@ -4072,78 +4072,6 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1873821335}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
---- !u!1001 &1881866218
-PrefabInstance:
-  m_ObjectHideFlags: 0
-  serializedVersion: 2
-  m_Modification:
-    serializedVersion: 3
-    m_TransformParent: {fileID: 0}
-    m_Modifications:
-    - target: {fileID: 2994482568477724712, guid: df99b9ca13810ae4fa536e2aaa63d003, type: 3}
-      propertyPath: redirectOnDeath
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 7164471943854130890, guid: df99b9ca13810ae4fa536e2aaa63d003, type: 3}
-      propertyPath: m_LocalPosition.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 7164471943854130890, guid: df99b9ca13810ae4fa536e2aaa63d003, type: 3}
-      propertyPath: m_LocalPosition.y
-      value: 0.08
-      objectReference: {fileID: 0}
-    - target: {fileID: 7164471943854130890, guid: df99b9ca13810ae4fa536e2aaa63d003, type: 3}
-      propertyPath: m_LocalPosition.z
-      value: -5.7
-      objectReference: {fileID: 0}
-    - target: {fileID: 7164471943854130890, guid: df99b9ca13810ae4fa536e2aaa63d003, type: 3}
-      propertyPath: m_LocalRotation.w
-      value: 1
-      objectReference: {fileID: 0}
-    - target: {fileID: 7164471943854130890, guid: df99b9ca13810ae4fa536e2aaa63d003, type: 3}
-      propertyPath: m_LocalRotation.x
-      value: -0
-      objectReference: {fileID: 0}
-    - target: {fileID: 7164471943854130890, guid: df99b9ca13810ae4fa536e2aaa63d003, type: 3}
-      propertyPath: m_LocalRotation.y
-      value: -0
-      objectReference: {fileID: 0}
-    - target: {fileID: 7164471943854130890, guid: df99b9ca13810ae4fa536e2aaa63d003, type: 3}
-      propertyPath: m_LocalRotation.z
-      value: -0
-      objectReference: {fileID: 0}
-    - target: {fileID: 7164471943854130890, guid: df99b9ca13810ae4fa536e2aaa63d003, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 7164471943854130890, guid: df99b9ca13810ae4fa536e2aaa63d003, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 7164471943854130890, guid: df99b9ca13810ae4fa536e2aaa63d003, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.z
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 8450935133214359365, guid: df99b9ca13810ae4fa536e2aaa63d003, type: 3}
-      propertyPath: m_Name
-      value: FirstPersonPlayer
-      objectReference: {fileID: 0}
-    m_RemovedComponents: []
-    m_RemovedGameObjects: []
-    m_AddedGameObjects: []
-    m_AddedComponents: []
-  m_SourcePrefab: {fileID: 100100000, guid: df99b9ca13810ae4fa536e2aaa63d003, type: 3}
---- !u!114 &1881866219 stripped
-MonoBehaviour:
-  m_CorrespondingSourceObject: {fileID: 596351268840142405, guid: df99b9ca13810ae4fa536e2aaa63d003, type: 3}
-  m_PrefabInstance: {fileID: 1881866218}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: c37286882f8ad8540b59bc80c4cc7002, type: 3}
-  m_Name:
-  m_EditorClassIdentifier: EchoSound.Player::EchoSound.FirstPersonPlayer
 --- !u!1 &1902185545
 GameObject:
   m_ObjectHideFlags: 0
@@ -4743,5 +4671,4 @@ SceneRoots:
   m_Roots:
   - {fileID: 1229020712}
   - {fileID: 613699098}
-  - {fileID: 1881866218}
   - {fileID: 602645458}

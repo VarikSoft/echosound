@@ -22,6 +22,7 @@ namespace EchoSound.UI
         public float padding = 16f;
 
         [Header("Death Redirect")]
+        public bool redirectOnDeath = true;
         public string mainMenuSceneName = "MainMenu";
         [Min(0.2f)] public float deathRedirectDelay = 2.0f;
 
@@ -67,22 +68,26 @@ namespace EchoSound.UI
                 damageFlashAlpha = Mathf.Max(0f, damageFlashAlpha - Time.deltaTime * 1.4f);
             }
 
-            if (health != null && !health.IsAlive)
+            if (health == null || health.IsAlive)
             {
-                if (!deathTriggered)
-                {
-                    deathTriggered = true;
-                    deathTimer = deathRedirectDelay;
-                    Cursor.lockState = CursorLockMode.None;
-                    Cursor.visible = true;
-                }
+                deathTriggered = false;
+                return;
+            }
 
-                deathTimer -= Time.unscaledDeltaTime;
-                if (deathTimer <= 0f)
-                {
-                    Time.timeScale = 1f;
-                    SceneManager.LoadScene(mainMenuSceneName);
-                }
+            if (!deathTriggered)
+            {
+                deathTriggered = true;
+                deathTimer = deathRedirectDelay;
+                Cursor.lockState = CursorLockMode.None;
+                Cursor.visible = true;
+            }
+
+            if (!redirectOnDeath) return;
+            deathTimer -= Time.unscaledDeltaTime;
+            if (deathTimer <= 0f)
+            {
+                Time.timeScale = 1f;
+                SceneManager.LoadScene(mainMenuSceneName);
             }
         }
 

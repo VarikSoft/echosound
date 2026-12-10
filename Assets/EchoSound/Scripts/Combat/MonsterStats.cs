@@ -52,19 +52,20 @@ namespace EchoSound.Combat
             return distSq <= (attackRange * attackRange);
         }
 
-        public bool TryAttack(IDamageable target)
+        public bool TryAttack(IDamageable target, bool finishing = false)
         {
             if (target == null || !target.IsAlive || !CanAttack(target is Component comp ? comp.transform.position : transform.position))
                 return false;
 
             nextAttackTime = Time.time + attackCooldown;
 
-            if (attackCue != null)
+            if (attackCue != null && !finishing)
             {
                 AudioManager.Instance.Play(attackCue, transform.position);
             }
 
-            var damage = new DamageInfo(attackDamage, DamageType.MonsterBite, gameObject, transform.position);
+            float amount = finishing ? Mathf.Max(attackDamage, target.CurrentHealth) : attackDamage;
+            var damage = new DamageInfo(amount, DamageType.MonsterBite, gameObject, transform.position);
             target.TakeDamage(damage);
             return true;
         }

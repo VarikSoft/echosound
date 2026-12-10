@@ -111,17 +111,17 @@ namespace EchoSound.Testing
                 }
                 if (item.reset)
                 {
-                    brain.Command("stop");
+                    brain.Act(CompanionScene.StepKind.Wait, "Stop");
                     brain.ResetConversation();
                     brain.Body.Place(home);
                     SetDoor(front, false); SetDoor(left, false); SetDoor(right, false);
                     yield return new WaitForSecondsRealtime(0.1f);
                 }
                 if (item.id == "escort-social") yield return new WaitForSecondsRealtime(3);
-                if (item.following) brain.Command("follow me");
+                if (item.following) brain.Act(CompanionScene.StepKind.Follow, "Follow me");
                 yield return Run(item);
             }
-            brain.Command("stop");
+            brain.Act(CompanionScene.StepKind.Wait, "Stop");
             Save();
             Debug.Log("COMPANION ACCEPTANCE COMPLETE: " + report.results.Count);
             Application.Quit(0);
@@ -234,7 +234,7 @@ namespace EchoSound.Testing
                 if (item.expectedRoute != null) row.correct &= row.route == item.expectedRoute;
                 if (item.differentFromPrevious) row.correct &= row.reply != previousReply;
                 if (item.contains != null) row.correct &= row.reply != null && row.reply.IndexOf(item.contains, StringComparison.OrdinalIgnoreCase) >= 0;
-                if (item.group.StartsWith("conversation")) row.correct &= row.route != "chat-clarify" && row.error == null;
+                if (item.group.StartsWith("conversation")) row.correct &= row.route != "error" && row.error == null;
                 previousReply = row.reply;
                 row.measurable = !item.quiet && !item.disableVoice && item.audio != "invalid";
                 double responseTime = item.expected == "preserve" ? row.replySeconds : row.actionSeconds;

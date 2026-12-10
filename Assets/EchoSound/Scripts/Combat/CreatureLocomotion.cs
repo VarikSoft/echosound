@@ -21,6 +21,30 @@ namespace EchoSound.Combat
             root = body.transform;
         }
 
+        public Vector3 PickRoamPoint(float roamRadius)
+        {
+            bool onMesh = NavMesh.SamplePosition(root.position, out NavMeshHit origin, .85f, NavMesh.AllAreas);
+            for (int attempt = 0; attempt < 16; attempt++)
+            {
+                float dist = Random.Range(Mathf.Min(12f, roamRadius * 0.25f), roamRadius);
+                Vector2 dir2D = Random.insideUnitCircle.normalized;
+                Vector3 target = root.position + new Vector3(dir2D.x, 0f, dir2D.y) * dist;
+
+                if (!onMesh)
+                {
+                    if (GroundAhead(Flat(target - root.position).normalized, 1f)) return target;
+                    continue;
+                }
+
+                if (!NavMesh.SamplePosition(target, out NavMeshHit end, 8f, NavMesh.AllAreas) ||
+                    !NavMesh.CalculatePath(origin.position, end.position, NavMesh.AllAreas, path) ||
+                    path.status != NavMeshPathStatus.PathComplete ||
+                    Flat(end.position - root.position).sqrMagnitude < 16f) continue;
+                return end.position;
+            }
+            return PickPatrolPoint(root.position, Mathf.Max(15f, roamRadius * 0.25f));
+        }
+
         public Vector3 PickPatrolPoint(Vector3 home, float radius)
         {
             bool onMesh = NavMesh.SamplePosition(root.position, out NavMeshHit origin, .85f, NavMesh.AllAreas);
@@ -63,11 +87,11 @@ namespace EchoSound.Combat
                 return false;
             }
 
-            while (corner < corners.Length - 1 && Flat(corners[corner] - root.position).sqrMagnitude < .24f)
+            while (corner < corners.Length - 1 && Flat(corners[corner] - root.position).sqrMagnitude < .09f)
                 corner++;
             Vector3 next = corners.Length > 0 ? corners[corner] : goal;
             Vector3 delta = Flat(next - root.position);
-            float range = corner < corners.Length - 1 ? .23f : stop;
+            float range = corner < corners.Length - 1 ? .14f : stop;
             if (delta.sqrMagnitude <= range * range)
             {
                 Ground();
@@ -101,7 +125,7 @@ namespace EchoSound.Combat
             body.Move((Flat(direction).normalized * speed + Vector3.down * 4f) * Time.deltaTime);
             bool moving = Flat(root.position - before).sqrMagnitude > Mathf.Pow(speed * Time.deltaTime * .15f, 2f);
             blockedFor = moving ? 0f : blockedFor + Time.deltaTime;
-            return moving || blockedFor <= .38f;
+            return moving || blockedFor <= .55f;
         }
 
         public bool CanAdvance(Vector3 direction) => GroundAhead(direction, .62f);
@@ -130,7 +154,7 @@ namespace EchoSound.Combat
             corners = path.corners;
             corner = corners.Length > 1 ? 1 : 0;
             // Do not skip the sampled edge while recovering from a collision just off the mesh.
-            if (Flat(origin.position - root.position).sqrMagnitude > .36f) corner = 0;
+            if (Flat(origin.position - root.position).sqrMagnitude > .12f) corner = 0;
         }
 
         private bool GroundAhead(Vector3 direction, float distance) =>

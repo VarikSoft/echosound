@@ -45,7 +45,7 @@ namespace EchoSound.Editor
             }
             foreach (string required in new[] { "windows-x64/llama/llama-server.exe", "windows-x64/whisper/whisper-server.exe",
                 "models/" + LocalAiRuntime.LanguageModel, "models/" + LocalAiRuntime.SpeechModel, "models/" + LocalAiRuntime.VadModel,
-                "licenses/NOTICES.txt", "licenses/Qwen3.txt", "licenses/llama.cpp.txt", "licenses/whisper.cpp.txt",
+                "licenses/NOTICES.txt", "licenses/Qwen3.5.txt", "licenses/llama.cpp.txt", "licenses/whisper.cpp.txt",
                 "licenses/Whisper-model.txt", "licenses/Silero-VAD.txt" })
             {
                 bool found = false;
@@ -95,12 +95,28 @@ namespace EchoSound.Editor
             ValidateBundle();
             if (!File.Exists(scene)) CompanionSceneSetup.CreateScene();
             if (!File.Exists(scene)) throw new BuildFailedException("Companion scene creation was cancelled.");
+            BuildWindowsPlayer(new[] { scene }, "Builds/Windows/EchoSound.exe");
+        }
+
+        [MenuItem("EchoSound/Build/Windows bunker")]
+        public static void BuildWindowsBunker()
+        {
+            MenuSceneSetup.EnsureMainMenuAndBuildSettings();
+            BuildWindowsPlayer(new[] { MenuSceneSetup.MainMenuScenePath, MenuSceneSetup.LevelScenePath,
+                    MenuSceneSetup.MonsterLabScenePath },
+                "Builds/Bunker/EchoSound.exe");
+        }
+
+        private static void BuildWindowsPlayer(string[] scenes, string outputPath)
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(outputPath));
             BuildReport report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
             {
-                scenes = new[] { scene }, locationPathName = "Builds/Windows/EchoSound.exe",
+                scenes = scenes, locationPathName = outputPath,
                 target = BuildTarget.StandaloneWindows64, options = BuildOptions.None
             });
-            if (report.summary.result != BuildResult.Succeeded) throw new BuildFailedException("Windows build failed.");
+            if (report.summary.result != BuildResult.Succeeded) throw new BuildFailedException("Windows build failed: " + outputPath);
+            Debug.Log("Windows build ready: " + report.summary.outputPath);
         }
     }
 }

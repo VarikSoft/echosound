@@ -29,14 +29,17 @@ namespace EchoSound.Combat
         [Min(0f)] public float regenDelay = 1.2f;
 
         [Header("Exhaustion & Audio")]
-        [Tooltip("Minimum stamina percentage required to resume sprinting after reaching total exhaustion.")]
-        [Range(0.05f, 0.5f)] public float recoveryThreshold = 0.20f;
+        [Tooltip("Minimum stamina percentage required to resume sprinting after reaching total exhaustion (1 = full stamina).")]
+        [Range(0.05f, 1f)] public float recoveryThreshold = 1.0f;
 
         [Tooltip("SoundCue played when exhausted (heavy panting / breathing).")]
         public SoundCue exhaustedBreathingCue;
 
-        [Tooltip("Acoustic wave radius emitted into SoundBus when heavily panting (allows stealth monsters to hear the player).")]
-        public float exhaustedAcousticRadius = 6f;
+        [Tooltip("Acoustic wave radius emitted into SoundBus when heavily panting (allows stealth monsters to hear the player and shows echolocation wave).")]
+        public float exhaustedAcousticRadius = 10f;
+
+        [Tooltip("Intensity of the echolocation wave emitted while exhausted breathing is active.")]
+        [Range(0.1f, 1.5f)] public float exhaustedWaveIntensity = 0.85f;
 
         [Tooltip("Interval between heavy breathing sounds/pulses while exhausted.")]
         public float breathingInterval = 2.2f;
@@ -51,6 +54,7 @@ namespace EchoSound.Combat
 
         private float nextRegenTime;
         private float nextBreathingTime;
+        private AudioSource activeBreathingSource;
         private static SoundCue defaultBreathingCue;
 
         private void Awake()
@@ -110,7 +114,7 @@ namespace EchoSound.Combat
                 currentStamina = Mathf.Min(maxStamina, currentStamina + regenRate * Time.deltaTime);
                 OnStaminaChanged?.Invoke(currentStamina, maxStamina);
 
-                if (IsExhausted && (currentStamina / maxStamina) >= recoveryThreshold)
+                if (IsExhausted && (currentStamina >= maxStamina || (currentStamina / maxStamina) >= recoveryThreshold))
                 {
                     SetExhausted(false);
                 }
@@ -134,19 +138,40 @@ namespace EchoSound.Combat
             {
                 nextBreathingTime = Time.time; // Trigger immediately
             }
+            else
+            {
+                StopBreathingAudio();
+            }
+        }
+
+        private void OnDisable()
+        {
+            StopBreathingAudio();
+        }
+
+        private void StopBreathingAudio()
+        {
+            if (activeBreathingSource != null)
+            {
+                if (activeBreathingSource.isPlaying)
+                {
+                    activeBreathingSource.Stop();
+                }
+                activeBreathingSource = null;
+            }
         }
 
         private void PlayExhaustedPulse()
         {
             EnsureDefaultAudio();
-            if (exhaustedBreathingCue != null)
+            if (exhaustedBreathingCue != null && (activeBreathingSource == null || !activeBreathingSource.isPlaying))
             {
-                AudioManager.Instance.Play(exhaustedBreathingCue, transform.position, transform);
+                activeBreathingSource = AudioManager.Instance.Play(exhaustedBreathingCue, transform.position, transform);
             }
 
             if (exhaustedAcousticRadius > 0f)
             {
-                SoundBus.Emit(transform.position, exhaustedAcousticRadius, 0.4f, SoundType.FootstepWalk, gameObject);
+                SoundBus.Emit(transform.position, exhaustedAcousticRadius, exhaustedWaveIntensity, SoundType.Voice, gameObject);
             }
         }
     }

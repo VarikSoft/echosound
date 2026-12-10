@@ -9,12 +9,13 @@ using EchoSound.UI;
 namespace EchoSound.Editor
 {
     /// <summary>
-    /// Creates MainMenu.unity if missing and ensures MainMenu + GenerationTest are registered in Build Settings.
+    /// Creates MainMenu.unity if missing and registers the bunker scenes in Build Settings.
     /// </summary>
     public static class MenuSceneSetup
     {
-        private const string MainMenuScenePath = "Assets/EchoSound/Scenes/MainMenu.unity";
-        private const string LevelScenePath = "Assets/EchoSound/Scenes/GenerationTest.unity";
+        internal const string MainMenuScenePath = "Assets/EchoSound/Scenes/MainMenu.unity";
+        internal const string LevelScenePath = "Assets/EchoSound/Scenes/GenerationTest.unity";
+        internal const string MonsterLabScenePath = "Assets/EchoSound/Scenes/MonsterLab.unity";
 
         [InitializeOnLoadMethod]
         private static void AutoInit()
@@ -67,7 +68,7 @@ namespace EchoSound.Editor
 
         private static void UpdateBuildSettings()
         {
-            var desired = new List<string> { MainMenuScenePath, LevelScenePath };
+            var desired = new List<string> { MainMenuScenePath, LevelScenePath, MonsterLabScenePath };
             var existing = new List<EditorBuildSettingsScene>(EditorBuildSettings.scenes);
             var updated = new List<EditorBuildSettingsScene>();
 
@@ -103,7 +104,7 @@ namespace EchoSound.Editor
             if (changed)
             {
                 EditorBuildSettings.scenes = updated.ToArray();
-                Debug.Log("[MenuSceneSetup] Updated EditorBuildSettings with MainMenu and GenerationTest.");
+                Debug.Log("[MenuSceneSetup] Updated the bunker scenes in Build Settings.");
             }
         }
     }

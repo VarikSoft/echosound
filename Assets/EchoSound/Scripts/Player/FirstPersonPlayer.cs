@@ -36,6 +36,10 @@ namespace EchoSound
         public Camera view;
         public float sensitivity = 2f;
 
+        [Header("Creature grabs")]
+        [SerializeField] private KeyCode escapeGrabKey = KeyCode.Space;
+        [SerializeField, Min(2)] private int escapeGrabPresses = 7;
+
         private CharacterController controller;
         private PlayerSoundEmitter soundEmitter;
         private StaminaComponent stamina;
@@ -57,6 +61,13 @@ namespace EchoSound
         private Vector3 safePullPosition;
         private float throatProgress;
         private bool captureCamera;
+        private CreatureGrabStyle grabStyle;
+        private float grabDuration, grabImmuneUntil, lastStruggle;
+        private int strugglePresses;
+        private GUIStyle grabPrompt;
+        private bool finishing;
+        private CreatureFinisher finisher;
+        private float finisherProgress, finisherBlackout;
 
         public bool IsCrouching { get; private set; }
         public float PlanarSpeed => Vector3.ProjectOnPlane(controller.velocity, Vector3.up).magnitude;
@@ -138,7 +149,14 @@ namespace EchoSound
             {
                 SetCursorLocked(Cursor.lockState != CursorLockMode.Locked);
             }
-            if (Cursor.lockState != CursorLockMode.Locked || grabber != null) return;
+            if (captureCamera && grabber == null) ReleaseGrab(grabber);
+            if (Cursor.lockState != CursorLockMode.Locked) return;
+            if (grabber != null)
+            {
+                if (!finishing && grabStyle != CreatureGrabStyle.Trap && Input.GetKeyDown(escapeGrabKey))
+                    Struggle();
+                return;
+            }
 
             UpdateCamera();
             UpdateMovement();
@@ -157,6 +175,12 @@ namespace EchoSound
         {
             if (!captureCamera || view == null) return;
             float elapsed = Time.time - grabStarted;
+            if (grabStyle != CreatureGrabStyle.Trap)
+            {
+                if (finishing) PoseFinisherCamera();
+                else PoseCreatureGrab(elapsed);
+                return;
+            }
             float impact = Mathf.Sin(elapsed * 20f) * Mathf.Clamp01(1f - elapsed / .67f);
             // Lower the player's view before it crosses the lip of the opening.
             float lower = Mathf.SmoothStep(0f, 1f, throatProgress / .36f);
@@ -176,14 +200,136 @@ namespace EchoSound
 
         private void OnGUI()
         {
-            if (Event.current.type != EventType.Repaint || throatProgress <= .84f) return;
+            if (Event.current.type != EventType.Repaint) return;
+            if (captureCamera && !finishing && grabStyle != CreatureGrabStyle.Trap && grabber != null &&
+                Health != null && Health.IsAlive && Time.timeScale > 0f)
+                DrawStruggle();
+            float blackout = Mathf.Max(finisherBlackout, Mathf.SmoothStep(0f, 1f,
+                Mathf.InverseLerp(.84f, 1f, throatProgress)));
+            if (blackout <= 0f) return;
             Color previous = GUI.color;
             int depth = GUI.depth;
             GUI.depth = 100;
-            GUI.color = new Color(0, 0, 0, Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.84f, 1f, throatProgress)));
+            GUI.color = new Color(0, 0, 0, blackout);
             GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), Texture2D.whiteTexture);
             GUI.color = previous;
             GUI.depth = depth;
+        }
+
+        private void PoseFinisherCamera()
+        {
+            float t = finisherProgress;
+            float surge = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.39f, .90f, t));
+            Vector3 eye = grabViewPosition;
+            float roll;
+            switch (finisher)
+            {
+                case CreatureFinisher.SideTear:
+                    float whip = Mathf.Sin(Mathf.PI * Mathf.InverseLerp(.03f, .74f, t));
+                    eye += new Vector3(.26f * grabRoll * whip, -.12f * whip, -.10f * whip);
+                    roll = grabRoll * (25f * whip - 17f * surge);
+                    break;
+                case CreatureFinisher.GroundFeed:
+                    float impact = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0f, .38f, t));
+                    eye.y = Mathf.Lerp(eye.y, .34f, impact);
+                    eye.x += grabRoll * (.14f * impact + .06f * Mathf.Sin(t * 27f));
+                    roll = grabRoll * (35f * impact + 5f * Mathf.Sin(t * 25f));
+                    break;
+                default:
+                    eye.y -= .12f * Mathf.Sin(t * Mathf.PI);
+                    eye.z -= .15f * Mathf.Sin(t * Mathf.PI);
+                    roll = grabRoll * Mathf.Sin(t * 19f) * 5f;
+                    break;
+            }
+
+            Vector3 origin = transform.TransformPoint(eye);
+            Vector3 toward = grabLookAt - origin;
+            if (toward.sqrMagnitude < .001f) return;
+            float advance = Mathf.Clamp(toward.magnitude - .24f, 0f, .78f) * surge;
+            Vector3 direction = toward.normalized;
+            if (Physics.Raycast(origin, direction, out RaycastHit obstruction, advance, Physics.DefaultRaycastLayers,
+                QueryTriggerInteraction.Ignore))
+                advance = Mathf.Max(0f, obstruction.distance - .11f);
+            view.transform.position = origin + direction * advance;
+            Vector3 up = Mathf.Abs(Vector3.Dot(direction, Vector3.up)) > .96f ? transform.forward : Vector3.up;
+            view.transform.rotation = Quaternion.LookRotation(direction, up) * Quaternion.Euler(0f, 0f, roll);
+            finisherBlackout = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.76f, .96f, t));
+        }
+
+        private void PoseCreatureGrab(float elapsed)
+        {
+            float opening = 1f - Mathf.SmoothStep(0f, 1f, elapsed / .58f);
+            float hit = Mathf.Sin(elapsed * 15f) * opening;
+            float pulse = Mathf.Sin(elapsed * 7f);
+            float strain = Mathf.Exp(-Mathf.Max(0f, Time.time - lastStruggle) * 13f);
+            Vector3 eye = grabViewPosition;
+            float tilt;
+            switch (grabStyle)
+            {
+                case CreatureGrabStyle.StalkerClaw:
+                    eye += new Vector3(.13f * grabRoll * opening, .10f * hit, -.10f * opening);
+                    tilt = grabRoll * (13f * opening + 5f * pulse);
+                    break;
+                case CreatureGrabStyle.StalkerSlam:
+                    float shove = Mathf.Sin(Mathf.PI * Mathf.Clamp01(elapsed / .46f));
+                    eye += new Vector3(-.12f * grabRoll * shove, -.34f * shove - .08f, -.07f * shove);
+                    tilt = grabRoll * (24f * shove + 5f * pulse);
+                    break;
+                case CreatureGrabStyle.MimicDrop:
+                    eye += new Vector3(.12f * grabRoll * hit, -.22f * opening, -.16f * opening);
+                    tilt = grabRoll * (25f * opening + 7f * pulse);
+                    break;
+                default:
+                    eye += new Vector3(.084f * grabRoll * pulse, -.14f + .06f * hit, -.12f * opening);
+                    tilt = grabRoll * (13f + pulse * 8f) * Mathf.SmoothStep(0f, 1f, elapsed / .25f);
+                    break;
+            }
+            eye.x += grabRoll * strain * .048f;
+            view.transform.localPosition = eye;
+            Vector3 direction = grabLookAt - view.transform.position;
+            if (direction.sqrMagnitude < .001f) return;
+            Vector3 up = Mathf.Abs(Vector3.Dot(direction.normalized, Vector3.up)) > .96f ? transform.forward : Vector3.up;
+            Quaternion look = Quaternion.LookRotation(direction, up);
+            float turn = Mathf.SmoothStep(0f, 1f, elapsed / .22f);
+            view.transform.rotation = Quaternion.Slerp(grabViewRotation, look, turn)
+                * Quaternion.Euler(0f, 0f, tilt - grabRoll * strain * 9f);
+        }
+
+        private void DrawStruggle()
+        {
+            if (grabPrompt == null)
+                grabPrompt = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold };
+            Color previous = GUI.color;
+            int depth = GUI.depth;
+            GUI.depth = -20;
+            float width = Mathf.Min(Screen.width * .76f, 320f);
+            float left = (Screen.width - width) * .5f;
+            float top = Screen.height * .76f;
+            grabPrompt.fontSize = Mathf.Clamp(Mathf.RoundToInt(Screen.height * .026f), 13, 23);
+            grabPrompt.normal.textColor = Color.white;
+            GUI.color = new Color(.035f, .030f, .035f, .95f);
+            GUI.DrawTexture(new Rect(left, top, width, 54f), Texture2D.whiteTexture);
+            GUI.color = Color.white;
+            GUI.Label(new Rect(left, top, width, 37f), $"TAP {escapeGrabKey.ToString().ToUpperInvariant()} TO BREAK FREE", grabPrompt);
+            GUI.color = new Color(.32f, .11f, .13f);
+            GUI.DrawTexture(new Rect(left + 8f, top + 39f, (width - 16f) *
+                Mathf.Clamp01(1f - (Time.time - grabStarted) / grabDuration), 2f), Texture2D.whiteTexture);
+            GUI.color = new Color(.82f, .81f, .78f);
+            GUI.DrawTexture(new Rect(left + 8f, top + 44f, (width - 16f) * strugglePresses / escapeGrabPresses, 4f),
+                Texture2D.whiteTexture);
+            GUI.color = previous;
+            GUI.depth = depth;
+        }
+
+        private void Struggle()
+        {
+            lastStruggle = Time.time;
+            if (++strugglePresses < escapeGrabPresses) return;
+            grabImmuneUntil = Time.time + 1.4f;
+            MonoBehaviour owner = grabber;
+            Vector3 away = Vector3.ProjectOnPlane(transform.position - owner.transform.position, Vector3.up).normalized;
+            ReleaseGrab(owner);
+            controller.Move(away * .22f);
         }
 
         private void UpdateMovement()
@@ -289,7 +435,9 @@ namespace EchoSound
         public void Teleport(Vector3 position)
         {
             grabber = null;
+            grabImmuneUntil = 0f;
             insideDrain = false;
+            finisherBlackout = 0f;
             RestorePlayerView();
             // Disable the controller while teleporting so collision resolution does not resist the move.
             if (controller == null) controller = GetComponent<CharacterController>();
@@ -304,10 +452,26 @@ namespace EchoSound
             if (avatar != null) avatar.ResetMotion();
         }
 
-        public bool TryGrab(MonoBehaviour owner, Vector3 launchVelocity, Vector3 lookAt, float roll)
+        public void Teleport(Vector3 position, Quaternion rotation)
         {
-            if (grabber != null || !isActiveAndEnabled || !controller.enabled || !Health || !Health.IsAlive) return false;
+            Teleport(position);
+            transform.rotation = rotation;
+            cameraPitch = 0f;
+            if (view != null) view.transform.localRotation = Quaternion.identity;
+        }
+
+        public bool TryGrab(MonoBehaviour owner, Vector3 launchVelocity, Vector3 lookAt, float roll,
+            CreatureGrabStyle style = CreatureGrabStyle.Trap, float duration = 0f)
+        {
+            if (owner == null || grabber != null || !isActiveAndEnabled || !controller.enabled || !Health || !Health.IsAlive ||
+                (style != CreatureGrabStyle.Trap && Time.time < grabImmuneUntil)) return false;
             grabber = owner;
+            grabStyle = style;
+            finishing = false;
+            finisherBlackout = 0f;
+            grabDuration = Mathf.Max(.1f, duration);
+            strugglePresses = 0;
+            lastStruggle = float.NegativeInfinity;
             grabStarted = Time.time;
             grabVelocity = Vector3.ClampMagnitude(controller.velocity * .35f, 2.4f) + launchVelocity;
             grabLookAt = lookAt;
@@ -316,6 +480,22 @@ namespace EchoSound
             grabViewRotation = view.transform.rotation;
             captureCamera = true;
             verticalSpeed = 0;
+            return true;
+        }
+
+        public void AimGrab(MonoBehaviour owner, Vector3 lookAt)
+        {
+            if (IsHeldBy(owner)) grabLookAt = lookAt;
+        }
+
+        public bool PoseFinisher(MonoBehaviour owner, CreatureFinisher style, float progress, Vector3 mouth)
+        {
+            if (!IsHeldBy(owner)) return false;
+            finishing = true;
+            finisher = style;
+            finisherProgress = progress;
+            grabLookAt = mouth;
+            if (progress >= 1f) finisherBlackout = 1f;
             return true;
         }
 
@@ -358,11 +538,11 @@ namespace EchoSound
         {
             if (grabber != owner) return;
             grabber = null;
-            if (Health == null || !Health.IsAlive) return;
+            if (grabStyle == CreatureGrabStyle.Trap && (Health == null || !Health.IsAlive)) return;
             if (insideDrain)
             {
                 transform.position = safePullPosition;
-                controller.enabled = true;
+                if (Health != null && Health.IsAlive) controller.enabled = true;
                 insideDrain = false;
             }
             RestorePlayerView();
@@ -371,6 +551,8 @@ namespace EchoSound
         private void RestorePlayerView()
         {
             throatProgress = 0f;
+            finishing = false;
+            if (Health == null || Health.IsAlive) finisherBlackout = 0f;
             if (!captureCamera) return;
             captureCamera = false;
             if (view != null)
@@ -386,6 +568,10 @@ namespace EchoSound
             Cursor.visible = !locked;
         }
 
-        private void OnDisable() => SetCursorLocked(false);
+        private void OnDisable()
+        {
+            if (captureCamera) ReleaseGrab(grabber);
+            SetCursorLocked(false);
+        }
     }
 }

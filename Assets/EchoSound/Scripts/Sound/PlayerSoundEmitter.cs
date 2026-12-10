@@ -31,7 +31,10 @@ namespace EchoSound.Sound
         public float runStepDistance = 2.4f;
 
         [Tooltip("Sound intensity (0-1) emitted while crouching.")]
-        [Range(0.05f, 1f)] public float crouchIntensity = 0.2f;
+        [Range(0.05f, 1f)] public float crouchIntensity = 0.35f;
+
+        [Tooltip("Audio volume multiplier for footstep SoundCue playback while crouching.")]
+        [Range(0.05f, 1f)] public float crouchAudioVolumeScale = 0.22f;
 
         public bool IsCrouching { get; set; }
 
@@ -141,7 +144,14 @@ namespace EchoSound.Sound
                     {
                         distanceTravelled -= targetStepDistance;
                         nextFootstepTime = Time.time + 0.18f;
-                        EmitFootstep(isRunning);
+                        if (crouching)
+                        {
+                            EmitCrouchFootstep();
+                        }
+                        else
+                        {
+                            EmitFootstep(isRunning);
+                        }
                     }
                 }
             }
@@ -150,6 +160,8 @@ namespace EchoSound.Sound
             wasGrounded = isGrounded;
             wasMoving = movedThisFrame;
         }
+
+        public void EmitCrouchFootstep() => EmitContact(crouchRadius, crouchIntensity, SoundType.FootstepWalk, "Crouch", crouchAudioVolumeScale);
 
         public void EmitFootstep(bool running)
         {
@@ -167,16 +179,16 @@ namespace EchoSound.Sound
             EmitContact(landRadius * Mathf.Max(0.5f, intensity), intensity, SoundType.Land);
         }
 
-        private void EmitContact(float radius, float intensity, SoundType type)
+        private void EmitContact(float radius, float intensity, SoundType type, object tag = null, float audioVolumeScale = 1f)
         {
             Vector3 feet = controller.bounds.center - Vector3.up * controller.bounds.extents.y;
             AcousticSurface surface = AcousticSurface.FindGround(feet, transform);
             float gain = AcousticSurface.ContactGain(surface);
-            SoundBus.Emit(transform.position, radius, intensity * gain, type, gameObject);
-            PlayContactAudio(type, surface, feet);
+            SoundBus.Emit(transform.position, radius, intensity * gain, type, gameObject, tag);
+            PlayContactAudio(type, surface, feet, audioVolumeScale);
         }
 
-        private void PlayContactAudio(SoundType type, AcousticSurface surface, Vector3 playPos)
+        private void PlayContactAudio(SoundType type, AcousticSurface surface, Vector3 playPos, float volumeScale = 1f)
         {
             if (surfaceAudio == null) return;
 
@@ -201,7 +213,11 @@ namespace EchoSound.Sound
 
             if (cue != null)
             {
-                AudioManager.Instance.Play(cue, playPos, transform);
+                AudioSource source = AudioManager.Instance.Play(cue, playPos, transform);
+                if (source != null && volumeScale < 1f)
+                {
+                    source.volume *= volumeScale;
+                }
             }
         }
     }

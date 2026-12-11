@@ -1,74 +1,69 @@
-# Просторные комнаты, коридоры и пропасти
+# Rooms, corridors and shafts
 
-## Размеры
+## Dimensions
 
-- Основные комнаты: **18 × 18 м**, полезная площадь увеличена в 2,25 раза относительно первых модулей 12 × 12 м.
-- Нижняя поверхность потолка: **3,75 м**. Рост и скорость игрока не увеличивались.
-- Длинный коридор: **две секции по 18 м**, всего **36 м** между дверями комнат. Ширина пола — 6,4 м, проёмы — 4,5 м.
-- Большинство комнат стыкуются напрямую: **18 м** между центрами. У редких длинных соединений — **54 м** между центрами.
+- Main rooms: **18 × 18 m**, 2.25 times the floor area of the first 12 × 12 m modules.
+- Ceiling underside: **3.75 m**. Player height and speed were not changed.
+- Long corridor: **two 18 m sections**, **36 m** in total between room doors. Floor width 6.4 m, doorways 4.5 m.
+- Most rooms join directly: **18 m** between centres. Rare long connections: **54 m** between centres.
 
-В каталоге 18 основных префабов: 14 предыдущих и четыре новых. Отдельный префаб `Prefabs/Corridors/LongCorridor.prefab` используется для соединений и не участвует в случайном выборе основных комнат.
+The catalog `Settings/DefaultRooms.asset` holds the 29 main room prefabs from `Prefabs/Rooms`. The prefabs in `Prefabs/Corridors` are used only for connections and never in the random room choice: `LongCorridor`, and `LongCorridorAmbush`, a section with an ambush.
 
-## Новые варианты
+## Rooms added with the long corridors
 
-| Префаб | Планировка |
+| Prefab | Layout |
 |---|---|
-| Room_MachineryHall | Машинный зал с центральным оборудованием и широкими проходами вокруг |
-| Room_StorageBays | Склад с боковыми рядами контейнеров и нишей для будущего секрета |
-| Room_ObservationGallery | Просторная галерея, мост к боковому выходу и ограждение у провала |
-| Room_BrokenWalkways | Смещённые мостки с несколькими поворотами над глубокой шахтой |
+| Room_MachineryHall | Machinery hall with central equipment and wide aisles around it |
+| Room_StorageBays | Storage with side rows of containers and a niche for a future secret |
+| Room_ObservationGallery | Spacious gallery, a bridge to the side exit and a railing at the drop |
+| Room_BrokenWalkways | Offset walkways with several turns over a deep shaft |
 
-Новые комнаты содержат геометрию и точки будущих взаимодействий. Логика загадок и монстров не добавлена.
+## Generator
 
-## Генератор
+On **Level Generator**:
 
-На **Level Generator**:
+- **Catalog** holds the main rooms; Room Size is 18.
+- **Corridor Prefab** is a straight corridor prefab with a RoomTemplate and North/South doorways. Its length must equal the catalog room size.
+- **Corridor Modules Per Connection** is the number of sections in long connections only: 2 by default, 0–4. Without a corridor prefab, rooms join directly.
+- **Long Corridor Fraction** is the target share of long connections: 0.15 by default. Other rooms join directly. 0 turns long corridors off; 1 makes every connection long. Shared grid lines and rounding make the share approximate.
+- **Corridor Ambush Prefab** is an optional corridor section with an ambush, with the same footprint and doorways; **Corridor Ambush Count** sets how many sections use it (0–8).
+- **Room Count** counts main rooms. Corridor sections are added on top.
+- **Generate Preview / Same Seed** rebuilds the level in the editor, **Generate Next Seed** tries the next seed and **Clear Generated Rooms** removes it.
 
-- **Catalog** содержит основные комнаты; Room Size равен 18.
-- **Corridor Prefab** — GameObject-префаб прямого коридора с RoomTemplate и входами North/South.
-- **Long Corridor Fraction** — целевая доля длинных соединений: 0,15 по умолчанию. Остальные комнаты соединены напрямую. 0 отключает длинные вставки, 1 возвращает вариант, где все соединения длинные. Из-за общих линий сетки и округления доля приблизительная.
-- **Corridor Modules Per Connection** — количество секций только в длинных соединениях: 2 по умолчанию. Можно выбрать 0–4. Если префаб не назначен, комнаты стыкуются напрямую.
-- **Room Count** считает основные комнаты. Секции коридоров добавляются сверх этого количества.
-- **Generate Preview / Same Seed** пересобирает уровень в редакторе.
+`CorridorLayout` picks the rare widened grid lines and computes room positions. Shared offsets per axis keep rooms joined and prevent overlaps. Get positions from `LevelGenerator.Layout.Position(cell)`: there is no single CellSpacing any more. The generator places sections only on the chosen long links, turned by 90°. `GeneratedLevel.Rooms` holds the main rooms and `GeneratedLevel.Corridors` the connection sections; the link graph stays separate in `RoomGraph`.
 
-CorridorLayout отдельно выбирает редкие расширенные границы сетки и вычисляет позиции комнат. Общие смещения по осям сохраняют стыковку и исключают наложения. Позиции берите через LevelGenerator.Layout.Position(cell): единого CellSpacing больше нет. Генератор размещает секции только на выбранных длинных связях с поворотом на 90°. `GeneratedLevel.Rooms` содержит основные комнаты, `GeneratedLevel.Corridors` — секции соединений. Схема связей остаётся отдельно в RoomGraph.
+`GenerationTest.unity` uses seed **2055** with 32 main rooms, Long Corridor Fraction 0.31 and 7 ambush sections. `RoomShowcase.unity` lays out 21 of the room prefabs and a separate two-section connection.
 
-В `GenerationTest.unity` сохранён seed **2030**: 18 основных комнат, 3 длинных соединения из 18 и 6 секций коридоров вместо прежних 36. В `RoomShowcase.unity` расположены все основные типы и отдельный пример соединения двух секций.
+All modules share an 18 m step. When you create a new prefab, keep the root scale at (1, 1, 1). Door markers sit at the middle of each side, 9 m from the centre. Older prefabs have their inner geometry groups scaled up; editor sizes and marker positions are checked in root coordinates.
 
-Все модули используют общий шаг 18 м. Если создаёте новый префаб, не меняйте масштаб корня: Root Scale должен быть (1,1,1). Маркеры дверей находятся на серединах сторон, на расстоянии 9 м от центра. У старых префабов внутренние группы геометрии увеличены; редакторские размеры и положение маркеров проверяются в координатах корня.
+## Ceilings and echo
 
-## Потолки и эхо
+**EcholocationConfig → Ceiling Visibility** sets a separate brightness for the ceiling underside: **0.12** by default. Walls and floor keep their own response. The minimum visual range of a footstep is 32 m to suit the room size; how far enemies hear it is unchanged.
 
-**EcholocationConfig → Ceiling Visibility** задаёт отдельную яркость нижней поверхности потолка: **0,12** по умолчанию. При этом стены и пол сохраняют свою реакцию. Минимальная визуальная дальность шага увеличена до 32 м под новый размер комнаты; слышимость для врагов не изменена.
+To edit interiors, use **EchoSound → Hide ceilings in Scene view** (and **Show ceilings in Scene view**). This does not turn off the roof or its colliders in the game.
 
-Для редактирования используйте **EchoSound → Hide ceilings in Scene view**. Это не отключает крышу и коллайдеры в игре.
+## Shafts
 
-## Пропасти
+Shafts are physically **72 m** deep. Their walls are continuous, with no seam between a lit and a black part. The **EchoVoidSurface** component smoothly weakens the full surface response with depth: the fade starts 0.75 m below the rim and reaches zero at 16 m. This includes outlines and short flashes, so no bright horizontal line appears at the boundary. The bottom at 72 m stays hidden even after a strong pulse.
 
-Шахты имеют физическую глубину **72 м**. Стенки шахт непрерывные, без стыка между светлой и чёрной частью. Компонент **EchoVoidSurface** плавно ослабляет полный отклик поверхности по глубине: затухание начинается на 0,75 м от края и сходит к нулю к 16 м. Это включает контуры и краткие вспышки, поэтому на границе не возникает яркой горизонтальной линии. Дно на 72 м остаётся скрытым даже при сильном импульсе.
+The bottom geometry is opaque and has a collider. In the generation test scene, falling below 24 m returns the player to the start, and **T** returns manually. This is a test reset, not a death system.
 
-Геометрия дна остаётся непрозрачной и имеет коллайдер. В тестовой сцене падение ниже 24 м возвращает игрока к началу; T позволяет вернуться вручную. Это тестовый возврат, не система смерти.
+To change the transition depth, edit EchoVoidSurface in the **Continuous shaft - smooth depth fade** group: Use Depth Fade, Rim, Fade Start Depth and Fade End Depth. Rim points to the shaft rim level, so the transition follows the room's position. Without Use Depth Fade, a hidden surface keeps its full suppression.
 
-## Проверки
+## Mist over the shafts
 
-- **Validate 1000 layouts** — связность и подбор комнат.
-- **Validate prefab walkways** — доступность входов и маркеров, глубина шахт.
-- **Validate long corridors** — число секций, отсутствие повторных позиций и физическая проходимость стыков в разных направлениях.
+Room_Bridge, Room_BrokenWalkways, Room_HeldBridge, Room_ObservationGallery, Room_PitWalkways, Room_SwingBridge and Room_Zigzag have an **AbyssMist**: soft, uneven particles rise slowly from below the rim. They have no colliders, make no sound and do not reveal the bottom. In the game the mist appears with the echo and fades with it; particles behind an opaque floor stay hidden.
 
-Дополнительно проверены приглушение потолка без изменения стен, полное скрытие дна при сильном импульсе, перемещение игрока через стык коридора, повторная генерация и возврат после падения.
+The mist takes the colour of the sound pulse that reached it, from EcholocationConfig. Where pulses cross, their colours blend by strength and decay at each point. There is no constant white light. The Editor preview tint in the material is only for inspecting the mist in the editor.
 
-## Дым над пропастями
+The settings are on the **Abyss mist - echo revealed** child inside the Abyss group. Area sets the covered area and Particles Per Second the density. After changes, use **Apply mist settings** in the component's context menu. Preview In Editor lights the mist while previewing particles in the editor; it switches off automatically in Play mode. Material: `Materials/VFX/Abyss mist.mat`; density texture: `Textures/VFX/AbyssCloud.png`.
 
-В пяти префабах с шахтами добавлен AbyssMist: мягкие неоднородные частицы медленно поднимаются из-под края провала. Они не имеют коллайдеров, не издают звуков и не открывают дно. В игре дым проявляется от эха и исчезает вместе с ним; частицы за непрозрачным полом скрываются.
+## Walkway supports
 
-В игре цвет дыма повторяет цвет дошедшего до него звукового импульса из EcholocationConfig. При пересечении импульсов их цвета смешиваются с учётом силы и затухания в каждой точке. Постоянной белой подсветки нет. Editor preview tint в материале используется только для осмотра дыма в редакторе.
+In the same seven rooms, the supports under the walkways reach down to 40 m. Their response fades between 0.75 and 16 m, like the shaft walls, so the lower ends disappear into the dark. The supports are ordinary editable objects inside the prefabs, under **Abyss → Deep structural supports - smooth fade**. You can move and resize the columns; the group's EchoVoidSurface sets the fade. The supports are below the floor and do not block walkways.
 
-Настройки находятся на дочернем объекте Abyss mist - echo revealed внутри группы Abyss. Area задаёт площадь, Particles Per Second — плотность. После изменений используйте Apply mist settings в контекстном меню компонента. Preview In Editor позволяет осматривать дым в редакторе при предпросмотре частиц; в Play это освещение автоматически отключается. Материал — Materials/VFX/Abyss mist.mat, текстура плотности — Textures/VFX/AbyssCloud.png.
+## Checks
 
-Глубину перехода можно изменить на компоненте EchoVoidSurface в группе Continuous shaft - smooth depth fade: Use Depth Fade, Rim, Fade Start Depth и Fade End Depth. Rim — ссылка на уровень края шахты; переход следует за положением комнаты. Без Use Depth Fade сохраняется полное подавление отклика для отдельных скрытых поверхностей.
-
-## Опоры мостков
-
-В Bridge, PitWalkways, Zigzag, BrokenWalkways и ObservationGallery опоры под мостками продолжаются до глубины 40 м. Их отклик плавно затухает между 0,75 и 16 м, как у стен шахты: нижние торцы скрываются в темноте. Короткие подвешенные опоры заменены, у моста, кольцевых проходов и галереи добавлены опорные столбы с крепёжными пластинами под настилом.
-
-Все 16 опор — обычные редактируемые объекты внутри префабов: Abyss → Deep structural supports - smooth fade. Здесь можно менять положение и размеры столбов; компонент EchoVoidSurface задаёт затухание всей группы. Опоры находятся ниже пола и не перекрывают проходы.
+- **EchoSound → Checks → Validate 1000 layouts**: connectivity and room choice.
+- **Validate prefab walkways**: doorways and markers can be reached; shaft depth.
+- **Validate long corridors**: number of sections, no repeated positions, and physical passage across section joints in different directions.

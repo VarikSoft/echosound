@@ -1,80 +1,82 @@
-# Акустические материалы стен и пола
+# Acoustic materials for walls and floors
 
-Профили находятся в `Assets/EchoSound/Settings/Acoustics`. Они независимы от обычного визуального Material: можно менять внешний вид, не меняя акустику.
+The profiles are in `Assets/EchoSound/Settings/Acoustics`. They are independent of the visual Material, so the look can change without changing the acoustics.
 
-| Профиль | Отражение | Дополнительное затухание на метр | Длительность визуального следа | Громкость контактов |
+| Profile | Reflection | Extra damping per metre | Visual trail length | Contact loudness |
 |---|---:|---:|---:|---:|
-| Metal | 0,95 | 0,005 | 1,0 | 1,25 |
-| Concrete | 0,65 | 0,025 | 0,7 | 1,0 |
-| Wood | 0,40 | 0,06 | 0,5 | 0,75 |
-| Soft | 0,12 | 0,30 | 0,2 | 0,25 |
+| Metal | 0.95 | 0.005 | 1.0 | 1.25 |
+| Concrete | 0.65 | 0.025 | 0.7 | 1.0 |
+| Wood | 0.40 | 0.06 | 0.5 | 0.75 |
+| Soft | 0.12 | 0.30 | 0.2 | 0.25 |
 
-Это игровые настройки, а не измеренные физические коэффициенты конкретных строительных материалов.
+These are gameplay settings, not measured physical coefficients of real building materials.
 
-## Назначение в редакторе
+## Assigning in the editor
 
-1. Откройте префаб комнаты.
-2. Добавьте **AcousticSurface** на стену, пол или родительский объект группы поверхностей.
-3. В поле **Profile** назначьте нужный AcousticMaterial.
-4. Для пола можно назначить другой профиль на дочернем объекте. Ближайший компонент в иерархии определяет материал поверхности.
+1. Open the room prefab.
+2. Add **AcousticSurface** to a wall, a floor, or the parent object of a group of surfaces.
+3. Assign an AcousticMaterial in the **Profile** field.
+4. A floor can use a different profile on a child object. The nearest component up the hierarchy decides the surface material.
 
-Новый профиль создаётся через **Create → EchoSound → Acoustic material**. Для отражения и контактных звуков нужен Collider; для визуальной реакции — Renderer. Особые профили оставлены только в Room_SecretVault (деревянные стены, мягкий пол) и Room_Ambush (металлические стены и пол). В остальных 12 префабах AcousticSurface отсутствует: они используют прежнее распространение и обычную громкость шагов.
+Create a new profile with **Create → EchoSound → Acoustic material**. Reflections and contact sounds need a Collider; the visual response needs a Renderer.
 
-Без компонента сохраняется прежнее поведение: обычная визуальная реакция, громкость контактов 1 и отсутствие дополнительных отражённых событий. Отключённый ближайший компонент также даёт нейтральную поверхность.
+Profiles are used in Room_SecretVault (wooden walls, soft floor), Room_Ambush (metal walls and floor), Room_Corner, Room_Straight, Room_PumpStation, Room_ContainmentDrain, Room_DrainLure, Room_RelayArchive and the LongCorridorAmbush corridor. The other 21 room prefabs have no AcousticSurface: they use the plain propagation and normal footstep loudness.
 
-## Что меняется
+Without the component, the old behaviour stays: the usual visual response, contact loudness 1 and no extra reflection events. A disabled nearest component also gives a neutral surface.
 
-- **Reflection** — сколько давления сохраняет отражённый сигнал, а также сила визуального отклика поверхности.
-- **Reflection Damping** — дополнительное экспоненциальное затухание отражения с длиной пути.
-- **Echo Persistence** — длительность следа и короткого отклика поверхности в эхолокации. Для читаемости формы комнаты визуальная длительность имеет нижний предел 35% от обычной; более высокие значения применяются напрямую. Этот параметр не меняет время физического прихода сигнала.
-- **Contact Loudness** — множитель громкости шагов, прыжка, приземления и удара об эту поверхность. На чужую речь или удалённый источник не влияет.
+## What the settings change
 
-Прямой звук и отражение рассчитываются отдельно. Мягкая стена поглощает отражённую энергию, но не уменьшает прямой сигнал, который проходит по воздуху мимо неё. Распространение вокруг препятствий остаётся в AcousticField.
+- **Reflection**: how much pressure the reflected signal keeps, and how strong the surface's visual response is.
+- **Reflection Damping**: extra exponential damping of the reflection with path length.
+- **Echo Persistence**: how long the trail and the short surface response last in echolocation. To keep the room's shape readable, the visual length never drops below 35% of normal; higher values apply directly. It does not change when the physical signal arrives.
+- **Contact Loudness**: multiplies the loudness of footsteps, jumps, landings and impacts on this surface. It does not affect someone else's speech or a distant source.
 
-## Сцена сравнения
+Direct sound and the reflection are computed separately. A soft wall absorbs reflected energy but does not weaken the direct signal travelling through the air past it. Propagation around obstacles stays in AcousticField.
 
-Откройте **EchoSound → Open acoustic material test** или `Assets/EchoSound/Scenes/AcousticMaterialsTest.unity`.
+## Comparison scene
 
-В четырёх одинаковых секциях стены и пол имеют разные профили. **E** одновременно выпускает одинаковые импульсы, **F** переключает эхолокацию и обычный вид. Ходьба и бег показывают разницу в силе шагов. Управление игроком — прежнее.
+Open **EchoSound → Open acoustic material test** or `Assets/EchoSound/Scenes/AcousticMaterialsTest.unity`.
 
-В генерируемом уровне профили действуют только в тайнике и засаде. Сцена AcousticMaterialsTest сохраняет все четыре типа для сравнения. Перегенерируйте уровень, чтобы обновить экземпляры комнат. Сама сцена GenerationTest не пересобиралась этим изменением.
+Four identical sections have walls and floors with different profiles. **E** releases identical pulses in all of them at once, and **F** switches between echolocation and the normal view. Walking and running show the difference in footstep strength. Player controls are unchanged.
 
-## Как игрок распознаёт материалы в темноте
+The comparison scene keeps all four profiles side by side. After changing a room prefab, regenerate the level to update its instances.
 
-Без звукового импульса поверхности и подсказки остаются полностью скрытыми. Материал не получает постоянной подсветки.
+## How the player tells materials apart in the dark
 
-Во время эха только на полу проявляется характерный рисунок. На стенах, потолке и высоких объектах условная штриховка отключена:
+Without a sound pulse, surfaces and hints stay completely hidden. A material never gets constant lighting.
 
-- **Металл** — холодные диагональные полосы.
-- **Бетон** — серая зернистая фактура.
-- **Дерево** — тёплые продольные волокна.
-- **Мягкое покрытие** — зелёная сетчатая фактура, которая быстро гаснет.
+During an echo, only the floor shows a characteristic pattern. Walls, ceilings and tall objects have no hatching:
 
-При наведении на уже проявленную особую поверхность с расстояния до 5 метров появляется короткая подпись с названием и поведением материала. Она скрывается до прихода волны, после затухания, за препятствием и при переключении на обычный вид. Обычные комнаты не показывают материальных подсказок.
+- **Metal**: cold diagonal stripes.
+- **Concrete**: grey grainy texture.
+- **Wood**: warm lengthwise grain.
+- **Soft covering**: green mesh texture that fades quickly.
 
-Параметры **Kind**, **Display Name**, **Player Hint** и **Hint Strength** задаются в AcousticMaterial. Компонент **AcousticMaterialReadout** находится отдельно в `Scripts/UI` и добавлен на камеру префаба игрока. Подписи можно отключить через **Show Material Name**, сохранив рисунок отклика.
+Looking at a revealed special surface from up to 5 metres away shows a short label with the material's name and behaviour. It stays hidden before the wave arrives, after it fades, behind an obstacle and in the normal view. Ordinary rooms show no material hints.
 
-## Отдельные части кода
+**Kind**, **Display Name**, **Player Hint** and **Hint Strength** are set on the AcousticMaterial. The **AcousticMaterialReadout** component is in `Scripts/UI` and sits on the camera of the player prefab. **Show Material Name** turns the labels off while keeping the response pattern.
 
-- **AcousticMaterial** — только настройки профиля.
-- **AcousticSurface** — назначение профиля геометрии и параметры поверхностного шейдера.
-- **AcousticReflections** — первый зеркальный отскок и проверка свободного пути.
-- **SoundBus** — доставка прямого сигнала и отложенного отражения слушателям.
-- **AcousticSurfaceBuffer** в VFX — карта реакции видимых поверхностей для каждой камеры. Она сохраняет исходные визуальные материалы.
-- **AcousticComparison** в Testing — только клавиши сцены сравнения.
+## Parts of the code
 
-В `ISoundListener.OnSoundHeard` отражение помечено `SoundEvent.IsReflection`. Источник, исходная позиция, Timestamp и Tag сохраняются. Интенсивность отражения уже ослаблена, а переданное расстояние — длина пути через отражающую поверхность. Отражения не переизлучаются через Emit, поэтому рекурсивного размножения событий нет.
+- **AcousticMaterial**: only the profile settings.
+- **AcousticSurface**: assigns a profile to geometry and sets the surface shader parameters.
+- **AcousticReflections**: the first mirror bounce and the free-path check.
+- **SoundBus**: delivers the direct signal and the delayed reflection to listeners.
+- **AcousticSurfaceBuffer** in VFX: a per-camera map of how visible surfaces respond. It keeps the original visual materials.
+- **AcousticComparison** in Testing: only the comparison scene's keys.
 
-## Границы модели
+In `ISoundListener.OnSoundHeard`, a reflection is marked with `SoundEvent.IsReflection`. Source, origin, Timestamp and Tag are kept. The reflection's intensity is already reduced, and the distance passed is the path length via the reflecting surface. Reflections are not re-emitted through Emit, so events never multiply recursively.
 
-Рассчитывается самое сильное найденное отражение первого порядка: до 54 поисковых лучей и 16 поверхностей на звук. Поддерживаются плоские грани BoxCollider и выпуклых MeshCollider. Это приближение: оно может пропустить небольшую поверхность и не моделирует многократную реверберацию, частотное поглощение, прохождение сквозь стены или DSP-эффекты для AudioSource. Материалы влияют на игровые звуковые события и визуальную эхолокацию; аудиоклипы и слышимая реверберация не добавлены.
+## Model limits
 
-Визуальная волна остаётся исходной сферой: материалы меняют реакцию поверхности. Физический отражённый сигнал получают слушатели отдельно, со скоростью 343 м/с. Визуальная скорость задаётся существующей конфигурацией эхолокации.
+Only the strongest first-order reflection found is computed: up to 54 search rays and 16 surfaces per sound. Flat faces of BoxCollider and convex MeshCollider are supported. This is an approximation: it can miss a small surface and does not model multiple reverberation, frequency absorption, sound passing through walls or DSP effects on AudioSource. Materials affect gameplay sound events and visual echolocation; no audio clips or audible reverberation were added.
 
-## Проверки
+The visual wave stays the original sphere; materials change how surfaces respond. Listeners receive the physical reflected signal separately, at 343 m/s. The visual speed comes from the existing echolocation settings.
 
-**EchoSound → Checks → Validate acoustic materials** проверяет стены, пол, затухание и отложенную доставку отражений. Batch-метод `EchoSound.Editor.Tests.AcousticMaterialChecks.RunBatch` дополнительно запускает существующие проверки звуковой системы и GPU-сравнение силы/длительности отклика двух одинаковых поверхностей. Запускайте batch-метод в отдельной копии проекта: он создаёт тестовые сцены и завершает Unity после проверки.
+## Checks
 
-Для шагов в EcholocationConfig предусмотрены Minimum Footstep Visual Radius (32 м) и Minimum Footstep Visual Intensity (0,85). Они помогают проявить комнату размером 18 × 18 м от её входа, включая тихий шаг по мягкому полу. Это только визуальные минимумы: SoundEvent и слышимость для врагов не усиливаются. Слабая заливка поверхностей и более долгий след помогают читать форму стен и потолка; без импульса сохраняется полная темнота.
+**EchoSound → Checks → Validate acoustic materials** checks walls, floors, damping and delayed delivery of reflections. The batch method `EchoSound.Editor.Tests.AcousticMaterialChecks.RunBatch` also runs the existing sound system checks and a GPU comparison of response strength and length on two identical surfaces. Run the batch method in a separate copy of the project: it creates test scenes and quits Unity when done.
 
-Параметр Ceiling Visibility (0,12 по умолчанию) приглушает отклик потолка отдельно от стен. Компонент EchoVoidSurface на нижней части шахт блокирует их визуальное проявление даже при сильном импульсе.
+EcholocationConfig has Minimum Footstep Visual Radius (32 m) and Minimum Footstep Visual Intensity (0.85) for footsteps. They help reveal an 18 × 18 m room from its entrance, including a quiet step on a soft floor. These are visual minimums only: the SoundEvent and how far enemies hear it are not boosted. A faint surface fill and a longer trail help read the shape of walls and ceilings; without a pulse the room stays fully dark.
+
+Ceiling Visibility (0.12 by default) dims the ceiling's response separately from the walls. The EchoVoidSurface component on the lower part of shafts keeps them from being revealed even by a strong pulse.

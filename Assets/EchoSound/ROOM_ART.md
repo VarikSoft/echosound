@@ -1,40 +1,40 @@
-# Отделка комнат для MVP
+# Room finish
 
-Все 18 основных префабов получили общую промышленную отделку: текстурированные стены и пол, металлические рамы, панели, плинтусы, трубы, пороги с разметкой и надписи. В комнатах с пропастями используются настилы, в тайнике — дерево и мягкое покрытие, в засаде — окисленный металл и решётки.
+26 of the 29 main room prefabs share an industrial finish: textured walls and floor, metal frames, panels, skirting, pipes, marked thresholds and signs. Rooms with shafts use tread plates, the secret vault uses wood and soft covering, and the ambush uses oxidised metal and grilles. Room_ContainmentDrain, Room_DrainLure and Room_RelayArchive have no MVP finish.
 
-## Где смотреть
+## Where to look
 
-- `Scenes/RoomShowcase.unity` — все префабы с освещением для осмотра отделки.
-- `Scenes/GenerationTest.unity` — текущий генератор и игрок. После изменения префабов перегенерируйте уровень.
-- `Prefabs/Rooms` — исходные комнаты, редактируются в Prefab Mode или через Apply Overrides.
+- `Scenes/RoomShowcase.unity`: room prefabs with lighting for inspecting the finish.
+- `Scenes/GenerationTest.unity`: the current generator and player. Regenerate the level after changing prefabs.
+- `Prefabs/Rooms`: the source rooms, edited in Prefab Mode or through Apply Overrides.
 
-Полная темнота без звука, затухание эха и особая акустика только в тайнике/засаде сохранены. Материалы отделки не излучают свет. Обычное освещение в сцене просмотра служит осмотру ассетов.
+Without sound the rooms stay completely dark. The finish materials emit no light; the ordinary lighting in the showcase scene is only for inspecting the assets.
 
-## Материалы и текстуры
+## Materials and textures
 
-- `Materials/MVP` — готовые визуальные материалы.
-- `Textures/MVP` — восемь наборов бесшовных PNG-текстур: бетон, плитка, окрашенные панели, металлический настил, дерево, ткань, предупреждающие полосы и ржавчина. Каждый набор содержит albedo и normal map 512 × 512.
-- `Shaders/EnvironmentSurface.shader` — освещение Standard с проекцией цвета по мировым координатам. Это сохраняет плотность текстуры при изменении размеров примитивов.
-- `Geometry/MVP` — небольшие меши надписей. Они учитывают глубину и видны с лицевой стороны, как обычная геометрия.
+- `Materials/MVP`: ready visual materials.
+- `Textures/MVP`: eight sets of seamless PNG textures: concrete, tiles, painted panels, metal tread, wood, fabric, hazard stripes and rust. Each set has a 512 × 512 albedo and normal map.
+- `Shaders/EnvironmentSurface.shader`: Standard lighting with colour projected in world coordinates, so texture density stays the same when primitives are resized.
+- `Geometry/MVP`: small meshes for signs. They use depth and are visible from the front, like ordinary geometry.
 
-У материала можно менять Tint, Metallic, Smoothness, Normal Strength и Repeats per Metre. Для художественного варианта дублируйте материал перед изменением: исходные материалы используются несколькими комнатами. Акустические настройки находятся отдельно, в AcousticSurface/Profile.
+A material exposes Tint, Metallic, Smoothness, Normal strength and Repeats per metre. For an artistic variant, duplicate the material first: the original materials are shared by several rooms. Acoustic settings are separate, in AcousticSurface → Profile (see [Acoustic materials](Scripts/Sound/ACOUSTIC_MATERIALS.md)).
 
-Текстуры и меши созданы для этого проекта, внешние наборы ассетов не использовались.
+The textures and meshes were made for this project; no external asset packs were used.
 
-## Редактирование префаба
+## Editing a prefab
 
-В каждой комнате есть группа **MVP Finish - visual details only**. В ней находятся отделка стен, дверные рамы, трубы, разметка, вывески и дополнительные детали. Всё это обычные объекты: их можно переносить, удалять, менять меши и материалы.
+Every finished room has a **MVP Finish - visual details only** group with the wall finish, door frames, pipes, markings, signs and extra details. These are ordinary objects: move, delete, or change their meshes and materials.
 
-Новые декоративные детали не имеют коллайдеров. Основные стены, пол, укрытия и проходы сохраняют исходные коллайдеры. Не размещайте крупный видимый декор поперёк маршрута: он не остановит контроллер игрока. Если добавляете новый физический объект, настройте Collider отдельно и повторите проверку проходимости.
+The decorative details have no colliders. The main walls, floor, cover and walkways keep their original colliders. Do not put large visible decor across a route: it will not stop the player controller. If you add a new physical object, set up its Collider separately and rerun the walkway check.
 
-Размеры комнат, дверные маркеры, безопасные точки появления и группы будущих загадок сохранены. Во всех комнатах есть потолок с нижней поверхностью на Y=3,75 и коллайдером. Группа Ceiling помечена компонентом RoomCeiling. Для просмотра интерьера используйте Hide ceiling in Scene view в Inspector комнаты либо EchoSound → Hide ceilings in Scene view для всех комнат. Это редакторская видимость: потолки остаются активными в игре и сборке.
+Room sizes, door markers, safe spawn points and the groups for future puzzles are unchanged. Every room has a ceiling with its underside at Y = 3.75 and a collider. The Ceiling group is marked with the RoomCeiling component. To see the interior, use **Hide ceiling in Scene view** in the room's Inspector, or **EchoSound → Hide ceilings in Scene view** for all rooms. This only affects editor visibility: ceilings stay active in the game and in builds.
 
-## Проверки
+## Checks
 
-После отделки выполнены проверки 1000 планировок и доступа ко всем входам/маркерам. Проверено отсутствие коллайдеров у новой отделки, наличие материалов и поддержка шейдера. Отдельные кадры подтвердили цикл: полная темнота → проявление комнаты от шага → возвращение в темноту. Также пройдены существующие проверки акустики и идентификации материалов.
+After editing a room, run **EchoSound → Checks → Validate 1000 layouts** and **Validate prefab walkways**. The acoustic and echolocation checks in the same menu also cover materials.
 
-Это художественная база MVP. Дальнейшая оптимизация включает профилирование на целевом устройстве, объединение мелких декоративных мешей и сжатие текстур под целевую платформу.
+This is the MVP art base. Further optimisation means profiling on the target device, merging small decorative meshes and compressing textures for the target platform.
 
-Для сдержанного отклика материалы имеют уменьшенные гладкость и силу normal map. Контуры эхолокации рассчитываются по геометрии из глубины, чтобы мелкая фактура не усиливала свечение. Полосатая разметка сохранена на полу; вертикальные дверные вставки используют обычный металл.
+For a restrained response, the materials have reduced smoothness and normal map strength. Echolocation outlines are computed from geometry depth, so fine texture detail does not strengthen the glow. Striped markings stay on the floor; vertical door inserts use plain metal.
 
-Текущие комнаты увеличены до 18 × 18 м. Длинные коридоры собираются из двух секций по 18 м, а шахты углублены до 72 м со скрытым дном. Подробности и настройки: [Планировка уровня](LEVEL_LAYOUT.md).
+Rooms are 18 × 18 m. Long corridors are built from two 18 m sections, and shafts are 72 m deep with a hidden bottom. Details and settings: [Level layout](LEVEL_LAYOUT.md).

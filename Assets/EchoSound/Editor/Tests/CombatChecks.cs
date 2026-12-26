@@ -1,4 +1,5 @@
 using System;
+using System.Reflection;
 using UnityEditor;
 using UnityEngine;
 using EchoSound.Combat;
@@ -20,6 +21,9 @@ namespace EchoSound.Editor.Tests
             ValidateStamina();
             ValidateMonsterStats();
             ValidateStalkerAcousticHunting();
+            ValidateImmediateHunt(SoundType.FootstepWalk, 3f);
+            ValidateImmediateHunt(SoundType.FootstepRun, 12f);
+            ValidateMimicPrefab();
             ValidatePlayerPrefab();
             Debug.Log("[CombatChecks] All combat and stat checks passed.");
         }
@@ -48,6 +52,20 @@ namespace EchoSound.Editor.Tests
                 Require(Mathf.Approximately(health.CurrentHealth, 0f), "Health should clamp at 0.");
                 Require(!health.IsAlive, "Entity should be dead at 0 HP.");
                 Require(died, "OnDeath event should fire when health reaches 0.");
+
+                int resolvedDeaths = 0;
+                health.OnDeath += () => resolvedDeaths++;
+                health.SetHealth(100f);
+                health.DeferDeath = true;
+                health.TakeDamage(new DamageInfo(200f, DamageType.MonsterBite));
+                Require(!health.IsAlive && resolvedDeaths == 0, "A downed diver must not die before bleed-out.");
+                health.Revive(.40f);
+                Require(Mathf.Approximately(health.CurrentHealth, 40f) && resolvedDeaths == 0,
+                    "Reviving must restore 40% health.");
+                health.SetHealth(0f);
+                health.ResolveDeferredDeath();
+                health.ResolveDeferredDeath();
+                Require(resolvedDeaths == 1, "Resolving a wound must emit death once.");
             }
             finally
             {
@@ -81,6 +99,17 @@ namespace EchoSound.Editor.Tests
             }
         }
 
+        private static void InitializeMonster(MonsterStats stats)
+        {
+            // These edit-mode fixtures need the same health and locomotion setup as live monsters.
+            if (!Application.isPlaying)
+                foreach (var component in stats.GetComponents<MonoBehaviour>())
+                    component.GetType().GetMethod("Awake", BindingFlags.Instance | BindingFlags.NonPublic)
+                        ?.Invoke(component, null);
+            stats.attackCue = null;
+            stats.alertCue = null;
+        }
+
         private static void ValidateMonsterStats()
         {
             var monsterGo = new GameObject("TestMonster");
@@ -89,6 +118,7 @@ namespace EchoSound.Editor.Tests
             {
                 monsterGo.AddComponent<HealthComponent>();
                 var stats = monsterGo.AddComponent<MonsterStats>();
+                InitializeMonster(stats);
                 stats.attackDamage = 25f;
                 stats.attackRange = 2.5f;
                 stats.attackCooldown = 1.0f;
@@ -121,8 +151,9 @@ namespace EchoSound.Editor.Tests
             try
             {
                 monsterGo.AddComponent<HealthComponent>();
-                monsterGo.AddComponent<MonsterStats>();
+                var stats = monsterGo.AddComponent<MonsterStats>();
                 var stalker = monsterGo.AddComponent<StalkerController>();
+                InitializeMonster(stats);
                 stalker.hitsToLocatePlayer = 4;
 
                 var playerHealth = playerGo.AddComponent<HealthComponent>();
@@ -135,18 +166,21 @@ namespace EchoSound.Editor.Tests
                 // Enemy's own red waves should be ignored
                 stalker.OnSoundHeard(new SoundEvent(Vector3.one, 10f, 1f, SoundType.Enemy, monsterGo), 1f);
                 Require(stalker.SoundHitCount == 0, "Stalker must ignore SoundType.Enemy waves.");
+                stalker.OnSoundHeard(new SoundEvent(Vector3.one, 13f, .72f, SoundType.Voice, monsterGo), 1f);
+                Require(stalker.SoundHitCount == 0, "A monster's own voice must not start a hunt.");
 
-                // 3 player sound hits -> Investigate, not Hunt yet
+                // Only distant walks accumulate. Nearby footsteps and running are clear bearings.
                 for (int i = 0; i < 3; i++)
                 {
-                    stalker.OnSoundHeard(new SoundEvent(new Vector3(i, 0f, 0f), 10f, 1f, SoundType.FootstepWalk, playerGo), 3f);
+                    Vector3 position = new Vector3(9f + i, 0f, 0f);
+                    stalker.OnSoundHeard(new SoundEvent(position, 14f, 0.6f, SoundType.FootstepWalk, playerGo), position.magnitude);
                 }
                 Require(stalker.SoundHitCount == 3, "Stalker should have 3 sound hits.");
                 Require(stalker.CurrentState == StalkerController.State.Investigate, "Stalker should be in Investigate after 3 hits.");
 
                 // 4th hit -> locks onto last wave position and enters Hunt
-                Vector3 finalWavePos = new Vector3(7f, 0f, -3f);
-                stalker.OnSoundHeard(new SoundEvent(finalWavePos, 10f, 1f, SoundType.FootstepRun, playerGo), 5f);
+                Vector3 finalWavePos = new Vector3(11f, 0f, -3f);
+                stalker.OnSoundHeard(new SoundEvent(finalWavePos, 14f, 0.6f, SoundType.FootstepWalk, playerGo), finalWavePos.magnitude);
                 Require(stalker.SoundHitCount == 4, "Stalker should have 4 sound hits.");
                 Require(stalker.CurrentState == StalkerController.State.Hunt, "Stalker should enter Hunt after 4 hits.");
                 Require(stalker.LastHeardPosition == finalWavePos, "Stalker must go to the exact position of the last wave.");
@@ -169,6 +203,61 @@ namespace EchoSound.Editor.Tests
                 UnityEngine.Object.DestroyImmediate(monsterGo);
                 UnityEngine.Object.DestroyImmediate(playerGo);
             }
+        }
+
+        private static void ValidateImmediateHunt(SoundType type, float distance)
+        {
+            var monster = new GameObject("TestStalker");
+            var player = new GameObject("TestPlayer");
+            try
+            {
+                var stalker = monster.AddComponent<StalkerController>();
+                InitializeMonster(monster.GetComponent<MonsterStats>());
+                player.AddComponent<HealthComponent>().currentHealth = 100f;
+                player.transform.position = Vector3.forward * distance;
+                stalker.OnSoundHeard(new SoundEvent(player.transform.position, 24f, 1f, type, player), distance);
+                Require(stalker.CurrentState == StalkerController.State.Hunt && stalker.SoundHitCount == 1,
+                    $"A single {type} at {distance}m must trigger a hunt.");
+                Require(stalker.IsListening && !stalker.IsStriking, "The first bearing needs a listening beat before the rush.");
+                Vector3 bearing = player.transform.position;
+                player.transform.position += Vector3.right * 2f;
+                Require(stalker.LastHeardPosition == bearing, "Looking towards a sound must not track a silent diver.");
+                Vector3 keys = Vector3.left * 3f;
+                stalker.OnSoundHeard(new SoundEvent(keys, 14f, 1f, SoundType.Impact), 3f);
+                Require(stalker.IsListening && stalker.LastHeardPosition == keys, "Keys must redirect the pending rush.");
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(monster);
+                UnityEngine.Object.DestroyImmediate(player);
+            }
+        }
+
+        private static void ValidateMimicPrefab()
+        {
+            var monster = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/EchoSound/Prefabs/Monsters/MimicMonster.prefab");
+            Require(monster && monster.GetComponent<MimicController>() && monster.GetComponent<MimicBody>(),
+                "The mimic needs its controller and gel body.");
+            var brain = new SerializedObject(monster.GetComponent<MimicController>());
+            float chance = brain.FindProperty("ambushChance").floatValue;
+            float chase = brain.FindProperty("chaseDuration").floatValue;
+            Require(chance > 0f && chance < 1f, "The lab mimic needs both peaceful and hostile encounters.");
+            Require(chase > 0f && brain.FindProperty("encounterCooldown").floatValue > chase,
+                "The mimic needs a longer break than its pursuit.");
+            var mouth = brain.FindProperty("mouth").objectReferenceValue as AudioSource;
+            Require(mouth && !mouth.playOnAwake && mouth.spatialBlend > .9f, "Lures must be spatial and silent at spawn.");
+            foreach (var language in new[] { "english", "russian" })
+            foreach (var line in new[] { "steps", "impact", "mechanism", "voice" })
+            {
+                string path = $"lure.{language}.{line}";
+                var clip = brain.FindProperty(path)?.objectReferenceValue as AudioClip;
+                Require(clip && clip.length > .1f, $"Missing mimic line {path}.");
+            }
+            var body = new SerializedObject(monster.GetComponent<MimicBody>());
+            var rig = body.FindProperty("disguisePrefab").objectReferenceValue as ExplorerAvatar;
+            Require(rig && rig.driveFromPlayer && !rig.ownerCamera && !rig.GetComponentInChildren<Camera>() &&
+                !rig.GetComponentInChildren<Collider>() && !rig.GetComponentInChildren<FirstPersonPlayer>() &&
+                !rig.GetComponentInChildren<PushToTalkVoice>(), "The disguise needs a standalone visual diver only.");
         }
 
         private static void ValidatePlayerPrefab()

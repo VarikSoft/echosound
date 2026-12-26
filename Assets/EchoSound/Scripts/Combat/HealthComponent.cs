@@ -26,6 +26,7 @@ namespace EchoSound.Combat
         public float CurrentHealth => currentHealth;
         public float MaxHealth => maxHealth;
         public float HealthPercent => Mathf.Clamp01(currentHealth / Mathf.Max(1f, maxHealth));
+        public bool DeferDeath { get; set; }
 
         public event Action<float, float> OnHealthChanged; // (current, max)
         public event Action<DamageInfo> OnDamageTaken;
@@ -46,7 +47,7 @@ namespace EchoSound.Combat
             nextDamageTime = Time.time + invulnerabilityDuration;
             currentHealth = Mathf.Max(0f, currentHealth - damage.amount);
 
-            if (hurtCue != null)
+            if (hurtCue != null && (IsAlive || deathCue == null || DeferDeath))
             {
                 AudioManager.Instance.Play(hurtCue, transform.position);
             }
@@ -76,13 +77,43 @@ namespace EchoSound.Combat
             if (currentHealth <= 0f) Die();
         }
 
+        public void ApplyAuthoritativeHealth(float value)
+        {
+            float next = Mathf.Clamp(value, 0, maxHealth);
+            if (Mathf.Approximately(next, currentHealth)) return;
+            float lost = currentHealth - next;
+            currentHealth = next;
+            if (lost > 0)
+            {
+                if (hurtCue != null && (IsAlive || deathCue == null || DeferDeath)) AudioManager.Instance.Play(hurtCue, transform.position);
+                OnDamageTaken?.Invoke(new DamageInfo(lost, DamageType.MonsterBite));
+            }
+            OnHealthChanged?.Invoke(currentHealth, maxHealth);
+            if (currentHealth <= 0) Die();
+        }
+
         protected virtual void Die()
         {
+            if (DeferDeath) return;
             if (deathCue != null)
             {
                 AudioManager.Instance.Play(deathCue, transform.position);
             }
             OnDeath?.Invoke();
+        }
+
+        public void ResolveDeferredDeath()
+        {
+            if (!DeferDeath || IsAlive) return;
+            DeferDeath = false;
+            Die();
+        }
+
+        public void Revive(float healthFraction)
+        {
+            if (IsAlive || !DeferDeath) return;
+            nextDamageTime = Time.time + 1.15f;
+            SetHealth(maxHealth * Mathf.Clamp(healthFraction, .01f, 1));
         }
     }
 }

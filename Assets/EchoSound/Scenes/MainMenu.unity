@@ -128,6 +128,8 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 1138704182}
+  - component: {fileID: 1138704183}
+  - component: {fileID: 1138704184}
   - component: {fileID: 1138704181}
   m_Layer: 0
   m_Name: MainMenu
@@ -136,6 +138,46 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
+--- !u!114 &1138704183
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1138704180}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 19102, guid: 0000000000000000e000000000000000, type: 0}
+  m_Name:
+  m_EditorClassIdentifier: UnityEngine.dll::UnityEngine.UIElements.UIDocument
+  m_PanelSettings: {fileID: 11400000, guid: f1a92e69c4e3a054c9f0dfe560a21868, type: 2}
+  m_ParentUI: {fileID: 0}
+  sourceAsset: {fileID: 9197481963319205126, guid: d17b67d64ade4636824a81ae49c5cb7a, type: 3}
+  m_SortingOrder: 0
+  m_Position: 0
+  m_WorldSpaceSizeMode: 1
+  m_WorldSpaceWidth: 1920
+  m_WorldSpaceHeight: 1080
+  m_PivotReferenceSize: 0
+  m_Pivot: 0
+  m_WorldSpaceCollider: {fileID: 0}
+--- !u!82 &1138704184
+AudioSource:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1138704180}
+  m_Enabled: 1
+  serializedVersion: 4
+  OutputAudioMixerGroup: {fileID: 8539582335276237767, guid: 19796fb8b20451a42a0a83c89c4bb5fa, type: 2}
+  m_audioClip: {fileID: 8300000, guid: 8404fec1e83176440bc09c0495d49bcf, type: 3}
+  m_Resource: {fileID: 8300000, guid: 8404fec1e83176440bc09c0495d49bcf, type: 3}
+  m_PlayOnAwake: 0
+  m_Volume: 0.18
+  m_Pitch: 1.15
+  Loop: 0
+  Spatialize: 0
 --- !u!114 &1138704181
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -150,6 +192,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: EchoSound.UI::EchoSound.UI.MainMenuController
   levelSceneName: GenerationTest
   monsterLabSceneName: MonsterLab
+  buttonSound: {fileID: 1138704184}
 --- !u!4 &1138704182
 Transform:
   m_ObjectHideFlags: 0

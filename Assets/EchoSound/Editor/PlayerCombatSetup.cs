@@ -1,6 +1,7 @@
 using System.IO;
 using UnityEditor;
 using UnityEngine;
+using UnityEngine.UIElements;
 using EchoSound.Combat;
 using EchoSound.Sound;
 using EchoSound.UI;
@@ -101,6 +102,11 @@ namespace EchoSound.Editor
                 }
 
                 // 3. PlayerStatsHUD
+                if (!root.TryGetComponent<UIDocument>(out _))
+                {
+                    MenuSceneSetup.AssignDocument(root.AddComponent<UIDocument>(), "Game");
+                    modified = true;
+                }
                 var hud = root.GetComponent<PlayerStatsHUD>();
                 if (hud == null)
                 {

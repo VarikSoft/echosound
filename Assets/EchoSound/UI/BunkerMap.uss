@@ -1,0 +1,93 @@
+.bunker { background-color: rgba(2, 11, 14, 0.975); }
+.lift-icon {
+    width: 48px; height: 48px; margin-right: 22px;
+    background-image: url("Art/Lift.svg");
+    -unity-background-image-tint-color: var(--warm);
+}
+.plot-heading, .plot-footer { position: absolute; left: 28px; right: 28px; }
+.plot-heading { top: 16px; }
+.plot-footer { bottom: 23px; }
+.plot-heading .mono, .plot-footer .mono { font-size: 15px; color: var(--muted); letter-spacing: 2px; }
+.plot-heading #plot-depth { font-size: 32px; color: var(--warm); margin-left: 18px; }
+.plot-footer #plot-sector { color: var(--signal); }
+.bunker #back { color: var(--muted); }
+.bunker .atlas-content { max-width: 1580px; max-height: 1000px; }
+.bunker #back { padding: 10px 12px; font-size: 19px; }
+.bunker #back:focus, .bunker #back:hover { color: var(--signal); border-color: var(--signal); }
+.sector-list { width: 43%; margin-right: 34px; }
+.echo .tier {
+    flex-grow: 1;
+    flex-basis: 0;
+    padding: 0 23px;
+    margin-bottom: 6px;
+    background-color: rgba(13, 30, 34, 0.92);
+    border-color: #233b3f;
+    color: #daebe8;
+}
+.tier .code { color: var(--muted); font-size: 33px; width: 70px;
+    -unity-font-definition: url("Fonts/BarlowCondensed-Bold.ttf"); }
+.sector-info { flex-grow: 1; }
+.tier .sector-title { font-size: 23px; }
+.tier .detail { margin-top: 5px; font-size: 16px; color: #a4b9b9; }
+.tier .size { padding-right: 14px; margin-right: 14px; border-right-width: 1px; border-right-color: #476469; }
+.tier .depth { font-size: 18px; margin-right: 23px; }
+.tier .check {
+    background-image: url("Art/Check.svg");
+    -unity-background-image-tint-color: var(--signal);
+    width: 22px;
+    height: 22px;
+    opacity: 0;
+}
+.echo .tier:hover, .echo .tier:focus { background-color: #153739; border-color: #759d99; }
+.echo .tier.selected { background-color: #103536; color: var(--signal); border-color: #438d81; border-left-width: 5px; padding-left: 19px; border-left-color: var(--signal); }
+.tier.selected .code { color: var(--signal); }
+.tier.selected .check { opacity: 1; }
+.tier.selected:focus { border-color: var(--signal); }
+.echo .tier.locked { background-color: #0c2024; border-color: #253b3e; opacity: .63; }
+.shaft .deck.locked .floor-art { opacity: .35; }
+#B4 .threat, #B5 .threat { color: var(--warm); }
+#B6 .threat { color: var(--alert); }
+#enter { margin-top: 15px; }
+#training { height: 48px; margin-top: 8px; flex-shrink: 0; font-size: 19px; }
+#contract-option { height: 48px; margin-top: 8px; flex-shrink: 0; font-size: 19px; }
+#contract-option.accepted { color: var(--signal); border-color: var(--signal); background-color: #103536; }
+#enter #enter-text { -unity-font-definition: url("Fonts/BarlowCondensed-Bold.ttf"); font-size: 32px; letter-spacing: 1px; }
+.shaft { width: 510px; height: 560px; margin-right: 42px; background-image: url("Art/Shaft.svg"); }
+.shaft .deck {
+    position: absolute;
+    left: 0;
+    width: 570px;
+    height: 87px;
+    padding: 0 60px 0 0;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    overflow: visible;
+    border-width: 0;
+    background-color: transparent;
+}
+.deck .deck-label { position: absolute; left: 530px; font-size: 20px; color: #91adaf; }
+.floor-art {
+    flex-shrink: 0;
+    background-image: url("Art/Deck.svg");
+    -unity-background-image-tint-color: #59828a;
+    opacity: 0.85;
+    transition-duration: 180ms;
+    transition-property: translate, opacity, -unity-background-image-tint-color;
+}
+.deck.selected .floor-art { -unity-background-image-tint-color: var(--signal); opacity: 1; translate: 0 -7px; }
+.deck:hover .floor-art { -unity-background-image-tint-color: #e6fffb; opacity: 1; }
+.deck:hover .deck-label { color: #e6fffb; }
+.deck.selected .deck-label { color: var(--signal); border-bottom-width: 2px; border-bottom-color: var(--signal); }
+.level-1 { top: 0px; }
+.level-1 .floor-art { width: 284px; height: 104px; }
+.level-2 { top: 87px; }
+.level-2 .floor-art { width: 318px; height: 116px; }
+.level-3 { top: 174px; }
+.level-3 .floor-art { width: 352px; height: 128px; }
+.level-4 { top: 261px; }
+.level-4 .floor-art { width: 386px; height: 140px; }
+.level-5 { top: 348px; }
+.level-5 .floor-art { width: 420px; height: 152px; }
+.level-6 { top: 435px; }
+.level-6 .floor-art { width: 454px; height: 164px; }

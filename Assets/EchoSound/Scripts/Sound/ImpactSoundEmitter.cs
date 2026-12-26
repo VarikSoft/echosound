@@ -40,10 +40,10 @@ namespace EchoSound.Sound
                 Mathf.Lerp(3f, maximumRadius, strength), Mathf.Lerp(0.25f, 1.8f, strength) * contactGain,
                 SoundType.Impact, gameObject);
 
-            PlayImpactAudio(collision.collider, impactPoint);
+            PlayImpactAudio(collision.collider, impactPoint, strength, contactGain);
         }
 
-        private void PlayImpactAudio(Collider hitCollider, Vector3 point)
+        private void PlayImpactAudio(Collider hitCollider, Vector3 point, float strength, float contactGain)
         {
             SoundCue cue = null;
             if (surfaceAudio != null)
@@ -60,7 +60,8 @@ namespace EchoSound.Sound
 
             if (cue != null)
             {
-                AudioManager.Instance.Play(cue, point);
+                float volume = Mathf.Lerp(0.25f, 1f, strength) * Mathf.Sqrt(contactGain);
+                AudioManager.Instance.Play(cue, point, volumeScale: volume, pitchScale: Mathf.Lerp(1.08f, 0.94f, strength));
             }
         }
     }

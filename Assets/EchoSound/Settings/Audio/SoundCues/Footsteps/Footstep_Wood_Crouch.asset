@@ -1,0 +1,38 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 35fc37ec5b194e66b16d2565e71eee8d, type: 3}
+  m_Name: Footstep_Wood_Crouch
+  m_EditorClassIdentifier: EchoSound.Sound::EchoSound.Sound.SoundCue
+  clips:
+  - {fileID: 8300000, guid: 59ba68be4797242d6db77e910aadf8b8, type: 3}
+  - {fileID: 8300000, guid: 7cd49d80d0938c16a102b58423139c6e, type: 3}
+  - {fileID: 8300000, guid: f759e647032b0b4d66b6ebb3762a0a4d, type: 3}
+  - {fileID: 8300000, guid: f04cb9212c11685c007fddef94dc95c5, type: 3}
+  - {fileID: 8300000, guid: c28c6932a2e59cd5676bd8b8e273c024, type: 3}
+  - {fileID: 8300000, guid: cebaddfe4fca09e3425fa2ce3a7a2aed, type: 3}
+  - {fileID: 8300000, guid: f63e00a33b0244e46a06b6e4bb37c510, type: 3}
+  - {fileID: 8300000, guid: 0ad14cfb938a6e3ed0b8c942667c8be7, type: 3}
+  selectionMode: 1
+  baseVolume: 0.92
+  volumeVariation: {x: 0.94, y: 1.05}
+  basePitch: 1
+  pitchVariation: {x: 0.97, y: 1.03}
+  spatialBlend: 0.9
+  rolloffMode: 0
+  minDistance: 1.5
+  maxDistance: 25
+  cooldown: 0
+  mixerGroup: {fileID: 0}
+  emitToSoundBus: 0
+  soundType: 0
+  busRadius: 12
+  busIntensity: 1

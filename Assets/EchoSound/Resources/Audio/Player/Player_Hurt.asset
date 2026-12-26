@@ -13,12 +13,16 @@ MonoBehaviour:
   m_Name: Player_Hurt
   m_EditorClassIdentifier: EchoSound.Sound::EchoSound.Sound.SoundCue
   clips:
-  - {fileID: 8300000, guid: 73fac3cb64050f042971fbb1dfe2e71c, type: 3}
-  selectionMode: 0
-  baseVolume: 0.9
-  volumeVariation: {x: 0.95, y: 1.05}
-  basePitch: 0.85
-  pitchVariation: {x: 0.9, y: 1.05}
+  - {fileID: 8300000, guid: 67f34b34ad43a1edbffe2fd972d6b180, type: 3}
+  - {fileID: 8300000, guid: e6ff52d7bb36441bc654f027f78653c8, type: 3}
+  - {fileID: 8300000, guid: ee3b4952a84de3f89900296189e237eb, type: 3}
+  - {fileID: 8300000, guid: e4f941d86a8e1cc1d93588adba7a105a, type: 3}
+  - {fileID: 8300000, guid: 32c42cf13e6ce4ec26e34234577ba7d1, type: 3}
+  selectionMode: 1
+  baseVolume: 0.84
+  volumeVariation: {x: 0.96, y: 1.04}
+  basePitch: 1
+  pitchVariation: {x: 0.975, y: 1.025}
   spatialBlend: 0.25
   rolloffMode: 0
   minDistance: 1

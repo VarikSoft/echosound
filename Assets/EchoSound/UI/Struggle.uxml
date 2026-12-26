@@ -1,0 +1,15 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" editor-extension-mode="False">
+    <Style src="Common.uss" />
+    <Style src="HUD.uss" />
+    <ui:VisualElement class="echo screen struggle">
+        <ui:VisualElement class="glass">
+            <ui:VisualElement class="row centered">
+                <ui:Label text="Tap" />
+                <ui:Label name="escape-key" text="SPACE" class="keycap mono" />
+                <ui:Label text="to break free" />
+            </ui:VisualElement>
+            <ui:VisualElement class="track"><ui:VisualElement name="grip-time" class="fill" /></ui:VisualElement>
+            <ui:VisualElement class="track"><ui:VisualElement name="effort" class="fill" /></ui:VisualElement>
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

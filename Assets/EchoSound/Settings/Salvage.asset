@@ -1,0 +1,176 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6cc47bd326f84fcf949b33417d108258, type: 3}
+  m_Name: Salvage
+  m_EditorClassIdentifier: EchoSound.Testing::EchoSound.Testing.SalvageCatalog
+  items:
+  - label: Deck lantern
+    kg: 2
+    grip: {x: 0.087, y: -0.02, z: 0}
+    roll: 0
+    mesh: {fileID: 4300000, guid: 86851f7d6e43b814a8755192f6cd3e6c, type: 2}
+    puzzle: 0
+    rooms:
+    - Silent well
+    - Switchback
+    - Labyrinth
+  - label: Dive radio
+    kg: 2
+    grip: {x: 0.049, y: -0.047, z: 0}
+    roll: 0
+    mesh: {fileID: 4300000, guid: 2ed55af7b3b0dfa43a5f74c8eb6ed8b4, type: 2}
+    puzzle: 0
+    rooms:
+    - Terrace
+    - Index
+  - label: Sample rack
+    kg: 5
+    grip: {x: 0.17, y: -0.036, z: 0}
+    roll: 0
+    mesh: {fileID: 4300000, guid: b2c094830f5dba64ca6b949f94a92004, type: 2}
+    puzzle: 0
+    rooms:
+    - Shell cabinet
+    - Nautilus
+    - Cold garden
+  - label: Propeller
+    kg: 8
+    grip: {x: 0.217, y: -0.004, z: 0}
+    roll: -13
+    mesh: {fileID: 4300000, guid: 2f0b4a61a0735e348bf4d1af76655dc4, type: 2}
+    puzzle: 0
+    rooms:
+    - Caldera
+    - Intake gallery
+  - label: Depth gauge
+    kg: 5
+    grip: {x: 0.111, y: 0.008, z: 0}
+    roll: 0
+    mesh: {fileID: 4300000, guid: 9a3c8bdd27b668e45afc4487a03266f4, type: 2}
+    puzzle: 0
+    rooms:
+    - Bell chamber
+    - Fathoms
+  - label: Vent crystals
+    kg: 5
+    grip: {x: 0.126, y: -0.118, z: 0}
+    roll: 0
+    mesh: {fileID: 4300000, guid: ead5beef7f365b740acdad66735d17e4, type: 2}
+    puzzle: 0
+    rooms:
+    - Smokers
+    - Salt flats
+  - label: Tape reel
+    kg: 2
+    grip: {x: 0.115, y: -0.034, z: 0}
+    roll: 0
+    mesh: {fileID: 4300000, guid: 8d8269c104295ad4e900f422afa5747c, type: 2}
+    puzzle: 0
+    rooms:
+    - Tape room
+    - Index
+  - label: Gate valve
+    kg: 8
+    grip: {x: 0.215, y: -0.084, z: 0}
+    roll: 0
+    mesh: {fileID: 4300000, guid: b142025f335d447409f56b56549010a3, type: 2}
+    puzzle: 0
+    rooms:
+    - Floodgate
+    - Diving lock
+  - label: Hydrophone
+    kg: 2
+    grip: {x: 0.073, y: -0.03, z: 0}
+    roll: 0
+    mesh: {fileID: 4300000, guid: 045e004bf15a3004f94af471886f04f7, type: 2}
+    puzzle: 0
+    rooms:
+    - Hydrophones
+    - Echo horn
+    - Tuning forks
+  - label: Sextant
+    kg: 2
+    grip: {x: 0.091, y: -0.023, z: 0}
+    roll: 0
+    mesh: {fileID: 4300000, guid: 5d5c36e2a78e75f429517f1a9adae6ad, type: 2}
+    puzzle: 0
+    rooms:
+    - Meridian
+    - Orrery
+    - Crown
+  - label: Air cylinders
+    kg: 8
+    grip: {x: 0.208, y: -0.03, z: 0}
+    roll: 90
+    mesh: {fileID: 4300000, guid: e2e13852968be574f8cfdc71e8f3c0fd, type: 2}
+    puzzle: 0
+    rooms:
+    - Sounding bridge
+    - Windlass
+  - label: Fan coral
+    kg: 5
+    grip: {x: 0.075, y: -0.12, z: 0}
+    roll: 0
+    mesh: {fileID: 4300000, guid: 7900ff322bb7bee4c9b061c2927cb59f, type: 2}
+    puzzle: 0
+    rooms:
+    - Spiral reef
+    - Whalebone
+    - Neptune
+  - label: Tuning fork
+    kg: 2
+    grip: {x: 0.022, y: -0.093, z: 0}
+    roll: 0
+    mesh: {fileID: 4300000, guid: 4d0bb05299be6f04e94c4f9994c8ecc1, type: 2}
+    puzzle: 1
+    rooms:
+    - Choir
+  - label: Tide clock
+    kg: 5
+    grip: {x: 0.118, y: -0.026, z: 0}
+    roll: 0
+    mesh: {fileID: 4300000, guid: 316b8b09a1659ee4185fcf82c9ee558e, type: 2}
+    puzzle: 1
+    rooms:
+    - Moon register
+  - label: Black box
+    kg: 5
+    grip: {x: 0.183, y: -0.029, z: 0.009}
+    roll: 0
+    mesh: {fileID: 4300000, guid: b98a9d63908e8874f9ba2c728d11a1a2, type: 2}
+    puzzle: 1
+    rooms:
+    - Dispatch
+  - label: Trim scales
+    kg: 5
+    grip: {x: 0.073, y: -0.127, z: 0}
+    roll: 0
+    mesh: {fileID: 4300000, guid: ff62b14efdca3c14aba627bbd84e088f, type: 2}
+    puzzle: 1
+    rooms:
+    - Balance
+  - label: Cable winch
+    kg: 8
+    grip: {x: 0.168, y: -0.066, z: 0}
+    roll: 0
+    mesh: {fileID: 4300000, guid: 7e571d87e4931f14db8ec2952d302f61, type: 2}
+    puzzle: 1
+    rooms:
+    - Transfer
+  - label: Optical prism
+    kg: 2
+    grip: {x: 0.082, y: -0.071, z: 0}
+    roll: 0
+    mesh: {fileID: 4300000, guid: 6939b4c5c2eb7e340a75c4f2ea94dc73, type: 2}
+    puzzle: 1
+    rooms:
+    - Spectrograph

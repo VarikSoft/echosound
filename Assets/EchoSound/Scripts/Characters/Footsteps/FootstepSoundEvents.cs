@@ -39,6 +39,7 @@ namespace EchoSound.Characters
         {
             switch (step.Kind)
             {
+                case FootstepKind.Walk when emitter.IsCrouching: emitter.EmitCrouchFootstep(); break;
                 case FootstepKind.Walk: emitter.EmitFootstep(false); break;
                 case FootstepKind.Run: emitter.EmitFootstep(true); break;
                 case FootstepKind.Jump: emitter.EmitJump(); break;

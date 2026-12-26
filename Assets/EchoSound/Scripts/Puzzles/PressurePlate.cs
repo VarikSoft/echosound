@@ -33,8 +33,8 @@ namespace EchoSound.Puzzles
 
         private void FixedUpdate()
         {
-            bool pressed = IsPressed();
-            Output.Set(pressed);
+            if (!Output.IsReplica) Output.Set(IsPressed());
+            bool pressed = Output.IsOn;
             if (top != null) top.localPosition = topRestPosition + (pressed ? Vector3.down * pressDepth : Vector3.zero);
         }
 

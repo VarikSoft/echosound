@@ -1,0 +1,71 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" editor-extension-mode="False">
+    <Style src="Common.uss" />
+    <Style src="Atlas.uss" />
+    <Style src="FacilityMap.uss" />
+    <ui:VisualElement class="echo screen atlas">
+        <ui:VisualElement class="atlas-content">
+            <ui:VisualElement class="row map-header">
+                <ui:VisualElement class="small-signal" />
+                <ui:Label text="Facility map" class="display" />
+                <ui:Label name="seed" text="SEED 2055" class="mono meta" />
+                <ui:Label name="map-cargo" class="mono meta hidden" />
+                <ui:VisualElement class="spacer" />
+                <ui:Label text="Close map" />
+                <ui:Label name="close-key" text="M" class="mono shortcut" />
+            </ui:VisualElement>
+            <ui:VisualElement class="map-body">
+                <ui:VisualElement class="chart">
+                    <ui:VisualElement name="plan">
+                        <ui:VisualElement name="geometry" class="layer">
+                            <ui:VisualElement name="links" class="layer" />
+                            <ui:VisualElement name="rooms" class="layer" />
+                            <ui:VisualElement name="locator">
+                                <ui:VisualElement name="marker" class="direction" />
+                            </ui:VisualElement>
+                        </ui:VisualElement>
+                    </ui:VisualElement>
+                    <ui:VisualElement class="row zoom">
+                        <ui:Label name="magnification" text="1.0x" class="mono" />
+                        <ui:Label text="Scroll to zoom" />
+                    </ui:VisualElement>
+                    <ui:VisualElement class="compass">
+                        <ui:Label text="N" class="mono" />
+                        <ui:VisualElement class="north" />
+                    </ui:VisualElement>
+                    <ui:VisualElement class="corner-mark tl" />
+                    <ui:VisualElement class="corner-mark tr" />
+                    <ui:VisualElement class="corner-mark bl" />
+                    <ui:VisualElement class="corner-mark br" />
+                </ui:VisualElement>
+                <ui:VisualElement class="rail">
+                    <ui:Label text="YOUR LOCATION" class="mono eyebrow" />
+                    <ui:VisualElement class="row room-address">
+                        <ui:VisualElement class="direction" />
+                        <ui:Label name="address" text="ROOM 01" class="mono" />
+                    </ui:VisualElement>
+                    <ui:Label name="location" text="Crown" class="display" />
+                    <ui:VisualElement class="exploration">
+                        <ui:Label text="ROOMS VISITED" class="mono eyebrow" />
+                        <ui:VisualElement class="row score">
+                            <ui:Label name="visited" text="01" class="display" />
+                            <ui:Label name="total" text="/ 32" class="mono" />
+                        </ui:VisualElement>
+                        <ui:VisualElement class="progress"><ui:VisualElement name="coverage" class="fill" /></ui:VisualElement>
+                    </ui:VisualElement>
+                    <ui:Label text="LEGEND" class="mono eyebrow" />
+                    <ui:VisualElement name="salvage-legend" class="hidden">
+                        <ui:VisualElement class="row symbol"><ui:VisualElement class="core-symbol" /><ui:Label text="Salvage" /></ui:VisualElement>
+                        <ui:VisualElement class="row symbol"><ui:VisualElement class="core-symbol rare" /><ui:Label text="Puzzle reward" /></ui:VisualElement>
+                        <ui:VisualElement name="contract-legend" class="row symbol hidden"><ui:VisualElement class="core-symbol contract-target" /><ui:Label text="Contract target" /></ui:VisualElement>
+                        <ui:VisualElement name="heavy-legend" class="row symbol hidden"><ui:VisualElement class="core-symbol heavy-cargo" /><ui:Label text="Two-diver cargo" /></ui:VisualElement>
+                        <ui:VisualElement class="row symbol"><ui:VisualElement class="swatch exit" /><ui:Label text="Bin &amp; lift  /  Room 01" /></ui:VisualElement>
+                    </ui:VisualElement>
+                    <ui:VisualElement class="row symbol"><ui:VisualElement class="direction" /><ui:Label text="Your position" /></ui:VisualElement>
+                    <ui:VisualElement class="row symbol"><ui:VisualElement class="swatch visited" /><ui:Label text="Visited room" /></ui:VisualElement>
+                    <ui:VisualElement class="row symbol"><ui:VisualElement class="swatch" /><ui:Label text="Unvisited room" /></ui:VisualElement>
+                    <ui:VisualElement class="row symbol"><ui:VisualElement class="passage" /><ui:Label text="Corridor" /></ui:VisualElement>
+                </ui:VisualElement>
+            </ui:VisualElement>
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

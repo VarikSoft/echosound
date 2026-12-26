@@ -100,26 +100,23 @@ namespace EchoSound.Editor
             root.AddComponent<Interactor>().displayName = "Companion";
             root.AddComponent<CompanionBrain>();
 
-            GameObject body = GameObject.CreatePrimitive(PrimitiveType.Capsule);
-            body.name = "Body";
-            body.transform.SetParent(root.transform, false);
-            body.transform.localPosition = new Vector3(0, 0.8f, 0);
-            body.transform.localScale = new Vector3(0.6f, 0.8f, 0.6f);
-            body.GetComponent<Renderer>().sharedMaterial = AssetDatabase.LoadAssetAtPath<Material>(Materials + "PuzzleTeal.mat");
-
-            // Shows which way the companion faces.
-            GameObject visor = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            visor.name = "Visor";
-            visor.transform.SetParent(root.transform, false);
-            visor.transform.localPosition = new Vector3(0, 1.3f, 0.25f);
-            visor.transform.localScale = new Vector3(0.4f, 0.12f, 0.12f);
-            visor.GetComponent<Renderer>().sharedMaterial = AssetDatabase.LoadAssetAtPath<Material>(Materials + "SecretGold.mat");
-            Object.DestroyImmediate(visor.GetComponent<BoxCollider>());
+            var body = new GameObject("Body").transform;
+            body.SetParent(root.transform, false);
+            body.localPosition = new Vector3(0, .8f, 0);
+            body.localScale = new Vector3(.6f, .8f, .6f);
+            body.gameObject.AddComponent<CapsuleCollider>();
+            var model = (GameObject)PrefabUtility.InstantiatePrefab(
+                AssetDatabase.LoadAssetAtPath<GameObject>(ExplorerAssetBuilder.Prefab), root.transform);
+            var avatar = model.GetComponent<ExplorerAvatar>();
+            avatar.crewColor = CompanionColour;
+            PrefabUtility.RecordPrefabInstancePropertyModifications(avatar);
 
             if (!AssetDatabase.IsValidFolder(PrefabFolder)) AssetDatabase.CreateFolder("Assets/EchoSound/Prefabs", "Companion");
             GameObject prefab = PrefabUtility.SaveAsPrefabAsset(root, PrefabPath);
             Object.DestroyImmediate(root);
             return prefab;
         }
+
+        internal static readonly Color CompanionColour = new(.18f, .87f, .96f);
     }
 }

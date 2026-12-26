@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -178,6 +179,47 @@ namespace EchoSound.Editor.Tests
                 Render(0.9f, "neutral.png");
                 Require(Mathf.Abs(Sample(leftPixel).maxColorComponent - Sample(rightPixel).maxColorComponent) < 0.03f,
                     "Removing profiles must restore neutral rendering.");
+                // Equal-strength red and blue paint must return the same sound color.
+                // Standard supplies the camera depth pass. Emission keeps the input
+                // color independent of lighting in this empty test scene.
+                var paint = new Material(Shader.Find("Standard")) { color = Color.black };
+                paint.EnableKeyword("_EMISSION");
+                var wall = left.GetComponent<Renderer>();
+                var original = wall.sharedMaterial;
+                try
+                {
+                    wall.sharedMaterial = paint;
+                    paint.SetColor("_EmissionColor", Color.red);
+                    Render(0.9f, "red.png");
+                    Color red = Sample(leftPixel);
+                    paint.SetColor("_EmissionColor", Color.blue);
+                    Render(0.9f, "blue.png");
+                    Color blue = Sample(leftPixel);
+                    Require(red.maxColorComponent > .03f && Vector4.Distance(red, blue) < .02f,
+                        "A room's paint must not tint the sound wave.");
+
+                    // Use the same luminous patch for both camera roles, like a wrist display.
+                    EcholocationEffect.RegisterCrew(wall, null);
+                    Render(.1f, "crew-before.png");
+                    Require(Sample(leftPixel).maxColorComponent <= .005f, "Crew visible before pulse arrival.");
+                    Render(.9f, "crew-hit.png");
+                    Color hit = Sample(leftPixel);
+                    Require(hit.r > .02f && hit.g > .02f && hit.b < 1.6f * hit.r,
+                        "A blue crew display must return the neutral pulse colour.");
+                    Render(4f, "crew-after.png");
+                    Require(Sample(leftPixel).maxColorComponent <= .005f, "Crew visible after pulse expiry.");
+                    EcholocationEffect.RegisterCrew(wall, camera);
+                    Render(4f, "wearer.png");
+                    Require(Sample(leftPixel).maxColorComponent <= .005f, "First-person gloves must fade in silence.");
+                    Render(.9f, "wearer-hit.png");
+                    Require(Sample(leftPixel).maxColorComponent > .02f, "The wearer must see a returning pulse.");
+                }
+                finally
+                {
+                    EcholocationEffect.UnregisterCrew(wall);
+                    wall.sharedMaterial = original;
+                    UnityEngine.Object.DestroyImmediate(paint);
+                }
                 left.enabled = right.enabled = true;
                 manager.ClearAllPulses();
                 readout.Refresh();
@@ -214,11 +256,43 @@ namespace EchoSound.Editor.Tests
             foreach (string path in Directory.GetFiles("Assets/EchoSound/Prefabs/Rooms", "*.prefab"))
             {
                 var room = AssetDatabase.LoadAssetAtPath<GameObject>(path);
-                bool special = room.name == "Room_SecretVault" || room.name == "Room_Ambush";
-                int count = room.GetComponentsInChildren<AcousticSurface>(true).Length;
-                Require(special ? count > 0 : count == 0, "Unexpected acoustic material assignment: " + room.name);
+                var expected = room.name switch
+                {
+                    "Room_Ambush" or "Room_PumpStation" => new[] { AcousticMaterialKind.Metal },
+                    "Room_Corner" or "Room_Straight" => new[] { AcousticMaterialKind.Soft },
+                    "Room_SecretVault" => new[] { AcousticMaterialKind.Wood, AcousticMaterialKind.Soft },
+                    "Room_ContainmentDrain" => new[] { AcousticMaterialKind.Concrete, AcousticMaterialKind.Metal },
+                    "Room_RelayArchive" => new[] { AcousticMaterialKind.Concrete },
+                    _ => Array.Empty<AcousticMaterialKind>()
+                };
+                var kinds = new HashSet<AcousticMaterialKind>();
+                foreach (var surface in room.GetComponentsInChildren<AcousticSurface>(true))
+                {
+                    Require(surface.profile != null, room.name + ": missing profile on " + surface.name);
+                    kinds.Add(surface.profile.kind);
+                }
+                Require(kinds.SetEquals(expected), "Unexpected acoustic material assignment: " + room.name);
             }
-            Debug.Log("Selective acoustic checks: only SecretVault and Ambush have material overrides.");
+            foreach (string path in Directory.GetFiles("Assets/EchoSound/Prefabs/Pelagic", "*.prefab"))
+            {
+                var room = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+                var floorKind = room.name switch
+                {
+                    "Choir" or "Tuning forks" => AcousticMaterialKind.Soft,
+                    "Index" or "Tape room" or "Shell cabinet" or "Dispatch" => AcousticMaterialKind.Wood,
+                    "Aqueduct" or "Siphon" => AcousticMaterialKind.Metal,
+                    _ => AcousticMaterialKind.Concrete
+                };
+                Require(room.GetComponent<AcousticSurface>()?.profile?.kind == AcousticMaterialKind.Metal,
+                    room.name + ": missing hull profile.");
+                foreach (var surface in room.GetComponentsInChildren<AcousticSurface>(true))
+                {
+                    var expected = surface.name == "Tile" ? floorKind : AcousticMaterialKind.Metal;
+                    Require(surface.profile != null && surface.profile.kind == expected,
+                        room.name + ": incorrect profile on " + surface.name);
+                }
+            }
+            Debug.Log("Acoustic material assignments verified for all room prefabs.");
         }
         private static void Require(bool condition, string message)
         {

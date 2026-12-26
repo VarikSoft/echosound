@@ -41,6 +41,20 @@ Shader "EchoSound/Echolocation"
                 o.ray = lerp(bottom, top, o.depthUV.y);
                 return o;
             }
+            // Project samples onto the surface so they stay fixed as the listener moves.
+            // At a distance blend towards average coverage to avoid shimmering.
+            float ScanPoints(float3 world, float3 normal)
+            {
+                float3 n = abs(normal);
+                float2 uv = n.y > max(n.x, n.z) ? world.xz : (n.x > n.z ? world.zy : world.xy);
+                float2 cell = uv * 13;
+                float2 pixel = fwidth(cell);
+                float width = max(pixel.x, pixel.y);
+                float radius = length(frac(cell) - .5);
+                float aa = clamp(.5 * width, .025, .24);
+                float coverage = 1 - smoothstep(.16 - aa, .16 + aa, radius);
+                return lerp(coverage, .08, smoothstep(.24, .64, width));
+            }
             half4 frag(v2f i) : SV_Target
             {
                 float depth = LinearEyeDepth(SAMPLE_DEPTH_TEXTURE(_CameraDepthTexture, i.depthUV));
@@ -61,31 +75,69 @@ Shader "EchoSound/Echolocation"
                 float4 response = tex2D(_EchoAcousticMap, i.depthUV);
                 EvaluateEchoResponse(world, normal, response.xy, echo, contact);
                 float grid = EchoGrid(world, normal);
-                float3 scene = tex2D(_MainTex, i.uv).rgb;
-                float luminance = dot(scene, float3(0.2126, 0.7152, 0.0722));
+                float4 source = tex2D(_MainTex, i.uv);
+                float3 scene = source.rgb;
                 float fresnel = EchoFresnel(world, normal);
                 float surface = _EchoSurfaceTint;
                 float floorVisibility = EchoFloorVisibility(world,normal);
-                float3 result = echo * (surface + fresnel * _EchoFresnelIntensity + grid * _EchoGridIntensity + edge * _EchoEdgeIntensity) * floorVisibility;
-                // Contact favors object boundaries and shape rather than a glowing patch on the floor.
-                float contactShape = 0.10 + edge * 2.5 + fresnel * 0.65;
-                result += contact * contactShape * lerp(1,0.08,EchoFloorMask(world,normal));
-                // Use the surface's pigment and texture only where the sound actually reaches it.
-                float pressure = saturate(dot(echo + contact, float3(.32,.43,.25)) * 1.5);
+                // Only sound contributes hue. Surface detail modulates the strength of the return.
                 float peak = max(scene.r,max(scene.g,scene.b));
-                float3 pigment = sqrt(saturate(scene / max(.11, peak)));
-                float reveal = _RevealTexture * smoothstep(.015,.25,peak);
-                result *= lerp(1, (.42 + .83 * luminance) * (.36 + .64 * pigment), reveal);
-                result += scene * (reveal * pressure * .78);
+                float detail = lerp(1, .07 + 2.75 * smoothstep(.04,.85,peak), _RevealTexture);
+                float points = ScanPoints(world, normal);
+                // Average coverage on the local sleeves instead of projecting large spots at eye level.
+                if (response.z < -1.5 && response.w > .5) points = .08;
+                float outline = .26 * edge * _EchoEdgeIntensity + .15 * fresnel * _EchoFresnelIntensity;
+                float fill = surface * (.21 + .9 * points) * detail;
+                float3 result = echo * (fill + outline + grid * _EchoGridIntensity) * floorVisibility;
+                float hit = (.075 + .35 * points) * detail + .78 * outline;
+                result += contact * hit * lerp(1,.18,EchoFloorMask(world,normal));
+
+                // Preserve recesses between ribs, gum and teeth under overlapping
+                // pulses. Targets without alpha fall back to the standard echo.
+                float pressure = saturate(dot(echo + contact, float3(.32,.43,.25)) * 1.5);
+                if (abs(source.a - MimicGelAlpha) < .008)
+                {
+                    float3 film = scene * max(pressure, GripContact(world)) * 1.47;
+                    result = lerp(result, film + saturate(result) * (.034 + .14 * edge), saturate(_RevealTexture * 2.15));
+                }
+                else if (abs(source.a - StalkerTissueAlpha) < .008)
+                {
+                    float3 tissue = scene * max(pressure, GripContact(world)) * 1.95;
+                    float contour = .085 + .14 * edge + .08 * fresnel;
+                    result = lerp(result, tissue + contour * result, saturate(_RevealTexture * 2));
+                }
                 // Gentle exposure rolloff preserves color when several steps overlap.
                 result = EchoMaterialCue(result,world,normal,response);
                 result *= EchoCeilingVisibility(world,normal);
-                // Negative material ID marks a smoothly fading shaft; multiply the complete response,
+                if (response.z < -2.5)
+                {
+                    // The hand-held instrument is close enough for a continuous return.
+                    // Shape it with the original enamel and bevels, without world-space dots.
+                    float relief = saturate(dot(normal, normalize(float3(-.44,.81,.39))));
+                    float enamel = smoothstep(.015,.68,dot(scene, float3(.28,.55,.17)));
+                    float body = .10 + .14 * relief + lerp(.12, .39 * enamel, _RevealTexture);
+                    result = (echo + contact) * (body + .19 * fresnel + .25 * edge);
+                }
+                else if (response.z < -1.5)
+                {
+                    // Wet cloth and glass shape the return, but never add light.
+                    // Even the local diver's hands disappear as the pulse expires.
+                    float relief = saturate(dot(normal, normalize(float3(-.44,.81,.39))));
+                    float fabric = smoothstep(.025,.56,dot(scene, float3(.25,.55,.20)));
+                    float responseGain = (.11 + .19 * relief + .18 * fabric) * (.36 + .64 * pressure);
+                    float3 suit = (echo + contact) * (responseGain + .15 * fresnel);
+                    float contour = .17 + .29 * edge + .11 * fresnel + .13 * points;
+                    result = lerp(result, suit + contour * result, saturate(_RevealTexture * 2));
+                    result *= lerp(1, .77, response.w);
+                }
+                // A shaft multiplies the complete response,
                 // including contours, so the depth fade cannot create a bright horizontal edge.
-                if (response.z < 0) result *= saturate(response.w);
+                else if (response.z < 0) result *= saturate(response.w);
                 result = 1 - exp(-result * _MasterBrightness * 2.2);
                 float vignette = 1 - smoothstep(0.25, 0.8, length(i.uv - 0.5)) * 0.28;
-                return half4(result * vignette, 1);
+                // Only the depth-tested eye bypasses the echo exposure.
+                if (abs(source.a - MimicEyeAlpha) < .008) return half4(saturate(scene), 1);
+                return half4(saturate(result * vignette), 1);
             }
             ENDCG
         }

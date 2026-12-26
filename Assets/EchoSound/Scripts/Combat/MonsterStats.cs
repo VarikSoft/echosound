@@ -52,9 +52,12 @@ namespace EchoSound.Combat
             return distSq <= (attackRange * attackRange);
         }
 
-        public bool TryAttack(IDamageable target, bool finishing = false)
+        public bool TryAttack(IDamageable target, bool finishing = false) =>
+            TryAttackAt(target, target is Component comp ? comp.transform.position : transform.position, finishing);
+
+        internal bool TryAttackAt(IDamageable target, Vector3 contact, bool finishing)
         {
-            if (target == null || !target.IsAlive || !CanAttack(target is Component comp ? comp.transform.position : transform.position))
+            if (target == null || !target.IsAlive || !CanAttack(contact))
                 return false;
 
             nextAttackTime = Time.time + attackCooldown;

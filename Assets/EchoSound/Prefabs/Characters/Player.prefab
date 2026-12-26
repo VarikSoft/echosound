@@ -15,12 +15,13 @@ GameObject:
   - component: {fileID: 1100000000000000006}
   - component: {fileID: 1100000000000000007}
   - component: {fileID: 1100000000000000008}
-  - component: {fileID: 1100000000000000009}
   - component: {fileID: 1100000000000000010}
   - component: {fileID: 1100000000000000016}
   - component: {fileID: 1100000000000000017}
   - component: {fileID: 1100000000000000018}
   - component: {fileID: 419045604320615057}
+  - component: {fileID: 7409658263651842105}
+  - component: {fileID: 7409658263651842106}
   m_Layer: 0
   m_Name: Player
   m_TagString: Untagged
@@ -42,7 +43,7 @@ Transform:
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 1100000000000000012}
-  - {fileID: 1100000000000000021}
+  - {fileID: 1056591024844803570}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!143 &1100000000000000003
@@ -80,13 +81,22 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: c37286882f8ad8540b59bc80c4cc7002, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: EchoSound.Player::EchoSound.FirstPersonPlayer
+  crouchSpeed: 1.6
   walkSpeed: 4.5
   runSpeed: 7.5
   jumpSpeed: 5
+  crouchHeight: 1.05
+  crouchCameraDrop: 0.55
+  crouchTransitionSpeed: 10
+  useKeyboardOnly: 1
+  enableGamepad: 0
+  joystickDeadzone: 0.35
   view: {fileID: 1100000000000000013}
   sensitivity: 2
+  escapeGrabKey: 32
+  escapeGrabPresses: 7
 --- !u!114 &1100000000000000005
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -97,15 +107,20 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: af972026e629ee74a90adf2616397d97, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: EchoSound.Sound::EchoSound.Sound.PlayerSoundEmitter
+  crouchRadius: 3.5
   walkRadius: 14
   runRadius: 24
+  crouchStepDistance: 1.4
   walkStepDistance: 2
   runStepDistance: 2.4
+  crouchIntensity: 0.35
+  crouchAudioVolumeScale: 0.22
   jumpRadius: 16
   landRadius: 22
   minimumLandVelocity: 3
+  surfaceAudio: {fileID: 11400000, guid: a1010000000000000000000000000001, type: 2}
 --- !u!114 &1100000000000000006
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -116,10 +131,10 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 80f314da4fc99c24b99ed6002b67e4ce, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: EchoSound.Sound::EchoSound.Sound.PushToTalkVoice
   talkKey: 118
-  microphoneDevice:
+  microphoneDevice: 
   mouth: {fileID: 1100000000000000012}
   noiseGateDb: -48
   fullLevelDb: -18
@@ -137,7 +152,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: ac34487af960490582e193b52cab7102, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: EchoSound.Player::EchoSound.PlayerInteractor
   view: {fileID: 1100000000000000013}
   useKey: 323
@@ -152,24 +167,9 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: de100c51fb5048b2aeae60f2ff147c7f, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: EchoSound.Interaction::EchoSound.Interaction.Interactor
   displayName: Player
---- !u!114 &1100000000000000009
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1100000000000000001}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 928066ee7dfa457ba1bdc12c3d51c6ac, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: EchoSound.Characters::EchoSound.Characters.FirstPersonBodyHider
-  ownerCamera: {fileID: 1100000000000000013}
-  renderers:
-  - {fileID: 1100000000000000022}
 --- !u!114 &1100000000000000010
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -194,18 +194,22 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 100ea7a0d065433899a5b9df14dee50b, type: 3}
   m_Name: 
   m_EditorClassIdentifier: EchoSound.Characters::EchoSound.Characters.CharacterAnimator
-  animator: {fileID: 1100000000000000023}
+  animator: {fileID: 6694408071535062697}
   defaults: {fileID: 11400000, guid: 2a660c67002042f79c09817b1cd2ebd9, type: 2}
   overrides:
-    idle: {fileID: 0}
-    walk: {fileID: 0}
-    run: {fileID: 0}
-    jump: {fileID: 0}
-    fall: {fileID: 0}
-    land: {fileID: 0}
+    idle: {fileID: 7400000, guid: ea438263617d4954ca1d0add77af88a1, type: 2}
+    walk: {fileID: 7400000, guid: 8c9ae28da7c33274c9bea6aa39b11bf4, type: 2}
+    run: {fileID: 7400000, guid: 4aa30030e4b0fa843a398cc1a9475daf, type: 2}
+    jump: {fileID: 7400000, guid: 15d48f31bc8c3fe4c9ab657aed5c9baa, type: 2}
+    fall: {fileID: 7400000, guid: 316af550737cb2445914d83dc0702a0a, type: 2}
+    land: {fileID: 7400000, guid: 7322061873588004390e1cfdf1f7d2cb, type: 2}
   walkSpeed: 4.5
   runSpeed: 7.5
   blendTime: 0.15
+  maxLegYaw: 70
+  legTurnTime: 0.1
+  footContacts: {x: 0.25, y: 0.75}
+  hardLandingSpeed: 10
 --- !u!114 &1100000000000000017
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -213,7 +217,7 @@ MonoBehaviour:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1100000000000000001}
-  m_Enabled: 1
+  m_Enabled: 0
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 885b1478aebb488d9b64071991eb77dd, type: 3}
   m_Name: 
@@ -233,6 +237,60 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 343f065c53df4bd9a83247845f092a07, type: 3}
   m_Name: 
   m_EditorClassIdentifier: EchoSound.Characters::EchoSound.Characters.FootstepSoundEvents
+--- !u!114 &419045604320615057
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1100000000000000001}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5b98910f5a1937749ad09470007581ca, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: EchoSound.Sound::EchoSound.Sound.MimicVoiceMemory
+--- !u!114 &7409658263651842105
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1100000000000000001}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 19102, guid: 0000000000000000e000000000000000, type: 0}
+  m_Name: 
+  m_EditorClassIdentifier: UnityEngine.dll::UnityEngine.UIElements.UIDocument
+  m_PanelSettings: {fileID: 11400000, guid: f1a92e69c4e3a054c9f0dfe560a21868, type: 2}
+  m_ParentUI: {fileID: 0}
+  sourceAsset: {fileID: 9197481963319205126, guid: 990ffe9c32364802a361f8334093fcb8, type: 3}
+  m_SortingOrder: 0
+  m_Position: 0
+  m_WorldSpaceSizeMode: 1
+  m_WorldSpaceWidth: 1920
+  m_WorldSpaceHeight: 1080
+  m_PivotReferenceSize: 0
+  m_Pivot: 0
+  m_WorldSpaceCollider: {fileID: 0}
+--- !u!114 &7409658263651842106
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1100000000000000001}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a3030000000000000000000000000001, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: EchoSound.UI::EchoSound.UI.PlayerStatsHUD
+  health: {fileID: 0}
+  stamina: {fileID: 0}
+  decoyThrower: {fileID: 0}
+  showHUD: 1
+  redirectOnDeath: 0
+  mainMenuSceneName: MainMenu
+  deathRedirectDelay: 2
 --- !u!1 &1100000000000000011
 GameObject:
   m_ObjectHideFlags: 0
@@ -336,12 +394,12 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 6d0dfb2bc6db4259a77734eebe23e965, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: EchoSound.UI::EchoSound.UI.AcousticMaterialReadout
   readDistance: 5
   visibilityThreshold: 0.002
   showMaterialName: 1
---- !u!1001 &1100000000000000020
+--- !u!1001 &603448305763204170
 PrefabInstance:
   m_ObjectHideFlags: 0
   serializedVersion: 2
@@ -349,51 +407,70 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 1100000000000000002}
     m_Modifications:
-    - target: {fileID: 6411592177745843937, guid: 9cb2e5e90641f7b4baa0cedb3a9da1b3, type: 3}
-      propertyPath: m_Name
-      value: Worker
-      objectReference: {fileID: 0}
-    - target: {fileID: 948660511509655977, guid: 9cb2e5e90641f7b4baa0cedb3a9da1b3, type: 3}
+    - target: {fileID: 501626861708521912, guid: 0f157b78d37588641ab2a82977fce1b0, type: 3}
       propertyPath: m_LocalPosition.x
       value: 0
       objectReference: {fileID: 0}
-    - target: {fileID: 948660511509655977, guid: 9cb2e5e90641f7b4baa0cedb3a9da1b3, type: 3}
+    - target: {fileID: 501626861708521912, guid: 0f157b78d37588641ab2a82977fce1b0, type: 3}
       propertyPath: m_LocalPosition.y
       value: 0
       objectReference: {fileID: 0}
-    - target: {fileID: 948660511509655977, guid: 9cb2e5e90641f7b4baa0cedb3a9da1b3, type: 3}
+    - target: {fileID: 501626861708521912, guid: 0f157b78d37588641ab2a82977fce1b0, type: 3}
       propertyPath: m_LocalPosition.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 501626861708521912, guid: 0f157b78d37588641ab2a82977fce1b0, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 501626861708521912, guid: 0f157b78d37588641ab2a82977fce1b0, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 501626861708521912, guid: 0f157b78d37588641ab2a82977fce1b0, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 501626861708521912, guid: 0f157b78d37588641ab2a82977fce1b0, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 501626861708521912, guid: 0f157b78d37588641ab2a82977fce1b0, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 501626861708521912, guid: 0f157b78d37588641ab2a82977fce1b0, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 501626861708521912, guid: 0f157b78d37588641ab2a82977fce1b0, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1475700414119233553, guid: 0f157b78d37588641ab2a82977fce1b0, type: 3}
+      propertyPath: m_Name
+      value: Explorer
+      objectReference: {fileID: 0}
+    - target: {fileID: 6104824618672542435, guid: 0f157b78d37588641ab2a82977fce1b0, type: 3}
+      propertyPath: m_Controller
+      value: 
+      objectReference: {fileID: 0}
+    - target: {fileID: 7736993332535549267, guid: 0f157b78d37588641ab2a82977fce1b0, type: 3}
+      propertyPath: ownerCamera
+      value: 
+      objectReference: {fileID: 1100000000000000013}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
     m_AddedComponents: []
-  m_SourcePrefab: {fileID: 100100000, guid: 9cb2e5e90641f7b4baa0cedb3a9da1b3, type: 3}
---- !u!4 &1100000000000000021 stripped
+  m_SourcePrefab: {fileID: 100100000, guid: 0f157b78d37588641ab2a82977fce1b0, type: 3}
+--- !u!4 &1056591024844803570 stripped
 Transform:
-  m_CorrespondingSourceObject: {fileID: 948660511509655977, guid: 9cb2e5e90641f7b4baa0cedb3a9da1b3, type: 3}
-  m_PrefabInstance: {fileID: 1100000000000000020}
+  m_CorrespondingSourceObject: {fileID: 501626861708521912, guid: 0f157b78d37588641ab2a82977fce1b0, type: 3}
+  m_PrefabInstance: {fileID: 603448305763204170}
   m_PrefabAsset: {fileID: 0}
---- !u!137 &1100000000000000022 stripped
-SkinnedMeshRenderer:
-  m_CorrespondingSourceObject: {fileID: 1351928544858044282, guid: 9cb2e5e90641f7b4baa0cedb3a9da1b3, type: 3}
-  m_PrefabInstance: {fileID: 1100000000000000020}
-  m_PrefabAsset: {fileID: 0}
---- !u!95 &1100000000000000023 stripped
+--- !u!95 &6694408071535062697 stripped
 Animator:
-  m_CorrespondingSourceObject: {fileID: 893919234223478909, guid: 9cb2e5e90641f7b4baa0cedb3a9da1b3, type: 3}
-  m_PrefabInstance: {fileID: 1100000000000000020}
+  m_CorrespondingSourceObject: {fileID: 6104824618672542435, guid: 0f157b78d37588641ab2a82977fce1b0, type: 3}
+  m_PrefabInstance: {fileID: 603448305763204170}
   m_PrefabAsset: {fileID: 0}
---- !u!114 &419045604320615057
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1100000000000000001}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 5b98910f5a1937749ad09470007581ca, type: 3}
-  m_Name:
-  m_EditorClassIdentifier: EchoSound.Sound::EchoSound.Sound.MimicVoiceMemory

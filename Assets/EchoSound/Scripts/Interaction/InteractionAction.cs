@@ -10,7 +10,9 @@ namespace EchoSound.Interaction
         Close,
         Press,
         Pull,
-        Turn
+        Turn,
+        Take,
+        Unload
     }
 
     public static class InteractionActions

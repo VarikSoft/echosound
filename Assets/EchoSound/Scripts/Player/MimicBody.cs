@@ -1,122 +1,199 @@
 using EchoSound.Combat;
 using UnityEngine;
+using Phase = EchoSound.Combat.MimicController.AttackPhase;
 
 namespace EchoSound
 {
-    /// <summary>Poses the gel mantle and coordinates the crawling and feeding tentacles.</summary>
-    [DefaultExecutionOrder(-1)]
-    [RequireComponent(typeof(CharacterController), typeof(MimicController), typeof(MonsterStats))]
+    /// <summary>Drives the borrowed diver silhouette and the gel that breaks through it.</summary>
+    [DefaultExecutionOrder(-10), ExecuteAlways, RequireComponent(typeof(MeshFilter), typeof(MeshRenderer))]
+    [RequireComponent(typeof(MimicController), typeof(MonsterStats))]
     public sealed class MimicBody : MonoBehaviour
     {
-        [SerializeField] private Transform mantle;
-        [SerializeField] private TentacleVisual[] limbs;
-        [SerializeField] private AudioSource mouth;
-        [SerializeField] private Transform jaw;
-        [SerializeField] private Mesh toothMesh;
-        [SerializeField] private Material toothMaterial;
-
+        [SerializeField] private ExplorerAvatar disguisePrefab;
+        private readonly Plane[] walls = new Plane[24];
         private MimicController brain;
         private MonsterStats stats;
-        private Vector3 restPosition, restScale;
-        private float stride, gait, listen, dissolve;
+        private MeshFilter filter;
+        private MeshRenderer skin;
+        private ExplorerAvatar disguise;
+        private Transform imitated;
+        private bool waved;
+        private MimicGel gel;
+        private float stride, gait, listen, dissolve, windup, attack, grip, recoil, reach, feed, hoist;
+        private Vector3 flow, prey;
+        public Vector3 Mouth => transform.TransformPoint(gel.Mouth);
+        public Vector3 Throat => transform.TransformPoint(gel.ThroatCenter);
 
-        private void Awake()
+        private void OnEnable()
         {
             brain = GetComponent<MimicController>();
             stats = GetComponent<MonsterStats>();
-            restPosition = mantle.localPosition;
-            restScale = mantle.localScale;
-            if (toothMesh != null && toothMaterial != null && jaw != null) AddTeeth();
+            filter = GetComponent<MeshFilter>();
+            skin = GetComponent<MeshRenderer>();
+            if (Application.IsPlaying(gameObject)) skin.enabled = false;
+            gel = new MimicGel();
+            filter.sharedMesh = gel.Mesh;
+            RenderPose(0f, 0);
         }
 
-        private void AddTeeth()
+        private void OnDisable()
         {
-            for (int i = 0; i < 10; i++)
+            if (disguise) disguise.gameObject.SetActive(false);
+            if (skin && Application.IsPlaying(gameObject)) skin.enabled = true;
+            if (gel == null) return;
+            if (filter != null && filter.sharedMesh == gel.Mesh) filter.sharedMesh = null;
+            if (Application.isPlaying) Destroy(gel.Mesh);
+            else DestroyImmediate(gel.Mesh);
+            gel = null;
+        }
+
+        private void PoseDisguise()
+        {
+            // Only the standalone visual rig is borrowed. All physics, hearing
+            // and sound sources still belong to the monster.
+            if (brain.IsDisguised && disguisePrefab && brain.ImitatedPlayer)
             {
-                float angle = (i + .5f) * Mathf.PI / 10f;
-                float x = Mathf.Cos(angle) * .35f;
-                float bulge = Mathf.Sin(angle);
-                float length = .10f + .035f * Mathf.Cos(i * 3f) + .038f * bulge;
-                Tooth(mantle, new Vector3(x, .41f + .25f * bulge, .72f - .11f * Mathf.Abs(x)), length, -x * 85f);
-                Tooth(jaw, new Vector3(x, -.065f - .075f * bulge, .26f - .09f * Mathf.Abs(x)), length * .82f, x * 85f);
+                if (!disguise || !disguise.gameObject.activeSelf)
+                {
+                    if (!disguise) disguise = Instantiate(disguisePrefab, transform, false);
+                    disguise.transform.localScale = Vector3.one;
+                    disguise.gameObject.SetActive(true);
+                    waved = false;
+                }
+                if (imitated != brain.ImitatedPlayer)
+                {
+                    imitated = brain.ImitatedPlayer;
+                    var diver = imitated.GetComponentInChildren<ExplorerAvatar>();
+                    if (diver) disguise.CopyUniformFrom(diver);
+                }
+                if (brain.Withdrawing) waved = false;
+                if (brain.IsCalling && !waved)
+                {
+                    disguise.Emotes.Play(ExplorerEmote.Wave);
+                    waved = true;
+                }
+                skin.enabled = false;
+                return;
             }
-        }
 
-        private void Tooth(Transform parent, Vector3 position, float length, float tilt)
-        {
-            var tooth = new GameObject("Mouth tooth");
-            tooth.transform.SetParent(parent, false);
-            tooth.transform.localPosition = position;
-            tooth.transform.localScale = new Vector3(.076f, length, .071f);
-            tooth.transform.localRotation = Quaternion.Euler(12f, 0f, tilt);
-            tooth.AddComponent<MeshFilter>().sharedMesh = toothMesh;
-            tooth.AddComponent<MeshRenderer>().sharedMaterial = toothMaterial;
+            skin.enabled = true;
+            imitated = null;
+            if (!disguise || !disguise.gameObject.activeSelf) return;
+            if (brain.Phase != Phase.Reveal || brain.PoseProgress >= .83f)
+            {
+                disguise.gameObject.SetActive(false);
+                return;
+            }
+
+            // The helmet snaps sideways first. Fold the chest over the rising
+            // mouth and pull the remaining silhouette under the mantle.
+            float t = brain.PoseProgress;
+            float snap = Ease(.02f, .24f, t);
+            float fold = Ease(.2f, .72f, t);
+            disguise.head.localRotation *= Quaternion.Euler(-22f * snap, 0, 68f * snap);
+            disguise.head.parent.localRotation *= Quaternion.Euler(64f * fold, -24f * fold, 0f);
+            disguise.transform.localScale = Vector3.one * (1f - .94f * Ease(.31f, .83f, t));
         }
 
         private void LateUpdate()
         {
-            Vector3 velocity = transform.InverseTransformDirection(Vector3.ProjectOnPlane(brain.CrawlVelocity, transform.up));
-            float speed = velocity.magnitude;
-            gait = Mathf.MoveTowards(gait, Mathf.Clamp01(speed / 1.65f), Time.deltaTime * 5f);
-            stride += speed * 5.3f * Time.deltaTime;
-            listen = Mathf.MoveTowards(listen, brain.IsListening ? 1f : 0f, Time.deltaTime * 4f);
-            dissolve = Mathf.MoveTowards(dissolve, stats.IsAlive ? 0f : 1f, Time.deltaTime * 1.5f);
-            float breath = Mathf.Sin(Time.time * 2.4f) * (1f - dissolve);
-            float surge = Mathf.Sin(stride * 2f) * gait;
-            float speaking = mouth.isPlaying ? .5f + .5f * Mathf.Sin(Time.time * 17f) : 0f;
-            var phase = brain.Phase;
+            if (!Application.IsPlaying(gameObject) || Time.deltaTime <= 0f) return;
+            PoseDisguise();
+            if (!skin.enabled) return;
+            Vector3 local = transform.InverseTransformDirection(brain.CrawlVelocity);
+            local.y = 0f;
+            float dt = Time.deltaTime;
+            float speed = Mathf.Min(6f, local.magnitude);
+            stride += speed * 3.65f * dt;
+            gait = Mathf.MoveTowards(gait, Mathf.Clamp01(speed / 1.65f), dt * 4f);
+            flow = Vector3.Lerp(flow, local.normalized, 1f - Mathf.Exp(-dt * 7f));
+            listen = Mathf.MoveTowards(listen, brain.IsWindingUp || brain.IsCalling ? 1f : 0f, dt * 3f);
+            dissolve = Mathf.MoveTowards(dissolve, stats.IsAlive ? 0f : 1f, dt * 1.25f);
+            Phase phase = brain.Phase;
             float progress = brain.PoseProgress;
-            float windup = phase == MimicController.AttackPhase.Windup ? Mathf.SmoothStep(0f, 1f, progress) : 0f;
-            float thrust = phase == MimicController.AttackPhase.Lunge ? Mathf.SmoothStep(0f, 1f, progress * 2.8f) : 0f;
-            float grip = phase == MimicController.AttackPhase.Grip ? 1f : 0f;
-            bool drop = brain.GripStyle == CreatureGrabStyle.MimicDrop;
-            float squeeze = grip * Mathf.Sin(progress * Mathf.PI * (drop ? 6f : 4f));
-            float recoil = phase == MimicController.AttackPhase.Recover ? 1f - Mathf.SmoothStep(0f, 1f, progress) : 0f;
-            float roll = Mathf.Sin(stride) * gait * 9f + brain.StrikeSide * (14f * windup - 9f * thrust + squeeze * 11f);
-            float rise = .038f * breath + .08f * surge - .18f * windup + .22f * thrust - .48f * dissolve;
-            mantle.localPosition = restPosition + new Vector3(.074f * Mathf.Sin(stride) * gait, rise,
-                .11f * surge + .30f * thrust + .10f * grip + .13f * squeeze - .24f * recoil);
-            mantle.localRotation = Quaternion.Euler(8f * gait + 25f * thrust + 17f * grip - 16f * windup - 8f * listen,
-                Mathf.Sin(Time.time * 3f) * (9f * listen + 3f * speaking), roll);
-            mantle.localScale = Vector3.Scale(restScale, new Vector3(1f + .08f * breath + .20f * windup + .27f * dissolve,
-                1f - .055f * breath + .12f * surge + .22f * listen - .66f * dissolve,
-                1f - .17f * surge + .16f * speaking + .36f * thrust));
-
-            for (int index = 0; index < limbs.Length; index++)
+            bool held = phase is Phase.Grip or Phase.Swallow;
+            bool lunging = phase == Phase.Lunge;
+            bool anchored = brain.SurfaceGrab && (phase == Phase.Windup || lunging || held);
+            hoist = Follow(hoist, anchored ? 1f : 0f, anchored ? 9f : 6f, dt);
+            windup = Follow(windup, phase == Phase.Windup ? Mathf.SmoothStep(0f, 1f, progress) : 0f, 11f, dt);
+            attack = Follow(attack, lunging ? 1f : 0f, lunging ? 14f : 7f, dt);
+            grip = Follow(grip, held ? 1f : 0f, held ? 8f : 6f, dt);
+            recoil = Follow(recoil, phase == Phase.Recover ? 1f - progress : 0f, 9f, dt);
+            // Grip often starts before the lunge is over. Keep tension in the same
+            // four arms across the handoff, even on a short point-blank pounce.
+            if (lunging || held)
             {
-                TentacleVisual limb = limbs[index];
-                float step = stride + Mathf.PI * (index * .72f);
-                bool feeder = index < 2;
-                bool grabs = index < 4;
-                Vector3 outward = limb.transform.localPosition;
-                outward.y = 0f;
-                outward.Normalize();
-                float idleRipple = Mathf.Sin(Time.time * 3.2f + index * 1.72f);
-                float lift = Mathf.Max(0f, Mathf.Sin(step)) * gait;
-                Vector3 target = limb.transform.localPosition + outward * (feeder ? .34f + .19f * speaking : .71f);
-                target += velocity.normalized * (Mathf.Cos(step) * gait * .66f);
-                target.z += feeder ? .70f : 0f;
-                target.y = feeder ? .44f + .15f * idleRipple + .36f * speaking : .08f + lift * .62f;
-                float curl = feeder ? .50f + .27f * speaking + .17f * listen : .18f + lift * .36f;
-                float side = index % 2 == 0 ? 1f : -1f;
-                if (grabs)
-                {
-                    target += outward * (.63f * windup + .19f * recoil);
-                    target.y += (.27f + .24f * Mathf.Abs(idleRipple)) * listen + .3f * windup;
-                    Vector3 victim = transform.InverseTransformPoint(brain.StrikePoint);
-                    victim.x -= (feeder ? .22f : .33f) * side;
-                    victim.y += feeder ? .20f + (drop ? .23f * grip : 0f) : -.22f;
-                    victim.x += grip * squeeze * side * .15f;
-                    float reach = Mathf.Max(grip, thrust * (feeder ? 1f : .84f));
-                    target = Vector3.Lerp(target, victim, reach);
-                    curl = Mathf.Lerp(curl, .09f, thrust * (1f - grip));
-                    curl = Mathf.Lerp(curl, .98f, grip);
-                }
-                else target += outward * (.23f * windup + .37f * grip);
-                target.y = Mathf.Lerp(target.y, .05f, dissolve);
-                target.z -= .26f * recoil;
-                limb.Reach(transform.TransformPoint(target), Mathf.Lerp(feeder ? .96f : .73f, .29f, dissolve), curl, side);
+                Vector3 goal = transform.InverseTransformPoint(brain.StrikePoint);
+                prey = reach < .01f ? goal : Vector3.Lerp(prey, goal, 1f - Mathf.Exp(-dt * 16f));
             }
+            float extend = 1f;
+            if (lunging && brain.Dropping) extend = Mathf.SmoothStep(0f, 1f, progress * 1.65f);
+            if (lunging && anchored) extend = Ease(0f, .52f, progress);
+            reach = Follow(reach, lunging || held ? extend : 0f, held || lunging ? 14f : brain.CrewRecoil ? 15f : 5f, dt);
+            if (phase == Phase.Swallow) feed = progress;
+            else if (phase != Phase.Recover) feed = 0f;
+            gel.Morph(dt, phase == Phase.Reveal ? 1f : Mathf.Max(windup, reach));
+            int contacts = brain.GetContactPlanes(walls, reach > .01f ? (anchored ? 6.6f : 3.6f) : 2.65f);
+            RenderPose(Time.time, contacts);
+        }
+
+        private static float Follow(float current, float target, float rate, float dt) =>
+            Mathf.Lerp(current, target, 1f - Mathf.Exp(-rate * dt));
+
+        private static float Ease(float a, float b, float t) =>
+            Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(a, b, t));
+
+        private void RenderPose(float time, int contacts)
+        {
+            bool drop = brain.GripStyle == CreatureGrabStyle.MimicDrop;
+            float struggle = brain.Phase == Phase.Grip ? brain.PoseProgress : 1f;
+            float clamp = Mathf.Sin(struggle * Mathf.PI * (drop ? 6f : 4f));
+            float bloom = Ease(.02f, .43f, feed) * (1f - Ease(.65f, .9f, feed)) * grip;
+            float gulp = Ease(.52f, .86f, feed) * grip;
+            float push = Mathf.Sin(stride) * gait;
+            gel.Time = time;
+            gel.Phase = stride;
+            gel.Flow = flow * gait;
+            Vector3 gaze = transform.InverseTransformDirection(brain.GazeTarget - brain.ListenerPosition).normalized;
+            gel.Gaze = Vector3.Lerp(gel.Gaze, gaze, time == 0f ? 1f : 1f - Mathf.Exp(-Time.deltaTime * 6f));
+            gel.Gravity = transform.InverseTransformDirection(Vector3.down);
+            gel.Windup = windup;
+            gel.Grab = grip;
+            gel.Reach = reach;
+            gel.Bloom = bloom;
+            gel.Gulp = gulp;
+            gel.Twist = (drop ? -1f : 1f) * bloom;
+            gel.Hoist = hoist;
+            gel.Prey = Vector3.ClampMagnitude(prey, brain.SurfaceGrab ? 6.2f : 2.4f);
+            gel.Melt = dissolve;
+            float gape = .11f + .065f * Mathf.Sin(time * 2.4f) + .35f * listen +
+                .42f * windup + .74f * attack + grip * (.55f + .25f * clamp) - .18f * recoil;
+            gel.Open = Mathf.Clamp01(gape + .53f * bloom - .8f * gulp);
+            gel.Height = (.99f + .052f * Mathf.Sin(time * 2.2f) + .08f * push + .15f * listen
+                - .25f * windup + .19f * attack + (.12f + .07f * clamp) * grip + .08f * recoil
+                + (drop ? .04f : .22f) * bloom - .18f * gulp) * (1f - .92f * dissolve);
+            gel.Spread = 1f - .07f * push + .15f * windup - .12f * attack + .29f * dissolve;
+            gel.Lean = .065f * push - .14f * windup + .28f * attack + (.13f + .085f * clamp) * grip
+                - .16f * recoil + .23f * bloom - .14f * gulp;
+            if (brain.CrewRecoil)
+            {
+                float wrench = Mathf.Sin(Mathf.PI * brain.PoseProgress);
+                gel.Spread += .38f * wrench;
+                gel.Height -= .24f * wrench;
+                gel.Twist += brain.StrikeSide * .78f * wrench;
+                gel.Lean -= .31f * wrench;
+            }
+            if (brain.Phase == Phase.Reveal)
+            {
+                float t = brain.PoseProgress;
+                float surge = Ease(.12f, .55f, t) * (1f - Ease(.62f, 1f, t));
+                if (disguise && disguise.gameObject.activeSelf) gel.Height *= .09f + .91f * Ease(.1f, .49f, t);
+                gel.Height += .56f * surge;
+                gel.Open = Mathf.Lerp(gel.Open, 1f, surge);
+                gel.Spread += .24f * surge;
+                gel.Lean += .18f * surge;
+            }
+            gel.Update(walls, contacts);
         }
     }
 }

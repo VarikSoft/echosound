@@ -15,6 +15,7 @@ namespace EchoSound.Sound
         {
             public AcousticMaterialKind material;
             public SoundCue walkCue;
+            public SoundCue crouchCue;
             public SoundCue runCue;
             public SoundCue jumpCue;
             public SoundCue landCue;
@@ -24,9 +25,13 @@ namespace EchoSound.Sound
         [Header("Material-Specific Cues")]
         public SurfaceSoundSet[] surfaceSets = Array.Empty<SurfaceSoundSet>();
 
+        [Tooltip("Quiet fabric and equipment movement layered over a contact. No extra acoustic pulse.")]
+        public SoundCue clothingCue;
+
         [Header("Default / Fallback Cues")]
         [Tooltip("Fallback sound cue for walking footsteps.")]
         public SoundCue defaultWalkCue;
+        public SoundCue defaultCrouchCue;
 
         [Tooltip("Fallback sound cue for running footsteps.")]
         public SoundCue defaultRunCue;
@@ -57,6 +62,15 @@ namespace EchoSound.Sound
                 }
             }
             return isRunning ? defaultRunCue : defaultWalkCue;
+        }
+
+        public SoundCue GetCrouchCue(AcousticMaterialKind kind)
+        {
+            if (surfaceSets != null)
+                foreach (var set in surfaceSets)
+                    if (set.material == kind && set.crouchCue != null)
+                        return set.crouchCue;
+            return defaultCrouchCue != null ? defaultCrouchCue : GetFootstepCue(kind, false);
         }
 
         /// <summary>

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace EchoSound.VFX
@@ -12,6 +13,15 @@ namespace EchoSound.VFX
     [AddComponentMenu("EchoSound/VFX/Echolocation Effect")]
     public class EcholocationEffect : MonoBehaviour
     {
+        // Mark visible suit pixels in the acoustic pass even on HDR targets with no alpha channel.
+        internal static readonly Dictionary<Renderer, Camera> Crew = new();
+        public static void RegisterCrew(Renderer skin, Camera owner) => Crew[skin] = owner;
+        public static void UnregisterCrew(Renderer skin) => Crew.Remove(skin);
+
+        // Only the wearer's close-up gets the instrument response. Other cameras
+        // and the same mesh lying on the floor keep the normal world scan.
+        public Renderer HeldItem { get; set; }
+
         [Tooltip("The echolocation post-process shader. If unassigned, EchoSound/Echolocation is loaded automatically.")]
         public Shader echolocationShader;
 
@@ -46,7 +56,7 @@ namespace EchoSound.VFX
             surfaceBuffer = new AcousticSurfaceBuffer(targetCamera);
         }
 
-        private void OnPreRender() => surfaceBuffer?.Prepare();
+        private void OnPreRender() => surfaceBuffer?.Prepare(HeldItem);
 
         private void OnDisable()
         {

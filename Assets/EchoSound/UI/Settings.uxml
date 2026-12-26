@@ -1,0 +1,37 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" editor-extension-mode="False">
+    <Style src="Common.uss" />
+    <Style src="Settings.uss" />
+    <ui:VisualElement class="echo screen submenu">
+        <ui:VisualElement class="sheet">
+            <ui:VisualElement class="row"><ui:VisualElement class="hatch" /><ui:Label text="PREFERENCES" class="mono eyebrow" /><ui:VisualElement class="baseline" /></ui:VisualElement>
+            <ui:Label text="Settings" class="display" />
+            <ui:VisualElement class="row setting">
+                <ui:Slider fill="true" name="master" label="Master volume" low-value="0" high-value="1" value="1" page-size="0.05" />
+                <ui:Label name="master-value" text="100%" class="mono value" />
+            </ui:VisualElement>
+            <ui:VisualElement class="row setting">
+                <ui:Slider fill="true" name="effects" label="Sound effects" low-value="0" high-value="1" value="1" page-size="0.05" />
+                <ui:Label name="effects-value" text="100%" class="mono value" />
+            </ui:VisualElement>
+            <ui:VisualElement class="row setting">
+                <ui:Slider fill="true" name="voice" label="Voice" low-value="0" high-value="1" value="1" page-size="0.05" />
+                <ui:Label name="voice-value" text="100%" class="mono value" />
+            </ui:VisualElement>
+            <ui:VisualElement class="row setting">
+                <ui:DropdownField name="microphone" label="Microphone input" />
+            </ui:VisualElement>
+            <ui:VisualElement class="row setting">
+                <ui:Slider fill="true" name="ambience" label="Ambience" low-value="0" high-value="1" value="1" page-size="0.05" />
+                <ui:Label name="ambience-value" text="100%" class="mono value" />
+            </ui:VisualElement>
+            <ui:VisualElement class="row setting mouse">
+                <ui:Slider fill="true" name="sensitivity" label="Mouse sensitivity" low-value="0.2" high-value="10" value="2" page-size="0.1" />
+                <ui:Label name="sensitivity-value" text="2.0" class="mono value" />
+            </ui:VisualElement>
+            <ui:VisualElement class="row footer">
+                <ui:Button name="defaults" class="secondary" text="Restore defaults" />
+                <ui:Button name="back" class="primary" text="Done" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

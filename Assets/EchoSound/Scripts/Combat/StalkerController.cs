@@ -6,12 +6,12 @@ namespace EchoSound.Combat
     /// <summary>
     /// Blind, acoustic-driven monster controller.
     /// Patrols randomly while emitting red SoundType.Enemy echolocation waves.
-    /// Accumulates sound wave hits (4-5 hits) to pinpoint the player's last wave position and hunt there.
+    /// Locks onto nearby or loud sounds immediately, then listens before rushing the last bearing.
     /// Cannot detect or kill a completely silent player.
     /// </summary>
     [RequireComponent(typeof(MonsterStats), typeof(CharacterController))]
     [AddComponentMenu("EchoSound/Combat/Stalker Controller")]
-    public class StalkerController : MonoBehaviour, ISoundListener
+    public class StalkerController : MonoBehaviour, ISoundListener, IRescuableGrabber
     {
         public enum State
         {
@@ -21,7 +21,7 @@ namespace EchoSound.Combat
         }
 
         [Header("Acoustic Hunting")]
-        [Tooltip("Number of sound wave hits required before the monster locks onto the sound origin and hunts.")]
+        [Tooltip("Number of quieter, distant sounds required before the monster starts hunting.")]
         [Range(1, 10)] public int hitsToLocatePlayer = 4;
 
         [Tooltip("Seconds without hearing a sound before accumulated sound hits reset.")]
@@ -67,17 +67,34 @@ namespace EchoSound.Combat
         [SerializeField] private int soundHitCount;
 
         public State CurrentState => currentState;
+        public bool AllowGrabs { get; set; } = true;
+        public bool IsNetworkReplica { get; private set; }
+        public float NetworkSpeed { get; private set; }
+        private bool remoteListening, remoteStriking;
+        private float remoteListeningProgress, remoteAttackProgress;
         public int SoundHitCount => soundHitCount;
-        public bool IsListening => Time.time < listenUntil;
-        public float ListeningProgress => Mathf.Clamp01(1f - (listenUntil - Time.time) / listeningTime);
-        public float AttackProgress => Mathf.Clamp01((Time.time - attackStarted) / AttackDuration);
-        public bool IsStriking => Time.time < attackStarted + AttackDuration;
-        public bool IsGrabbing => held != null && !IsFinishing;
-        public bool IsFinishing => held != null && finisherStarted >= 0f;
+        public bool IsListening => IsNetworkReplica ? remoteListening : Time.time < listenUntil;
+        public float ListeningProgress => IsNetworkReplica ? remoteListeningProgress : Mathf.Clamp01(1f - (listenUntil - Time.time) / listeningTime);
+        public float AttackProgress => IsNetworkReplica ? remoteAttackProgress : Mathf.Clamp01((Time.time - attackStarted) / AttackDuration);
+        public bool IsStriking => IsNetworkReplica ? remoteStriking : Time.time < attackStarted + AttackDuration;
+        public bool IsGrabbing => IsNetworkReplica ? remoteGrabbing : held != null && !IsFinishing;
+        public bool IsFinishing => IsNetworkReplica ? remoteFinishing : held != null && finisherStarted >= 0f;
         public CreatureFinisher Finisher => (CreatureFinisher)finisherIndex;
-        public float FinisherProgress => Mathf.Clamp01((Time.time - finisherStarted) / finisherDuration);
-        public float GrabProgress => Mathf.Clamp01((Time.time - grabStarted) / grabDuration);
+        public float FinisherProgress => IsNetworkReplica ? remoteFinisherProgress : Mathf.Clamp01((Time.time - finisherStarted) / finisherDuration);
+        public float GrabProgress => IsNetworkReplica ? remoteGrabProgress : Mathf.Clamp01((Time.time - grabStarted) / grabDuration);
+        private bool remoteGrabbing, remoteFinishing;
+        private float remoteGrabProgress, remoteFinisherProgress;
+        private float rescueUntil, remoteRecoil;
+        private const float RescueRecovery = .82f;
+        public float RescueRecoil => IsNetworkReplica ? remoteRecoil :
+            Mathf.Clamp01((rescueUntil - Time.time) / RescueRecovery);
         public CreatureGrabStyle GrabStyle { get; private set; }
+        public bool HasAnimatedMouth => animationBody != null && animationBody.HasAnimatedMouth;
+        public Vector3 MouthPosition => GrabMouth;
+        public Vector3 ThroatPosition => HasAnimatedMouth ? animationBody.ThroatPosition : GrabMouth;
+        public Vector3 GrabPalmPosition => animationBody != null ? animationBody.GrabPalmPosition : GrabMouth;
+        public float FirstSnapTime => GrabStyle == CreatureGrabStyle.StalkerSlam ? .29f : .40f;
+        public float SecondSnapTime => GrabStyle == CreatureGrabStyle.StalkerSlam ? .65f : .75f;
         public Vector3 LastHeardPosition => targetPosition;
         public Vector3 ListenerPosition => transform.position;
         public float HearingSensitivity => stats != null ? stats.hearingSensitivity : 1f;
@@ -92,11 +109,13 @@ namespace EchoSound.Combat
         private IDamageable targetDamageable;
         private Transform targetTransform;
         private float lastSoundHeardTime = -999f;
+        private float lastSoundTimestamp = float.NegativeInfinity;
         private float stateExpireTime;
         private float nextStepWaveTime;
         private float nextPatrolPickTime;
         private float nextClickAt;
         private float listenUntil = float.NegativeInfinity;
+        private bool poised, searched;
         private float attackStarted = float.NegativeInfinity;
         private bool attackResolved;
         private IDamageable strikeTarget;
@@ -106,10 +125,83 @@ namespace EchoSound.Combat
         private ICreatureGrabTarget held;
         private float grabStarted;
         private bool slamNext;
+        private int grabSnaps;
+        private float travelSpeed;
         private int finisherIndex = -1;
         private float finisherStarted = -1f, finisherDuration = 1f;
         private bool closingBitePlayed;
         private const float AttackDuration = .72f;
+        public bool WaitingAtDoor { get; private set; }
+        private Vector3 doorway, entryAxis;
+        private float lungeAt = float.PositiveInfinity;
+
+        public void PatrolLocally()
+        {
+            roamFullMap = false;
+            // Awake may already have picked a destination on the other side of the floor.
+            PickNewPatrolPoint();
+        }
+
+        public void SetNetworkReplica()
+        {
+            IsNetworkReplica = true;
+            enabled = false;
+        }
+
+        public void SetReplicaPose(State state, float speed, bool listening, float listenProgress, bool striking, float strikeProgress)
+        {
+            if (!IsNetworkReplica) return;
+            currentState = state;
+            NetworkSpeed = Mathf.Max(0, speed);
+            remoteListening = listening;
+            remoteListeningProgress = Mathf.Clamp01(listenProgress);
+            remoteStriking = striking;
+            remoteAttackProgress = Mathf.Clamp01(strikeProgress);
+        }
+
+        public void PlayReplicaPulse(Vector3 position, float radius, float intensity, bool click)
+        {
+            if (!IsNetworkReplica) return;
+            var cue = click && clickCue ? clickCue : stepCue;
+            if (cue) AudioManager.Instance.Play(cue, position);
+            SoundBus.Emit(position, radius, intensity, SoundType.Enemy, gameObject);
+        }
+
+        public void SetReplicaGrip(bool grabbing, bool finishing, CreatureGrabStyle style,
+            CreatureFinisher finish, float grabProgress, float finishProgress)
+        {
+            if (!IsNetworkReplica) return;
+            remoteGrabbing = grabbing;
+            remoteFinishing = finishing;
+            GrabStyle = style;
+            finisherIndex = (int)finish;
+            remoteGrabProgress = grabProgress;
+            remoteFinisherProgress = finishProgress;
+        }
+
+        public void SetReplicaRecoil(float remaining) => remoteRecoil = Mathf.Clamp01(remaining);
+
+        public bool ReleaseForRescue(ICreatureGrabTarget victim)
+        {
+            if (held == null || !ReferenceEquals(held, victim) || IsFinishing || IsNetworkReplica) return false;
+            ReleaseGrab();
+            rescueUntil = Time.time + RescueRecovery;
+            legs.ResetPath();
+            if (grabCue) AudioManager.Instance.Play(grabCue, GrabMouth);
+            SoundBus.Emit(GrabMouth, 13f, .9f, SoundType.Enemy, gameObject);
+            return true;
+        }
+
+        /// <summary>Hold a blind corner until a nearby footstep or a lure gives it away.</summary>
+        public void GuardDoor(Vector3 opening, Vector3 inward)
+        {
+            spawnOrigin = transform.position;
+            doorway = opening;
+            entryAxis = inward;
+            WaitingAtDoor = true;
+            lungeAt = float.PositiveInfinity;
+            slamNext = Vector3.Dot(transform.position - opening, Vector3.Cross(Vector3.up, inward)) < 0;
+        }
 
         private void Awake()
         {
@@ -131,6 +223,8 @@ namespace EchoSound.Combat
         private void OnDisable()
         {
             SoundBus.UnregisterListener(this);
+            poised = searched = false;
+            listenUntil = float.NegativeInfinity;
             ReleaseGrab();
         }
 
@@ -144,6 +238,35 @@ namespace EchoSound.Combat
             // Ignore sounds from other monsters
             if (soundEvent.Source != null && soundEvent.Source.GetComponent<MonsterStats>() != null)
                 return;
+            if (soundEvent.Timestamp < lastSoundTimestamp) return;
+            if (WaitingAtDoor)
+            {
+                if (soundEvent.Tag is "Crouch" || distance > 6f) return;
+                Vector3 delta = soundEvent.Position - doorway;
+                float depth = Vector3.Dot(delta, entryAxis);
+                if (depth < -3.1f || depth > 2.4f || Mathf.Abs(Vector3.Dot(delta, Vector3.Cross(Vector3.up, entryAxis))) > 2.6f)
+                    return;
+                if (soundEvent.Source != null && (soundEvent.Source.TryGetComponent<ICreatureGrabTarget>(out _) ||
+                    !AllowGrabs && soundEvent.Source.TryGetComponent<IDamageable>(out _)))
+                {
+                    if (float.IsPositiveInfinity(lungeAt))
+                    {
+                        lungeAt = Time.time + .16f;
+                        listenUntil = lungeAt;
+                        if (clickCue != null) AudioManager.Instance.Play(clickCue, GrabMouth);
+                        SoundBus.Emit(GrabMouth, 9f, .95f, SoundType.Enemy, gameObject);
+                    }
+                    targetPosition = soundEvent.Position;
+                    targetTransform = soundEvent.Source.transform;
+                    targetDamageable = soundEvent.Source.GetComponent<IDamageable>();
+                    lastSoundTimestamp = soundEvent.Timestamp;
+                    return;
+                }
+                // A thrown decoy spends the ambush and draws the creature out of hiding.
+                if (soundEvent.Type != SoundType.Impact) return;
+                WaitingAtDoor = false;
+                lungeAt = float.PositiveInfinity;
+            }
 
             // Decay old hits if too much silence passed
             if (Time.time - lastSoundHeardTime > soundMemoryDecay)
@@ -154,8 +277,10 @@ namespace EchoSound.Combat
             // A sound close enough to arrive during the listening pause sharpens the bearing.
             soundHitCount += IsListening && distance <= clickRadius ? 2 : 1;
             lastSoundHeardTime = Time.time;
+            lastSoundTimestamp = soundEvent.Timestamp;
 
             // Record exact position at the moment of this wave (never tracks live position)
+            if (currentState == State.Patrol) legs.ResetPath();
             targetPosition = soundEvent.Position;
 
             var damageable = soundEvent.Source != null ? soundEvent.Source.GetComponent<IDamageable>() : null;
@@ -171,14 +296,25 @@ namespace EchoSound.Combat
                 targetTransform = null;
             }
 
-            if (soundHitCount >= hitsToLocatePlayer)
+            bool clearPlayerSound = targetDamageable != null &&
+                (distance <= 7.5f || soundEvent.Type is SoundType.FootstepRun or SoundType.Land or SoundType.Voice);
+            // A second footfall can change the bearing, but cannot keep restarting
+            // the pause. A thrown lure can still divert the rush during this beat.
+            if (!poised) listenUntil = float.NegativeInfinity;
+            searched = false;
+            nextClickAt = Time.time + clickInterval;
+            if (clearPlayerSound || soundHitCount >= hitsToLocatePlayer)
             {
                 if (currentState != State.Hunt)
                 {
-                    stats.PlayAlertSound();
+                    if (targetDamageable != null && !IsStriking && held == null)
+                    {
+                        poised = true;
+                        Listen(listeningTime * Random.Range(.55f, .95f));
+                    }
+                    else stats.PlayAlertSound();
                 }
                 currentState = State.Hunt;
-                listenUntil = float.NegativeInfinity;
                 stateExpireTime = Time.time + huntTimeout;
             }
             else if (currentState != State.Hunt)
@@ -195,10 +331,34 @@ namespace EchoSound.Combat
                 if (held != null) ReleaseGrab();
                 return;
             }
+            if (Time.time < rescueUntil)
+            {
+                travelSpeed = 0f;
+                if (RescueRecoil > .52f && legs.CanAdvance(-transform.forward)) legs.Move(-transform.forward, 2.4f);
+                else legs.Ground();
+                return;
+            }
             if (held != null)
             {
+                travelSpeed = 0f;
                 UpdateGrab();
                 return;
+            }
+            if (WaitingAtDoor)
+            {
+                if (Time.time < lungeAt) return;
+                WaitingAtDoor = false;
+                currentState = State.Hunt;
+                stateExpireTime = Time.time + huntTimeout;
+                lastSoundHeardTime = Time.time;
+                strikeTarget = targetDamageable;
+                strikeTransform = targetTransform;
+                strikeDirection = doorway - transform.position;
+                attackStarted = Time.time;
+                attackResolved = false;
+                nextStrikeAt = Time.time + AttackDuration + .35f;
+                if (strikeTransform) strikeTransform.GetComponent<ICreatureGrabTarget>()?.AlertToStrike(this);
+                stats.PlayAlertSound();
             }
 
             // Decay sound hit counter after prolonged silence
@@ -212,21 +372,25 @@ namespace EchoSound.Combat
                 ReturnToPatrol();
             }
 
+            if (IsListening && !IsStriking)
+            {
+                travelSpeed = 0f;
+                legs.Ground();
+                if (currentState != State.Patrol) legs.Face(targetPosition - transform.position, turnSpeed);
+                return;
+            }
+            if (poised)
+            {
+                poised = false;
+                if (targetDamageable != null) stats.PlayAlertSound();
+            }
+
             if (clickCue != null)
             {
                 if (UpdateStrike()) return;
-                if (currentState != State.Hunt && Time.time >= nextClickAt && !IsListening)
+                if (currentState == State.Patrol && Time.time >= nextClickAt)
                 {
-                    Vector3 clickOrigin = transform.position + Vector3.up * 1.65f;
-                    AudioManager.Instance.Play(clickCue, clickOrigin);
-                    SoundBus.Emit(clickOrigin, clickRadius, .92f, SoundType.Enemy, gameObject);
-                    listenUntil = Time.time + listeningTime;
-                    nextClickAt = Time.time + clickInterval;
-                }
-                if (IsListening && currentState != State.Hunt)
-                {
-                    if (currentState == State.Investigate) legs.Face(targetPosition - transform.position, turnSpeed);
-                    legs.Ground();
+                    Listen(listeningTime);
                     return;
                 }
             }
@@ -236,6 +400,18 @@ namespace EchoSound.Combat
             }
 
             UpdateMovement();
+        }
+
+        private void Listen(float duration)
+        {
+            bool alreadyListening = IsListening;
+            travelSpeed = 0f;
+            listenUntil = Time.time + duration;
+            nextClickAt = Time.time + clickInterval;
+            if (!clickCue || alreadyListening) return;
+            Vector3 origin = GrabMouth;
+            AudioManager.Instance.Play(clickCue, origin);
+            SoundBus.Emit(origin, clickRadius, .92f, SoundType.Enemy, gameObject);
         }
 
         private bool UpdateStrike()
@@ -251,12 +427,24 @@ namespace EchoSound.Combat
                 attackResolved = false;
                 strikeDirection = targetPosition - transform.position;
                 nextStrikeAt = Time.time + AttackDuration + .25f;
+                if (strikeTransform) strikeTransform.GetComponent<ICreatureGrabTarget>()?.AlertToStrike(this);
             }
-            legs.Ground();
+            // A lateral leap across the jamb commits to the opening, even if the
+            // listener backed away. The capsule and reach test still respect walls.
+            if (!attackResolved && !float.IsPositiveInfinity(lungeAt))
+            {
+                Vector3 across = Vector3.ProjectOnPlane(doorway - transform.position, Vector3.up);
+                float travel = Mathf.Min(8.5f, (across.magnitude - .84f) / Mathf.Max(.001f, Time.deltaTime));
+                if (travel > 0 && legs.CanAdvance(across.normalized)) legs.Move(across, travel);
+                else legs.Ground();
+            }
+            else legs.Ground();
+            travelSpeed = 0f;
             if (!attackResolved) legs.Face(strikeDirection, turnSpeed);
             if (!attackResolved && AttackProgress >= .46f)
             {
                 attackResolved = true;
+                lungeAt = float.PositiveInfinity;
                 if (currentState == State.Hunt && targetDamageable == strikeTarget &&
                     CanReach(strikeTarget, strikeTransform))
                 {
@@ -272,7 +460,7 @@ namespace EchoSound.Combat
 
         private void HitOrGrab()
         {
-            if (!strikeTransform.TryGetComponent(out ICreatureGrabTarget grabTarget))
+            if (!AllowGrabs || !strikeTransform.TryGetComponent(out ICreatureGrabTarget grabTarget))
             {
                 stats.TryAttack(strikeTarget);
                 return;
@@ -286,8 +474,9 @@ namespace EchoSound.Combat
             held = grabTarget;
             GrabStyle = style;
             grabStarted = Time.time;
+            grabSnaps = 0;
             slamNext = !slamNext;
-            attackStarted = float.NegativeInfinity;
+            // Keep the strike clock running underneath the grab's crossfade.
             if (grabCue != null) AudioManager.Instance.Play(grabCue, GrabMouth);
             else stats.PlayAlertSound();
             SoundBus.Emit(GrabMouth, 13f, 1.02f, SoundType.Enemy, gameObject);
@@ -296,10 +485,11 @@ namespace EchoSound.Combat
         private void UpdateGrab()
         {
             legs.Ground();
-            float sway = GrabStyle == CreatureGrabStyle.StalkerSlam ? -.15f : .22f * Mathf.Sin(GrabProgress * 15f);
+            Vector3 offset = CaptureOffset;
             if (IsFinishing)
-                sway = Finisher == CreatureFinisher.SideTear ? .35f * Mathf.Sin(FinisherProgress * Mathf.PI) : 0f;
-            Vector3 pull = transform.position + transform.forward * .88f + transform.right * sway;
+                offset = new Vector3(Finisher == CreatureFinisher.SideTear ? .28f * Mathf.Sin(FinisherProgress * Mathf.PI) : 0f,
+                    0f, Mathf.Lerp(offset.z, .90f, Mathf.SmoothStep(0f, 1f, FinisherProgress * 4f)));
+            Vector3 pull = transform.TransformPoint(offset);
             if (strikeTransform == null || strikeTarget == null || !strikeTarget.IsAlive ||
                 !held.PullToward(this, pull, 3.4f, Time.deltaTime))
             {
@@ -312,21 +502,46 @@ namespace EchoSound.Combat
                 return;
             }
             held.AimGrab(this, GrabMouth);
-            if (GrabProgress >= 1f)
+            float progress = GrabProgress;
+            if ((grabSnaps == 0 && progress >= FirstSnapTime) ||
+                (grabSnaps == 1 && progress >= SecondSnapTime))
+            {
+                grabSnaps++;
+                PlayBite(.42f);
+            }
+            if (progress >= 1f)
             {
                 if (HasGrabReach()) StartFinisher();
                 else ReleaseGrab();
             }
         }
 
+        private Vector3 CaptureOffset
+        {
+            get
+            {
+                float t = GrabProgress;
+                bool slam = GrabStyle == CreatureGrabStyle.StalkerSlam;
+                float gather = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.05f, .26f, t));
+                float returnToCenter = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.78f, 1f, t));
+                float side = slam ? Mathf.Lerp(.30f, -.34f, gather) : Mathf.Lerp(.38f, .18f, gather);
+                return new Vector3(side * (1f - returnToCenter), 0f, Mathf.Lerp(1.37f, .82f, gather));
+            }
+        }
+
+        internal Vector3 CaptureHandTarget => transform.TransformPoint(CaptureOffset) + Vector3.up *
+            (GrabStyle == CreatureGrabStyle.StalkerSlam
+                ? Mathf.Lerp(1.15f, .64f, Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.08f, .31f, GrabProgress)))
+                : Mathf.Lerp(1.02f, 1.32f, Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.03f, .24f, GrabProgress))));
+
         private void StartFinisher()
         {
             finisherIndex = (finisherIndex + 1) % 3;
             finisherDuration = Finisher switch
             {
-                CreatureFinisher.SideTear => 1.66f,
-                CreatureFinisher.GroundFeed => 1.94f,
-                _ => 1.26f
+                CreatureFinisher.SideTear => 2.12f,
+                CreatureFinisher.GroundFeed => 2.38f,
+                _ => 1.83f
             };
             finisherStarted = Time.time;
             closingBitePlayed = false;
@@ -344,15 +559,21 @@ namespace EchoSound.Combat
                 ReleaseGrab();
                 return;
             }
-            if (progress >= .75f && !closingBitePlayed)
+            // The final clamp is synchronized with the jaw keys in the three finisher clips.
+            if (progress >= .83f && !closingBitePlayed)
             {
                 closingBitePlayed = true;
-                if (biteCue != null) AudioManager.Instance.Play(biteCue, GrabMouth);
-                SoundBus.Emit(GrabMouth, 8f, .62f, SoundType.Enemy, gameObject);
+                PlayBite(.80f);
             }
             if (progress < 1f) return;
             if (HasGrabReach()) stats.TryAttack(strikeTarget, finishing: true);
             ReleaseGrab();
+        }
+
+        private void PlayBite(float intensity)
+        {
+            if (biteCue != null) AudioManager.Instance.Play(biteCue, GrabMouth);
+            SoundBus.Emit(GrabMouth, 8f, intensity, SoundType.Enemy, gameObject);
         }
 
         private bool HasGrabReach() =>
@@ -387,13 +608,23 @@ namespace EchoSound.Combat
             bool sprinting = currentState == State.Hunt && (stamina == null || stamina.CanSprint);
             float speed = patrolSpeed;
             if (currentState != State.Patrol) speed = sprinting ? huntSpeed : investigateSpeed;
-            if (legs.Travel(targetPosition, stopDist, speed, turnSpeed))
+            travelSpeed = Mathf.MoveTowards(travelSpeed, speed, Time.deltaTime * 13f);
+            if (legs.Travel(targetPosition, stopDist, travelSpeed, turnSpeed))
             {
                 if (sprinting && stamina != null) stamina.ConsumeSprint(Time.deltaTime);
                 if (animationBody == null || !animationBody.HasGaitBank) EmitWalkWave();
             }
             else
             {
+                travelSpeed = 0f;
+                // One last sonar check at an empty bearing. Stay quiet until
+                // something answers instead of repeatedly pinging a dead end.
+                if (currentState != State.Patrol && !searched && !CanReach(targetDamageable, targetTransform))
+                {
+                    searched = true;
+                    Listen(listeningTime);
+                    return;
+                }
                 if (emitWavesWhileIdle) EmitWalkWave();
                 if (currentState == State.Patrol && Time.time >= nextPatrolPickTime) PickNewPatrolPoint();
                 else if (currentState != State.Patrol && Time.time > stateExpireTime - huntTimeout * .5f) ReturnToPatrol();
@@ -411,13 +642,22 @@ namespace EchoSound.Combat
 
         public void OnFootPlanted(Vector3 position)
         {
+            if (IsNetworkReplica) return;
             if (stats.IsAlive && !IsStriking && held == null && !IsListening)
                 PlayFootstep(position);
         }
 
+        public void OnHandPlanted(Vector3 position)
+        {
+            if (IsNetworkReplica) return;
+            if (!stats.IsAlive || IsStriking || held != null || IsListening) return;
+            if (stepCue != null) AudioManager.Instance.Play(stepCue, position);
+            SoundBus.Emit(position, stepWaveRadius * .72f, .69f, SoundType.Enemy, gameObject);
+        }
+
         public void SetNextCapture(CreatureFinisher finisher, bool slamGrab)
         {
-            if (held != null) return;
+            if (held != null || finisher > CreatureFinisher.GroundFeed) return;
             finisherIndex = (int)finisher - 1;
             slamNext = slamGrab;
         }
@@ -441,6 +681,8 @@ namespace EchoSound.Combat
 
         private void ReturnToPatrol()
         {
+            poised = searched = false;
+            listenUntil = float.NegativeInfinity;
             currentState = State.Patrol;
             soundHitCount = 0;
             targetDamageable = null;

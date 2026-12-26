@@ -1,5 +1,3 @@
-using System;
-using System.Collections.Generic;
 using System.IO;
 using UnityEditor;
 using UnityEngine;
@@ -9,7 +7,7 @@ namespace EchoSound.Editor
 {
     /// <summary>
     /// Builds SoundCue assets for doors (open, close, blocked/locked)
-    /// from the imported audio packs into Resources and Settings.
+    /// from the mastered door variations into Resources and Settings.
     /// </summary>
     public static class DoorAudioProfileBuilder
     {
@@ -17,8 +15,6 @@ namespace EchoSound.Editor
         private const string SettingsDoorsDir = "Assets/EchoSound/Settings/Audio/SoundCues/Doors";
 
         private const string DefaultOpenPath = ResourcesDoorsDir + "/Door_Open_Default.asset";
-        private const string DefaultClosePath = ResourcesDoorsDir + "/Door_Close_Default.asset";
-        private const string DefaultBlockedPath = ResourcesDoorsDir + "/Door_Blocked_Default.asset";
 
         [InitializeOnLoadMethod]
         private static void AutoInit()
@@ -43,39 +39,20 @@ namespace EchoSound.Editor
             EnsureDirectory("Assets/EchoSound/Settings/Audio/SoundCues");
             EnsureDirectory(SettingsDoorsDir);
 
-            // 1. Gather clips from Doors Small Sound Pack & Basic RPG Sounds
-            var doorPackDir = "Assets/Doors Small Sound Pack";
-            var rpgAudioDir = "Assets/Multiple Solutions/Basic RPG Sounds/Audio";
-
-            // Metal open & close
-            var metalOpenClips = LoadSpecificClips(doorPackDir, new[] { "Drs_MetalDoor_Open_01" });
-            var metalCloseClips = LoadSpecificClips(doorPackDir, new[] { "Drs_MetalDoor_Close_01" });
-            var metalBlockedClips = LoadSpecificClips(rpgAudioDir, new[] { "Door Lock 1", "Door Lock 2", "Door Lock 3" });
-
-            // Wood open & close
-            var woodOpenClips = LoadSpecificClips(doorPackDir, new[] { "Drs_Wood_Door_Open_01", "Drs_Wood_Door_Open_02" });
-            var woodCloseClips = LoadSpecificClips(doorPackDir, new[] { "Drs_Wood_Door_Close_01", "Drs_Wood_Door_Close_02" });
-            var woodBlockedClips = LoadSpecificClips(rpgAudioDir, new[] { "Door Dungeon Lock 1", "Door Dungeon Lock 2", "Door Lock 4" });
-
-            // 2. Create Material-specific Cues in Resources/Audio/Doors
-            CreateOrUpdateCue(ResourcesDoorsDir + "/Door_Metal_Open.asset", metalOpenClips, 0.92f, 0.98f, 1.02f, 1.0f, 0.15f);
-            CreateOrUpdateCue(ResourcesDoorsDir + "/Door_Metal_Close.asset", metalCloseClips, 0.95f, 0.98f, 1.02f, 1.0f, 0.15f);
-            CreateOrUpdateCue(ResourcesDoorsDir + "/Door_Metal_Blocked.asset", metalBlockedClips, 0.85f, 0.98f, 1.02f, 1.0f, 0.15f);
-
-            CreateOrUpdateCue(ResourcesDoorsDir + "/Door_Wood_Open.asset", woodOpenClips, 0.90f, 0.98f, 1.02f, 1.0f, 0.15f);
-            CreateOrUpdateCue(ResourcesDoorsDir + "/Door_Wood_Close.asset", woodCloseClips, 0.95f, 0.98f, 1.02f, 1.0f, 0.15f);
-            CreateOrUpdateCue(ResourcesDoorsDir + "/Door_Wood_Blocked.asset", woodBlockedClips, 0.85f, 0.98f, 1.02f, 1.0f, 0.15f);
-
-            // Defaults fallback to Metal
-            CreateOrUpdateCue(DefaultOpenPath, metalOpenClips, 0.92f, 0.98f, 1.02f, 1.0f, 0.15f);
-            CreateOrUpdateCue(DefaultClosePath, metalCloseClips, 0.95f, 0.98f, 1.02f, 1.0f, 0.15f);
-            CreateOrUpdateCue(DefaultBlockedPath, metalBlockedClips, 0.85f, 0.98f, 1.02f, 1.0f, 0.15f);
-
-            // 3. Mirror in Settings/Audio/SoundCues/Doors
-            CreateOrUpdateCue(SettingsDoorsDir + "/Door_Metal_Open.asset", metalOpenClips, 0.92f, 0.98f, 1.02f, 1.0f, 0.15f);
-            CreateOrUpdateCue(SettingsDoorsDir + "/Door_Metal_Close.asset", metalCloseClips, 0.95f, 0.98f, 1.02f, 1.0f, 0.15f);
-            CreateOrUpdateCue(SettingsDoorsDir + "/Door_Wood_Open.asset", woodOpenClips, 0.90f, 0.98f, 1.02f, 1.0f, 0.15f);
-            CreateOrUpdateCue(SettingsDoorsDir + "/Door_Wood_Close.asset", woodCloseClips, 0.95f, 0.98f, 1.02f, 1.0f, 0.15f);
+            foreach (string material in new[] { "Metal", "Wood" })
+            {
+                foreach (string action in new[] { "Open", "Close", "Blocked" })
+                {
+                    string name = $"{material}_{action}";
+                    var clips = FoleyClips.Load("Doors", name);
+                    float volume = action == "Blocked" ? 0.8f : 0.88f;
+                    CreateOrUpdateCue($"{ResourcesDoorsDir}/Door_{name}.asset", clips, volume);
+                    if (material == "Metal")
+                        CreateOrUpdateCue($"{ResourcesDoorsDir}/Door_{action}_Default.asset", clips, volume);
+                    if (action != "Blocked")
+                        CreateOrUpdateCue($"{SettingsDoorsDir}/Door_{name}.asset", clips, volume);
+                }
+            }
 
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
@@ -83,26 +60,7 @@ namespace EchoSound.Editor
             Debug.Log("[DoorAudioProfileBuilder] Successfully built and registered door SoundCues in Resources/Audio/Doors and Settings/Audio/SoundCues/Doors.");
         }
 
-        private static AudioClip[] LoadSpecificClips(string folderPath, string[] fileNamesWithoutExt)
-        {
-            var list = new List<AudioClip>();
-            foreach (string name in fileNamesWithoutExt)
-            {
-                string path = $"{folderPath}/{name}.wav";
-                var clip = AssetDatabase.LoadAssetAtPath<AudioClip>(path);
-                if (clip != null) list.Add(clip);
-            }
-            return list.ToArray();
-        }
-
-        private static SoundCue CreateOrUpdateCue(
-            string assetPath,
-            AudioClip[] clips,
-            float baseVolume,
-            float minPitch,
-            float maxPitch,
-            float spatialBlend = 1.0f,
-            float cooldown = 0.12f)
+        private static void CreateOrUpdateCue(string assetPath, AudioClip[] clips, float baseVolume)
         {
             var cue = AssetDatabase.LoadAssetAtPath<SoundCue>(assetPath);
             bool isNew = (cue == null);
@@ -116,12 +74,12 @@ namespace EchoSound.Editor
             cue.baseVolume = baseVolume;
             cue.volumeVariation = new Vector2(0.95f, 1.05f);
             cue.basePitch = 1.0f;
-            cue.pitchVariation = new Vector2(minPitch, maxPitch);
-            cue.spatialBlend = spatialBlend;
+            cue.pitchVariation = new Vector2(0.98f, 1.02f);
+            cue.spatialBlend = 1f;
             cue.rolloffMode = AudioRolloffMode.Logarithmic;
             cue.minDistance = 2.0f;
             cue.maxDistance = 28f;
-            cue.cooldown = cooldown;
+            cue.cooldown = 0.15f;
             cue.emitToSoundBus = false;
 
             if (isNew)
@@ -132,7 +90,6 @@ namespace EchoSound.Editor
             {
                 EditorUtility.SetDirty(cue);
             }
-            return cue;
         }
 
         private static void EnsureDirectory(string relativePath)

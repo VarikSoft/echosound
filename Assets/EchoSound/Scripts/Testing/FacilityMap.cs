@@ -1,70 +1,239 @@
+using System.Collections.Generic;
 using EchoSound.Generation;
 using EchoSound.Rooms;
 using UnityEngine;
+using UnityEngine.UIElements;
+using Cursor = UnityEngine.Cursor;
 
 namespace EchoSound.Testing
 {
-    /// <summary>The floor plan uses the placed rooms, including the gaps occupied by long corridors.</summary>
+    /// <summary>Project the actual room footprints onto the plan, retaining long corridor gaps.</summary>
     public sealed class FacilityMap : MonoBehaviour
     {
+        private const float TileFraction = .77f;
         [SerializeField] private LevelGenerator generator;
         [SerializeField] private FirstPersonPlayer player;
         [SerializeField] private KeyCode mapKey = KeyCode.M;
-
-        private static readonly Color Ink = new Color(.07f, .11f, .14f, .97f);
-        private static readonly Color Line = new Color(.23f, .34f, .37f);
-        private static readonly Color Unvisited = new Color(.13f, .19f, .23f);
-        private static readonly Color Visited = new Color(.19f, .34f, .37f);
-        private static readonly Color Here = new Color(.58f, .92f, .84f);
-        private static readonly Color Letter = new Color(.88f, .92f, .92f);
+        [SerializeField] private VisualTreeAsset roomTemplate, linkTemplate;
 
         private GeneratedLevel level;
         private Rect[] rooms;
-        private bool[] visited;
+        private Label[] tiles;
+        private VisualElement[] salvage;
+        private readonly List<(int a, int b, VisualElement line)> links = new();
         private Rect bounds;
         private int current = -1;
         private bool open;
-        private GUIStyle title, label, number, darkNumber;
+        private VisualElement map, hint, plan, geometry, marker, locator, coverage;
+        private Label location, address, visited, magnification;
+        private int explored;
+        private ExtractionMission mission;
+        private ExtractionRun markedRun;
+        private int[] distanceHome;
+        private int lastRoom, markedFrom, markedRevision;
+        private float zoom = 1f;
+        private Vector2 origin;
+        private float scale;
+
+        private void Start()
+        {
+            if (player == null || generator == null) return;
+            var root = player.GetComponent<UIDocument>().rootVisualElement;
+            hint = root.Q("map-hint");
+            map = root.Q("floor-plan");
+            mission = generator.GetComponent<ExtractionMission>();
+            plan = map.Q("plan");
+            geometry = plan.Q("geometry");
+            locator = plan.Q("locator");
+            marker = plan.Q("marker");
+            location = map.Q<Label>("location");
+            address = map.Q<Label>("address");
+            visited = map.Q<Label>("visited");
+            coverage = map.Q("coverage");
+            magnification = map.Q<Label>("magnification");
+            hint.Q<Label>("map-key").text = map.Q<Label>("close-key").text = mapKey.ToString();
+            plan.RegisterCallback<GeometryChangedEvent>(_ => LayoutPlan());
+        }
+
+        private void OnDisable()
+        {
+            open = false;
+            if (player) player.MapOpen = false;
+            map?.AddToClassList("hidden");
+            hint?.AddToClassList("hidden");
+        }
 
         private void Update()
         {
-            if (generator == null || player == null) return;
+            if (player == null || map == null || generator == null) return;
             if (level != generator.Current) ReadLevel(generator.Current);
-            if (level == null) return;
-            if (Time.timeScale <= 0f || player.Health != null && !player.Health.IsAlive)
-            {
-                open = false;
-                return;
-            }
-            if (Cursor.lockState == CursorLockMode.Locked && Input.GetKeyDown(mapKey)) open = !open;
+            bool playing = level != null && Time.timeScale > 0f && (player.Health == null || player.Health.IsAlive);
+            if (!playing || player.IsCaptured) open = false;
+            else if (Cursor.lockState == CursorLockMode.Locked && Input.GetKeyDown(mapKey)) open = !open;
+            player.MapOpen = open;
+            map.EnableInClassList("hidden", !open);
+            hint.EnableInClassList("hidden", !playing || open || player.IsCaptured);
+            if (!playing) return;
 
             Vector2 point = PlanPosition(player.transform.position);
-            current = -1;
-            for (int index = 0; index < rooms.Length; index++)
+            int next = -1;
+            for (int i = 0; i < rooms.Length; i++)
             {
-                if (!rooms[index].Contains(point)) continue;
-                current = index;
-                visited[index] = true;
+                if (!rooms[i].Contains(point)) continue;
+                next = i;
                 break;
+            }
+            if (next != current)
+            {
+                if (current >= 0) tiles[current].RemoveFromClassList("here");
+                current = next;
+                if (current >= 0)
+                {
+                    lastRoom = current;
+                    if (!tiles[current].ClassListContains("visited"))
+                    {
+                        tiles[current].AddToClassList("visited");
+                        explored++;
+                        UpdateCoverage();
+                    }
+                    tiles[current].AddToClassList("here");
+                    location.text = level.Rooms[current].displayName;
+                    address.text = $"ROOM {current + 1:00}";
+                    foreach (var link in links)
+                        if (tiles[link.a].ClassListContains("visited") && tiles[link.b].ClassListContains("visited"))
+                            link.line.AddToClassList("visited");
+                }
+                else ShowCorridor();
+            }
+            if (!open) return;
+            if (mission != null && mission.Run != null) MarkSalvage(mission.Run);
+            float nextZoom = Mathf.Clamp(zoom + Input.mouseScrollDelta.y * .25f, 1f, 3f);
+            if (nextZoom != zoom)
+            {
+                zoom = nextZoom;
+                LayoutPlan();
+            }
+            MoveMarker();
+        }
+
+        private void UpdateCoverage()
+        {
+            visited.text = explored.ToString("00");
+            coverage.style.width = Length.Percent(100f * explored / Mathf.Max(1, rooms.Length));
+        }
+
+        private void ShowCorridor()
+        {
+            address.text = "IN TRANSIT";
+            location.text = "Corridor";
+        }
+
+        private void MarkSalvage(ExtractionRun run)
+        {
+            if (markedRun == run && markedRevision == run.Revision && markedFrom == lastRoom) return;
+            if (markedRun != run || markedRevision != run.Revision)
+            {
+                markedRun = run;
+                PlaceSalvage(run);
+                tiles[0].AddToClassList("exit");
+                map.Q("salvage-legend").RemoveFromClassList("hidden");
+                map.Q("contract-legend").EnableInClassList("hidden", run.ContractRoom < 0);
+                map.Q("heavy-legend").EnableInClassList("hidden", run.HeavyRoom < 0 || run.IsDelivered(run.HeavyRoom));
+                markedRevision = run.Revision;
+            }
+            markedFrom = lastRoom;
+            foreach (var link in links) link.line.RemoveFromClassList("route");
+            if (run.Hand < 0 && !run.QuotaMet) return;
+
+            // Follow decreasing graph distance, including when a long corridor spans multiple cells.
+            int room = lastRoom;
+            while (room > 0)
+            {
+                int previous = room;
+                foreach (var link in links)
+                {
+                    if (link.a != room && link.b != room) continue;
+                    int other = link.a == room ? link.b : link.a;
+                    if (distanceHome[other] >= distanceHome[room]) continue;
+                    link.line.AddToClassList("route");
+                    room = other;
+                    break;
+                }
+                if (room == previous) break;
+            }
+        }
+
+        private void PlaceSalvage(ExtractionRun run)
+        {
+            for (int i = 1; i < tiles.Length; i++)
+            {
+                var icon = salvage[i];
+                bool available = run.ValueAt(i) > 0;
+                icon.EnableInClassList("hidden", !available);
+                if (!available) continue;
+                var core = mission.CoreAt(i);
+                bool heavy = i == run.HeavyRoom;
+                icon.EnableInClassList("heavy-cargo", heavy);
+                icon.EnableInClassList("rare", core && core.Rare);
+                icon.EnableInClassList("contract-target", core && core.ContractTarget);
+                Vector3 world = heavy ? mission.HeavyMarkerPosition : core.transform.position;
+                // A dropped core may be in a different room or halfway down a corridor.
+                Vector2 position = !heavy && world == level.Rooms[i].AnchorPosition
+                    ? rooms[i].center + new Vector2(rooms[i].width, -rooms[i].height) * (.5f * TileFraction)
+                    : PlanPosition(world);
+                icon.style.left = origin.x + position.x * scale;
+                icon.style.top = origin.y + position.y * scale;
             }
         }
 
         private void ReadLevel(GeneratedLevel next)
         {
             level = next;
+            current = -1;
+            var roomsLayer = plan.Q("rooms");
+            var linesLayer = plan.Q("links");
+            roomsLayer.Clear();
+            linesLayer.Clear();
+            links.Clear();
             if (next == null) return;
+
+            ShowCorridor();
+            lastRoom = 0;
+            markedRun = null;
+            markedRevision = markedFrom = -1;
+            distanceHome = next.Graph.Distances();
+            zoom = 1f;
+            explored = 0;
+            map.Q<Label>("seed").text = $"SEED {generator.seed}";
             rooms = new Rect[next.Rooms.Count];
-            visited = new bool[rooms.Length];
-            for (int index = 0; index < rooms.Length; index++)
+            map.Q<Label>("total").text = $"/ {rooms.Length:00}";
+            UpdateCoverage();
+            tiles = new Label[rooms.Length];
+            salvage = new VisualElement[rooms.Length];
+            for (int i = 0; i < rooms.Length; i++)
             {
-                RoomTemplate room = next.Rooms[index];
+                RoomTemplate room = next.Rooms[i];
                 Vector2 centre = PlanPosition(room.transform.position);
                 Vector2 size = Vector2.one * room.footprint;
-                rooms[index] = new Rect(centre - size * .5f, size);
-                Rect rect = rooms[index];
-                bounds = index == 0 ? rect : Rect.MinMaxRect(Mathf.Min(bounds.xMin, rect.xMin),
+                Rect rect = rooms[i] = new Rect(centre - size * .5f, size);
+                bounds = i == 0 ? rect : Rect.MinMaxRect(Mathf.Min(bounds.xMin, rect.xMin),
                     Mathf.Min(bounds.yMin, rect.yMin), Mathf.Max(bounds.xMax, rect.xMax), Mathf.Max(bounds.yMax, rect.yMax));
+
+                tiles[i] = roomTemplate.Instantiate().Q<Label>("room");
+                salvage[i] = tiles[i].Q("salvage");
+                roomsLayer.Add(tiles[i]);
+                for (int side = 0; side < 4; side++)
+                {
+                    int neighbour = LevelReachability.Neighbour(next.Graph, i, side);
+                    if (neighbour <= i) continue;
+                    var line = linkTemplate.Instantiate().Q("link");
+                    linesLayer.Add(line);
+                    links.Add((i, neighbour, line));
+                }
             }
+            // Draw all icons above the tiles, even if a core has changed rooms.
+            foreach (var icon in salvage) roomsLayer.Add(icon);
+            LayoutPlan();
         }
 
         private Vector2 PlanPosition(Vector3 position)
@@ -73,117 +242,53 @@ namespace EchoSound.Testing
             return new Vector2(local.x, -local.z);
         }
 
-        private void OnGUI()
+        private void LayoutPlan()
         {
-            if (level == null || Time.timeScale <= 0f || player.Health != null && !player.Health.IsAlive) return;
-            if (Event.current.type != EventType.Repaint) return;
-            EnsureStyles();
-            Color previous = GUI.color;
-            int depth = GUI.depth;
-            GUI.depth = -20;
-            try
+            var viewport = plan.contentRect;
+            if (level == null || rooms.Length == 0 || !(viewport.width > 0 && viewport.height > 0)) return;
+            scale = zoom * Mathf.Min(viewport.width / bounds.width, viewport.height / bounds.height);
+            magnification.text = zoom.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) + "x";
+            origin = viewport.center - bounds.center * scale;
+            for (int i = 0; i < rooms.Length; i++)
             {
-                if (open) DrawMap();
-                else GUI.Label(new Rect(Screen.width - 98f, 20f, 80f, 24f), $"{mapKey}  /  MAP", label);
+                Vector2 size = rooms[i].size * (scale * TileFraction);
+                Place(tiles[i], origin + rooms[i].center * scale, size);
+                tiles[i].text = size.x >= 26f ? (i + 1).ToString("00") : "";
             }
-            finally
+            if (markedRun != null) PlaceSalvage(markedRun);
+
+            float thickness = Mathf.Clamp(generator.catalog.roomSize * scale * .11f, 3f, 13f);
+            foreach (var link in links)
             {
-                GUI.color = previous;
-                GUI.depth = depth;
+                Vector2 a = origin + rooms[link.a].center * scale;
+                Vector2 b = origin + rooms[link.b].center * scale;
+                Vector2 delta = b - a;
+                var size = new Vector2(Mathf.Max(Mathf.Abs(delta.x), thickness), Mathf.Max(Mathf.Abs(delta.y), thickness));
+                Place(link.line, (a + b) * .5f, size);
             }
+            MoveMarker();
         }
 
-        private void DrawMap()
+        private static void Place(VisualElement element, Vector2 centre, Vector2 size)
         {
-            float width = Mathf.Min(Screen.width * .91f, 1110f);
-            float height = Mathf.Min(Screen.height * .88f, 780f);
-            Rect panel = new Rect((Screen.width - width) * .5f, (Screen.height - height) * .5f, width, height);
-            Box(new Rect(0, 0, Screen.width, Screen.height), new Color(.008f, .019f, .025f, .65f));
-            Box(panel, Ink);
-            Box(new Rect(panel.x, panel.y, panel.width, 2f), Here);
-            GUI.Label(new Rect(panel.x + 23, panel.y + 13, 195, 32), "FACILITY MAP", title);
-            GUI.Label(new Rect(panel.xMax - 67, panel.y + 18, 60, 25), $"{mapKey}  CLOSE", label);
-            Box(new Rect(panel.x + 22, panel.y + 54, width - 44, 1), Line);
-            Box(new Rect(panel.x + 22, panel.yMax - 58, width - 44, 1), Line);
+            element.style.left = centre.x - size.x * .5f;
+            element.style.top = centre.y - size.y * .5f;
+            element.style.width = size.x;
+            element.style.height = size.y;
+        }
 
-            Rect viewport = new Rect(panel.x + 22, panel.y + 65, width - 44, height - 136);
-            float scale = Mathf.Min(viewport.width / bounds.width, viewport.height / bounds.height);
-            Vector2 origin = viewport.center - bounds.center * scale;
-            DrawFloorPlan(origin, scale);
-
+        private void MoveMarker()
+        {
             Vector2 point = origin + PlanPosition(player.transform.position) * scale;
             Vector3 forward = generator.transform.InverseTransformDirection(player.transform.forward);
-            DrawMarker(point, Mathf.Atan2(forward.x, forward.z) * Mathf.Rad2Deg);
-
-            string location = current >= 0 ? level.Rooms[current].name : "Connector";
-            GUI.Label(new Rect(panel.x + 23, panel.yMax - 52, width - 46, 22), $"{location}    ·    Seed {generator.seed}", label);
-            Legend(panel.x + 24, panel.yMax - 24, Here, "You");
-            Legend(panel.x + 92, panel.yMax - 24, Visited, "Visited");
-            Legend(panel.x + 184, panel.yMax - 24, Unvisited, "Unvisited");
-        }
-
-        private void DrawFloorPlan(Vector2 origin, float scale)
-        {
-            float linkWidth = Mathf.Clamp(generator.catalog.roomSize * scale * .20f, 2f, 19f);
-            for (int index = 0; index < rooms.Length; index++)
-            {
-                for (int side = 0; side < 4; side++)
-                {
-                    int next = LevelReachability.Neighbour(level.Graph, index, side);
-                    if (next <= index) continue;
-                    Vector2 a = origin + rooms[index].center * scale;
-                    Vector2 b = origin + rooms[next].center * scale;
-                    bool vertical = side == (int)DoorSide.North || side == (int)DoorSide.South;
-                    Rect link = vertical
-                        ? new Rect(a.x - linkWidth * .5f, Mathf.Min(a.y, b.y), linkWidth, Mathf.Abs(a.y - b.y))
-                        : new Rect(Mathf.Min(a.x, b.x), a.y - linkWidth * .5f, Mathf.Abs(a.x - b.x), linkWidth);
-                    Box(link, visited[index] && visited[next] ? Visited : Line);
-                }
-            }
-
-            for (int index = 0; index < rooms.Length; index++)
-            {
-                Rect room = rooms[index];
-                Rect tile = new Rect(origin + room.position * scale + Vector2.one * 2f, room.size * scale - Vector2.one * 4f);
-                if (tile.width < 2f || tile.height < 2f) continue;
-                bool selected = index == current;
-                Box(tile, selected ? Here : Line);
-                Box(new Rect(tile.x + 1, tile.y + 1, tile.width - 2, tile.height - 2),
-                    selected ? Here : visited[index] ? Visited : Unvisited);
-                if (tile.width >= 24f) GUI.Label(tile, (index + 1).ToString("00"), selected ? darkNumber : number);
-            }
-        }
-
-        private static void DrawMarker(Vector2 point, float angle)
-        {
-            Matrix4x4 matrix = GUI.matrix;
-            GUIUtility.RotateAroundPivot(angle, point);
-            Box(new Rect(point.x - 3, point.y - 7, 6, 12), Ink);
-            Box(new Rect(point.x - 1, point.y - 11, 2, 10), Letter);
-            Box(new Rect(point.x - 2, point.y - 3, 4, 6), Letter);
-            GUI.matrix = matrix;
-        }
-
-        private void Legend(float x, float y, Color colour, string text)
-        {
-            Box(new Rect(x, y + 6, 9, 9), colour);
-            GUI.Label(new Rect(x + 14, y, 100, 19), text, label);
-        }
-
-        private static void Box(Rect rectangle, Color color)
-        {
-            GUI.color = color;
-            GUI.DrawTexture(rectangle, Texture2D.whiteTexture);
-            GUI.color = Color.white;
-        }
-
-        private void EnsureStyles()
-        {
-            if (title != null) return;
-            title = new GUIStyle(GUI.skin.label) { fontSize = 23, fontStyle = FontStyle.Bold, normal = { textColor = Letter } };
-            label = new GUIStyle(GUI.skin.label) { fontSize = 13, normal = { textColor = Letter } };
-            number = new GUIStyle(label) { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold };
-            darkNumber = new GUIStyle(number) { normal = { textColor = Ink } };
+            // At 1x show the entire floor. When zooming, follow the player up to each map edge.
+            Vector2 travel = Vector2.Max(Vector2.zero, (bounds.size * scale - plan.contentRect.size) * .5f);
+            Vector2 focus = plan.contentRect.center - point;
+            geometry.style.translate = new Translate(Mathf.Clamp(focus.x, -travel.x, travel.x),
+                Mathf.Clamp(focus.y, -travel.y, travel.y));
+            locator.style.left = point.x;
+            locator.style.top = point.y;
+            marker.style.rotate = new Rotate(new Angle(Mathf.Atan2(forward.x, forward.z) * Mathf.Rad2Deg));
         }
     }
 }

@@ -1,0 +1,88 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" editor-extension-mode="False">
+    <ui:Template name="BunkerMap" src="BunkerMap.uxml" />
+    <ui:Template name="Settings" src="Settings.uxml" />
+    <ui:Template name="Confirm" src="Confirm.uxml" />
+    <Style src="Common.uss" />
+    <Style src="MainMenu.uss" />
+    <ui:VisualElement class="echo screen menu">
+        <ui:VisualElement name="home" class="layer">
+            <ui:VisualElement class="mast row">
+                <ui:VisualElement class="hatch" />
+                <ui:Label text="DEEP SEA SALVAGE" class="mono" />
+                <ui:VisualElement class="baseline" />
+                <ui:VisualElement class="core-symbol" />
+                <ui:Label text="SALVAGE BANK" class="mono" />
+                <ui:Label name="balance" text="0 cr" class="mono" />
+            </ui:VisualElement>
+            <ui:VisualElement class="menu-body">
+                <ui:VisualElement class="wordmark" />
+                <ui:VisualElement class="row destination">
+                    <ui:Label name="sector-code" text="B1" class="mono badge" />
+                    <ui:Label name="sector-name" text="Surface Access" />
+                    <ui:VisualElement class="divider" />
+                    <ui:Label name="sector-depth" text="-10 m" class="mono" />
+                    <ui:Label name="sector-risk" text="Easy" class="mono risk" />
+                </ui:VisualElement>
+                <ui:Button name="play" class="primary">
+                    <ui:Label text="ENTER DRY DOCK" />
+                    <ui:VisualElement class="icon arrow" />
+                </ui:Button>
+                <ui:Button name="lan" class="action">
+                    <ui:Label text="Co-op" />
+                </ui:Button>
+                <ui:Button name="map" class="action">
+                    <ui:VisualElement class="icon icon-map" />
+                    <ui:Label text="Sector chart" />
+                </ui:Button>
+                <ui:Button name="lab" class="action">
+                    <ui:VisualElement class="icon icon-lab" />
+                    <ui:Label text="Monster lab" />
+                </ui:Button>
+                <ui:Button name="settings" class="action">
+                    <ui:VisualElement class="icon icon-settings" />
+                    <ui:Label text="Settings" />
+                </ui:Button>
+                <ui:Button name="quit" class="action">
+                    <ui:VisualElement class="icon icon-exit" />
+                    <ui:Label text="Quit game" />
+                </ui:Button>
+            </ui:VisualElement>
+            <ui:VisualElement class="row headphones">
+                <ui:VisualElement class="icon icon-headphones" />
+                <ui:Label text="Headphones recommended" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+        <ui:Instance template="BunkerMap" name="sectors" class="layer hidden" />
+        <ui:Instance template="Settings" name="options" class="layer hidden" />
+        <ui:Instance template="Confirm" name="confirm" class="layer hidden" />
+        <ui:VisualElement name="lan-page" class="layer shade centered hidden">
+            <ui:VisualElement class="sheet lan-sheet">
+                <ui:Label text="CREW CONNECTION" class="mono eyebrow" />
+                <ui:Label text="Co-op" class="display" />
+                <ui:VisualElement class="row lan-actions">
+                    <ui:Button name="steam-mode" class="secondary" text="Steam" />
+                    <ui:Button name="lan-mode" class="secondary" text="Local network" />
+                </ui:VisualElement>
+                <ui:TextField name="lan-name" label="Diver name" max-length="24" />
+                <ui:VisualElement name="lan-fields" class="hidden">
+                    <ui:TextField name="lan-address" label="Host address" text="127.0.0.1" max-length="128" />
+                    <ui:TextField name="lan-port" label="Port" text="7777" max-length="5" />
+                </ui:VisualElement>
+                <ui:VisualElement name="steam-fields">
+                    <ui:TextField name="steam-code" label="Steam lobby code" max-length="20" />
+                </ui:VisualElement>
+                <ui:Label name="lan-status" class="context lan-status" />
+                <ui:VisualElement class="row lan-actions">
+                    <ui:Button name="lan-host" class="primary" text="Host crew" />
+                    <ui:Button name="lan-join" class="secondary" text="Join crew" />
+                </ui:VisualElement>
+                <ui:Button name="lan-back" class="secondary" text="Back" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+        <ui:VisualElement name="loading" class="layer shade centered hidden">
+            <ui:VisualElement class="signal" />
+            <ui:Label name="loading-title" text="Loading" class="display" />
+            <ui:VisualElement class="progress"><ui:VisualElement name="load-progress" class="fill" /></ui:VisualElement>
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

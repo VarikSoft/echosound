@@ -37,12 +37,12 @@ namespace EchoSound.Generation
         public readonly List<Node> Nodes = new List<Node>();
         public readonly Dictionary<Vector2Int, int> Index = new Dictionary<Vector2Int, int>();
 
-        public RoomGraph(int seed, int roomCount, float loopChance)
+        public RoomGraph(int seed, int roomCount, float loopChance, bool singleExitSpawn = false)
         {
             var random = new System.Random(seed);
             roomCount = Mathf.Clamp(roomCount, 2, 64);
-            BuildConnectedRooms(roomCount, random);
-            AddExtraConnections(Mathf.Clamp01(loopChance), random);
+            BuildConnectedRooms(roomCount, random, singleExitSpawn);
+            AddExtraConnections(Mathf.Clamp01(loopChance), random, singleExitSpawn);
         }
 
         private RoomGraph() { }
@@ -61,7 +61,7 @@ namespace EchoSound.Generation
             return graph;
         }
 
-        private void BuildConnectedRooms(int roomCount, System.Random random)
+        private void BuildConnectedRooms(int roomCount, System.Random random, bool singleExitSpawn)
         {
             var availableConnections = new List<AvailableConnection>();
             AddRoom(Vector2Int.zero, availableConnections);
@@ -71,6 +71,7 @@ namespace EchoSound.Generation
                 int choice = random.Next(availableConnections.Count);
                 AvailableConnection connection = availableConnections[choice];
                 availableConnections.RemoveAt(choice);
+                if (singleExitSpawn && connection.RoomIndex == 0 && Nodes.Count > 1) continue;
 
                 Vector2Int sourceCell = Nodes[connection.RoomIndex].Cell;
                 Vector2Int nextCell = sourceCell + DoorLayout.Steps[connection.Direction];
@@ -94,9 +95,9 @@ namespace EchoSound.Generation
             }
         }
 
-        private void AddExtraConnections(float probability, System.Random random)
+        private void AddExtraConnections(float probability, System.Random random, bool singleExitSpawn)
         {
-            for (int roomIndex = 0; roomIndex < Nodes.Count; roomIndex++)
+            for (int roomIndex = singleExitSpawn ? 1 : 0; roomIndex < Nodes.Count; roomIndex++)
             {
                 for (int direction = 0; direction < 4; direction++)
                 {

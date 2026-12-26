@@ -4,13 +4,15 @@ using EchoSound.Rooms;
 using EchoSound.Sound;
 using EchoSound.VFX;
 using UnityEngine;
+using UnityEngine.UIElements;
+using Cursor = UnityEngine.Cursor;
 
 namespace EchoSound.Testing
 {
     /// <summary>A repeatable encounter using the same monsters and player as the bunker.</summary>
     public sealed class MonsterLab : MonoBehaviour
     {
-        private enum Encounter { Stalker = 1, FloorMimic, CeilingMimic, Both }
+        private enum Encounter { Stalker = 1, FloorMimic, CeilingMimic, Both, DarkHunt, WallMimic }
 
         [SerializeField] private GameObject playerPrefab;
         [SerializeField] private RoomTemplate arena;
@@ -24,8 +26,10 @@ namespace EchoSound.Testing
         private CreatureFinisher finisher;
         private bool slamGrab;
         private bool inspection = true;
+        private bool previousInspection;
         private int remainingNoise;
         private float nextNoise, nextInspection;
+        private VisualElement controls;
         private FirstPersonPlayer player;
         private HealthComponent health;
         private StalkerController stalker;
@@ -50,6 +54,8 @@ namespace EchoSound.Testing
                 return;
             }
 
+            controls = player.GetComponent<UIDocument>().rootVisualElement.Q("lab");
+            controls.RemoveFromClassList("hidden");
             Physics.SyncTransforms();
             navigation.Bake(new[] { arena }, .32f);
             ResetTrial();
@@ -64,6 +70,8 @@ namespace EchoSound.Testing
             else if (Input.GetKeyDown(KeyCode.Alpha2)) SelectTrial(Encounter.FloorMimic);
             else if (Input.GetKeyDown(KeyCode.Alpha3)) SelectTrial(Encounter.CeilingMimic);
             else if (Input.GetKeyDown(KeyCode.Alpha4)) SelectTrial(Encounter.Both);
+            else if (Input.GetKeyDown(KeyCode.Alpha5)) SelectTrial(Encounter.DarkHunt);
+            else if (Input.GetKeyDown(KeyCode.Alpha6)) SelectTrial(Encounter.WallMimic);
             else if (Input.GetKeyDown(KeyCode.T)) ResetTrial();
 
             if (stalker != null && Input.GetKeyDown(KeyCode.C))
@@ -80,6 +88,7 @@ namespace EchoSound.Testing
             {
                 inspection = !inspection;
                 nextInspection = 0f;
+                RefreshControls();
             }
             if (inspection && player.view != null && Time.time >= nextInspection)
             {
@@ -105,12 +114,19 @@ namespace EchoSound.Testing
 
         private void SelectTrial(Encounter choice)
         {
+            if (encounter == Encounter.DarkHunt) inspection = previousInspection;
+            if (choice == Encounter.DarkHunt)
+            {
+                previousInspection = inspection;
+                inspection = false;
+            }
             encounter = choice;
             ResetTrial();
         }
 
         private void ResetTrial()
         {
+            RefreshControls();
             Despawn(stalker);
             Despawn(mimic);
             stalker = null;
@@ -132,7 +148,27 @@ namespace EchoSound.Testing
                 stalker = Instantiate(stalkerPrefab, stalkerStart.position, stalkerStart.rotation, transform);
                 stalker.SetNextCapture(finisher, slamGrab);
             }
-            if (encounter != Encounter.Stalker)
+            if (encounter == Encounter.DarkHunt)
+            {
+                // Leave room to hear the borrowed footsteps before the reveal.
+                Vector3 forward = Vector3.ProjectOnPlane(playerStart.forward, Vector3.up).normalized;
+                mimic = Instantiate(mimicPrefab, playerStart.position + forward * 11f,
+                    Quaternion.LookRotation(-forward), transform);
+            }
+            else if (encounter == Encounter.WallMimic)
+            {
+                Vector3 back = -playerStart.forward;
+                if (!Physics.Raycast(playerStart.position + Vector3.up * 2.67f, back, out var wall,
+                        6f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+                {
+                    Debug.LogError("Monster Lab needs a wall behind the player start.", this);
+                    return;
+                }
+                player.Teleport(playerStart.position + back * .5f, Quaternion.LookRotation(back));
+                mimic = Instantiate(mimicPrefab, wall.point + wall.normal * .03f,
+                    Quaternion.LookRotation(Vector3.down, wall.normal), transform);
+            }
+            else if (encounter != Encounter.Stalker)
             {
                 Transform spawn = encounter == Encounter.CeilingMimic ? ceilingStart : floorStart;
                 mimic = Instantiate(mimicPrefab, spawn.position, spawn.rotation, transform);
@@ -146,14 +182,15 @@ namespace EchoSound.Testing
             Destroy(creature.gameObject);
         }
 
-        private void OnGUI()
+        private void RefreshControls()
         {
-            if (Event.current.type != EventType.Repaint || Time.timeScale <= 0f || health == null) return;
             string active = encounter switch
             {
                 Encounter.Stalker => "Stalker",
                 Encounter.FloorMimic => "Floor mimic",
                 Encounter.CeilingMimic => "Ceiling mimic",
+                Encounter.WallMimic => "Wall mimic",
+                Encounter.DarkHunt => "Mimic in darkness",
                 _ => "Both monsters"
             };
             string ending = finisher switch
@@ -162,14 +199,22 @@ namespace EchoSound.Testing
                 CreatureFinisher.GroundFeed => "Ground feed",
                 _ => "Face bite"
             };
-            float width = Mathf.Min(542, Screen.width - 30);
-            GUI.Box(new Rect(15, 15, width, 107), GUIContent.none);
-            GUI.Label(new Rect(27, 21, width - 24, 21), health.IsAlive ? active : "YOU DIED  ·  T  Retry");
-            GUI.Label(new Rect(27, 43, width - 24, 21), "1  Stalker    2  Floor mimic    3  Ceiling mimic    4  Both");
-            GUI.Label(new Rect(27, 65, width - 24, 21),
-                $"H  Draw attention    F  Inspection {(inspection ? "on" : "off")}    T  Reset");
-            if (stalker != null)
-                GUI.Label(new Rect(27, 87, width - 24, 21), $"C  Finisher: {ending}    X  Grab: {(slamGrab ? "Slam" : "Claw")}");
+            bool hasStalker = encounter is Encounter.Stalker or Encounter.Both;
+            controls.Q<Label>("trial").text = active;
+            controls.Q("attention").EnableInClassList("hidden", !hasStalker);
+            controls.Q("stalker-actions").EnableInClassList("hidden", !hasStalker);
+            controls.Q("mimic-actions").EnableInClassList("hidden", hasStalker);
+            controls.Q<Label>("inspection").text = inspection ? "Inspection on" : "Inspection off";
+            controls.Q<Label>("finisher").text = ending;
+            controls.Q<Label>("grab").text = slamGrab ? "Slam" : "Claw";
+            controls.Q<Label>("attack").text = encounter switch
+            {
+                Encounter.CeilingMimic => "Listen overhead",
+                Encounter.WallMimic => "Watch the wall",
+                _ => "Try looking away after the call"
+            };
+            for (int i = 1; i <= 6; i++)
+                controls.Q("trial-" + i).EnableInClassList("active", i == (int)encounter);
         }
     }
 }

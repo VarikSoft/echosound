@@ -12,11 +12,20 @@ namespace EchoSound.Puzzles
     public sealed class Signal : MonoBehaviour
     {
         [SerializeField] private bool isOn;
+        [Tooltip("Only on the final solution output. A hint here locks the reward until this signal fires.")]
+        public string coreHint;
+        public bool ReleasesCore => !string.IsNullOrWhiteSpace(coreHint);
 
         public bool IsOn => isOn;
+        public bool IsReplica { get; set; }
         public event Action<bool> Changed;
 
         public void Set(bool on)
+        {
+            if (!IsReplica) Apply(on);
+        }
+
+        public void Apply(bool on)
         {
             if (on == isOn) return;
             isOn = on;

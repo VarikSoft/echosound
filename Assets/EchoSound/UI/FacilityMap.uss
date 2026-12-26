@@ -1,0 +1,70 @@
+#floor-plan .atlas { background-color: #040c10; }
+#plan { flex-grow: 1; margin: 48px 80px; }
+.link { position: absolute; background-color: #3b555e; }
+.link.visited { background-color: #6cd1c2; }
+.link.route { background-color: var(--warm); }
+#map-cargo { color: var(--warm); }
+#map-cargo.urgent { color: var(--alert); }
+#salvage { position: absolute; margin-left: -10px; margin-top: -10px; width: 20px; height: 20px; }
+.atlas .core-symbol.rare { -unity-background-image-tint-color: var(--signal); }
+.tile.exit, .swatch.exit {
+    border-width: 2px;
+    border-color: var(--warm);
+    -unity-background-image-tint-color: var(--warm);
+}
+.echo .tile.exit { color: var(--warm); }
+.tile, .swatch {
+    background-image: url("Art/Room.svg");
+    -unity-background-image-tint-color: #71909d;
+}
+.tile { position: absolute; }
+.echo .tile {
+    -unity-text-align: middle-center;
+    -unity-font-definition: url("Fonts/RobotoMono-Regular.ttf");
+    font-size: 15px;
+    color: #c9dade;
+}
+.tile.visited, .swatch.visited { -unity-background-image-tint-color: var(--signal); background-color: transparent; }
+.echo .tile.visited { color: var(--signal); }
+.echo .tile.here { -unity-background-image-tint-color: var(--warm); color: transparent; }
+#locator {
+    position: absolute;
+    width: 116px;
+    height: 116px;
+    margin-left: -58px;
+    margin-top: -58px;
+    align-items: center;
+    justify-content: center;
+    background-image: url("Art/Locator.svg");
+}
+.direction {
+    width: 24px;
+    height: 24px;
+    background-image: url("Art/Marker.svg");
+    -unity-background-image-tint-color: var(--warm);
+}
+.compass { position: absolute; top: 12px; right: 10px; align-items: center; }
+.north { width: 65px; height: 65px; background-image: url("Art/Compass.svg"); }
+.zoom { position: absolute; left: 12px; bottom: 7px; padding: 5px 9px; background-color: #071519; color: var(--muted); font-size: 16px; }
+#magnification { color: var(--signal); margin-right: 14px; }
+.rail { width: 315px; margin-left: 46px; padding: 18px 0 12px; }
+.rail .eyebrow { font-size: 15px; letter-spacing: 2px; margin-bottom: 15px; }
+.room-address { color: var(--warm); margin: 8px 0 2px; }
+#address { margin-left: 10px; font-size: 18px; }
+#location { margin-bottom: 0; font-size: 49px; white-space: normal; }
+.exploration {
+    margin: 32px 0;
+    padding: 28px 0 32px;
+    border-top-width: 1px;
+    border-bottom-width: 1px;
+    border-color: var(--line);
+}
+.score .display { margin: 0 13px 10px 0; font-size: 51px; }
+.rail .progress { width: 100%; height: 5px; background-color: #263d41; }
+#total { color: var(--muted); font-size: 23px; }
+.symbol { height: 33px; font-size: 18px; color: #d3e1e1; }
+.symbol Label { margin-left: 18px; }
+.swatch { width: 24px; height: 24px; }
+.passage { width: 24px; height: 6px; background-color: #506b73; }
+.atlas .core-symbol.contract-target { -unity-background-image-tint-color: #e0b0ff; }
+.atlas .core-symbol.heavy-cargo { -unity-background-image-tint-color: #a4d5ff; }

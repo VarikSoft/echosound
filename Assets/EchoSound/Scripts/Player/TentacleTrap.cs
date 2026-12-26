@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using EchoSound.Combat;
 using EchoSound.Interaction;
 using EchoSound.Puzzles;
 using EchoSound.Sound;
@@ -7,7 +8,7 @@ using UnityEngine;
 namespace EchoSound
 {
     /// <summary>A concealed creature may take a swipe when a player enters its reach.</summary>
-    public sealed class TentacleTrap : MonoBehaviour
+    public sealed class TentacleTrap : MonoBehaviour, IRescuableGrabber
     {
         [SerializeField] private PressurePlate plate;
         [SerializeField] private BoxCollider ambushArea;
@@ -21,19 +22,25 @@ namespace EchoSound
         [SerializeField, Min(0.1f)] private float windup = 0.32f;
         [SerializeField, Min(0.15f)] private float pullDuration = 1.05f;
         [SerializeField, Min(0.1f)] private float pullSpeed = 6f;
+        [Tooltip("Minimum time inside the intake after the pull.")]
         [SerializeField, Min(.15f)] private float swallowDuration = 1.36f;
+        [Tooltip("Escape window from first contact, including the pull and time inside.")]
+        [SerializeField, Min(.1f)] private float holdTime = 3.1f;
+        [SerializeField, Min(0f)] private float damage = 40f;
         [SerializeField, Range(0, 1)] private float baseChance = .39f;
         [SerializeField, Min(1f)] private float reach = 4.65f;
 
         public bool DemonstrationMode { get; set; }
+        public SoundCue[] ReplicaCues => new[] { warningCue, grabCue, throatCue };
 
         private enum Phase { Waiting, Warning, Pulling, Swallowing, Retracting }
         private enum Attack { LowHook, Overhead, SideSweep }
 
         private Phase phase;
-        private FirstPersonPlayer victim;
+        private ITrapTarget victim;
+        private FirstPersonPlayer replicaVictim;
         private float phaseStarted;
-        private readonly HashSet<FirstPersonPlayer> inside = new HashSet<FirstPersonPlayer>();
+        private readonly HashSet<ITrapTarget> inside = new HashSet<ITrapTarget>();
         private float retryAt;
         private Vector3 releaseFocus;
         private float releaseExtension;
@@ -42,8 +49,25 @@ namespace EchoSound
         private Attack attack;
         private int nextAttack;
         private Vector3 swallowFrom;
+        private float gripEndsAt;
         private int throatBeat;
         private float Bend => attack == Attack.LowHook ? -1f : 1f;
+
+        private void DrawLining(Camera camera)
+        {
+            var player = replicaVictim ? replicaVictim : victim as FirstPersonPlayer;
+            if (player && player.IsCaptured && camera == player.view)
+                tentacle.DrawLining(drain, camera);
+        }
+
+        public void SetReplicaVictim(FirstPersonPlayer player)
+        {
+            Camera.onPreCull -= DrawLining;
+            replicaVictim = player;
+            if (player) Camera.onPreCull += DrawLining;
+        }
+
+        private void OnDestroy() => SetReplicaVictim(null);
 
         private void FixedUpdate()
         {
@@ -69,19 +93,20 @@ namespace EchoSound
         {
             foreach (Interactor interactor in Interactor.Active)
             {
-                if (!interactor.TryGetComponent(out FirstPersonPlayer player) || !CanCatch(player)) continue;
+                if (!interactor.TryGetComponent(out ITrapTarget player) || !CanCatch(player)) continue;
                 if (!InAmbushArea(player.transform.position) || !inside.Add(player)) continue;
                 if (!DemonstrationMode && (Time.time < retryAt || !RollFor(player) || !CanReach(player))) continue;
                 victim = player;
                 attack = (Attack)nextAttack;
                 nextAttack = (nextAttack + 1) % 3;
                 Begin(Phase.Warning);
+                victim.AlertToStrike(this);
                 EmitAt(drain.position, warningCue, 7f, DemonstrationMode ? .85f : .52f);
                 return;
             }
         }
 
-        private bool RollFor(FirstPersonPlayer player)
+        private bool RollFor(ITrapTarget player)
         {
             float chance = player.IsCrouching ? baseChance * .31f : baseChance;
             if (!player.IsCrouching && player.PlanarSpeed > 5.3f) chance *= 1.48f;
@@ -96,7 +121,7 @@ namespace EchoSound
             return Mathf.Abs(local.x) <= half.x && Mathf.Abs(local.y) <= half.y && Mathf.Abs(local.z) <= half.z;
         }
 
-        private bool CanReach(FirstPersonPlayer player)
+        private bool CanReach(ITrapTarget player)
         {
             Vector3 start = drain.position - drain.right * .47f;
             Vector3 target = player.transform.position + Vector3.up * .86f;
@@ -114,7 +139,7 @@ namespace EchoSound
                 Retract();
                 return;
             }
-            Vector3 eye = victim.view.transform.position;
+            Vector3 eye = victim.EyePosition;
             Vector3 strikePoint = eye + victim.transform.forward * .95f - Vector3.up * .14f;
             Vector3 towardsVictim = Vector3.ProjectOnPlane(strikePoint - drain.position, Vector3.up).normalized;
             Vector3 side = Vector3.Cross(Vector3.up, towardsVictim);
@@ -135,11 +160,14 @@ namespace EchoSound
 
             Vector3 launch = -towardsVictim * 1.05f + Vector3.up * (attack == Attack.Overhead ? 3.75f : 2.95f);
             if (attack == Attack.SideSweep) launch += side * 1.9f;
-            if (!victim.TryGrab(this, launch, drain.position, Bend))
+            // A short pull gives the player more time inside, never a shorter escape window.
+            float duration = Mathf.Max(holdTime, pullDuration + swallowDuration);
+            if (!victim.TryGrab(this, launch, drain.position, Bend, CreatureGrabStyle.Trap, duration))
             {
                 Retract();
                 return;
             }
+            gripEndsAt = Time.time + duration;
             strikeOffset = strikePoint - victim.transform.position;
             Begin(Phase.Pulling);
             EmitAt(strikePoint, grabCue, 12f, 1.25f);
@@ -172,6 +200,7 @@ namespace EchoSound
             }
             swallowFrom = victim.transform.position;
             Begin(Phase.Swallowing);
+            Camera.onPreCull += DrawLining;
             throatBeat = 0;
             SoundInside(.55f, 1.1f);
         }
@@ -183,9 +212,9 @@ namespace EchoSound
                 Retract();
                 return;
             }
-            float progress = Mathf.Clamp01((Time.time - phaseStarted) / swallowDuration);
+            float progress = Mathf.InverseLerp(phaseStarted, gripEndsAt, Time.time);
             Vector3 lip = drain.position - drain.right * .28f - Vector3.up * .42f;
-            Vector3 inside = drain.position + drain.right * 1.68f - Vector3.up * .39f;
+            Vector3 inside = drain.position + drain.right * 1.32f - Vector3.up * .39f;
             float squeeze = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.34f, .68f, progress));
             float finish = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.69f, 1f, progress));
             Vector3 atLip = Vector3.Lerp(swallowFrom, lip, Mathf.SmoothStep(0f, 1f, progress / .34f));
@@ -198,11 +227,12 @@ namespace EchoSound
                 return;
             }
 
-            Vector3 grip = victim.transform.position + Vector3.up * Mathf.Lerp(1.10f, .32f, progress);
+            // Keep the outer coil behind the camera once the inner arm takes over.
+            Vector3 grip = position + Vector3.up * Mathf.Lerp(1.10f, .32f, progress) - drain.right * (.56f * squeeze);
             tentacle.Reach(grip, Mathf.Lerp(1f, .48f, progress), .88f + .12f * finish, Bend);
             if (innerTendril != null)
                 innerTendril.Reach(position + Vector3.up * .17f + side * .24f,
-                    Mathf.Sin(progress * Mathf.PI) * .85f, .65f + .35f * squeeze, -Bend);
+                    Mathf.Sin(progress * Mathf.PI * .78f) * .85f, .65f + .35f * squeeze, -Bend);
             if (throatBeat == 0 && progress >= .34f)
             {
                 throatBeat++;
@@ -215,13 +245,14 @@ namespace EchoSound
             }
             if (progress < 1f) return;
 
-            // A capture finishes through the usual death event, even during damage invulnerability.
-            victim.Health.SetHealth(0f);
+            // Return to the corridor before damage can trigger a death or a respawn.
+            ITrapTarget caught = victim;
             Retract();
+            caught.Health.TakeDamage(new DamageInfo(damage, DamageType.Environmental, gameObject, caught.transform.position));
         }
 
-        private static bool CanCatch(FirstPersonPlayer player) =>
-            player != null && player.isActiveAndEnabled && player.Health != null && player.Health.IsAlive;
+        private static bool CanCatch(ITrapTarget player) =>
+            player is MonoBehaviour behaviour && behaviour && player.isActiveAndEnabled && player.Health != null && player.Health.IsAlive;
 
         private void Retract()
         {
@@ -229,9 +260,17 @@ namespace EchoSound
             releaseExtension = tentacle.Extension;
             releaseCurl = tentacle.Curl;
             retryAt = Time.time + 4f;
-            HideInnerTendril();
+            HideInterior();
             ReleaseVictim();
             Begin(Phase.Retracting);
+        }
+
+        public bool ReleaseForRescue(ICreatureGrabTarget caught)
+        {
+            if (phase != Phase.Pulling || victim == null || !ReferenceEquals(victim, caught) || !victim.IsCaptured) return false;
+            EmitAt(tentacle.Focus, grabCue, 12f, .88f);
+            Retract();
+            return true;
         }
 
         private void UpdateRetraction()
@@ -245,7 +284,12 @@ namespace EchoSound
 
         private void ReleaseVictim()
         {
-            if (victim != null) victim.ReleaseGrab(this);
+            if (victim is MonoBehaviour behaviour && behaviour)
+            {
+                victim.ReleaseGrab(this);
+                // Crossing the trigger boundary inside the chute isn't a new approach.
+                inside.Add(victim);
+            }
             victim = null;
         }
 
@@ -258,11 +302,12 @@ namespace EchoSound
             retryAt = 0f;
             inside.Clear();
             if (tentacle != null) tentacle.Reach(tentacle.transform.position, 0f, 0f, Bend);
-            HideInnerTendril();
+            HideInterior();
         }
 
-        private void HideInnerTendril()
+        private void HideInterior()
         {
+            Camera.onPreCull -= DrawLining;
             if (innerTendril != null) innerTendril.Reach(innerTendril.transform.position, 0f, 0f, -Bend);
         }
 
@@ -280,7 +325,7 @@ namespace EchoSound
 
         private void EmitAt(Vector3 position, SoundCue cue, float radius, float intensity)
         {
-            SoundBus.Emit(position, radius, intensity, SoundType.Enemy, gameObject);
+            SoundBus.Emit(position, radius, intensity, SoundType.Enemy, gameObject, cue);
             if (cue != null)
             {
                 AudioSource source = AudioManager.Instance.Play(cue, position);

@@ -56,11 +56,11 @@ namespace EchoSound.Testing
         private void OnGUI()
         {
             if (currentRoom == null || Event.current.type != EventType.Repaint) return;
-            var panel = new Rect(24, 21, Mathf.Min(475, Screen.width - 48), 76);
+            var panel = new Rect(24, 21, Mathf.Min(535, Screen.width - 48), 76);
             GUI.Box(panel, GUIContent.none);
             GUI.Label(new Rect(panel.x + 14, panel.y + 9, panel.width - 28, 22), currentRoom.displayName);
             GUI.Label(new Rect(panel.x + 14, panel.y + 36, panel.width - 28, 22),
-                "1  Vault    2  Archive    3  Pump Station    T  Restart    LMB  Use");
+                "1  Moon register    2  Dispatch    3  Salt flats    T  Restart    LMB  Use");
         }
     }
 }

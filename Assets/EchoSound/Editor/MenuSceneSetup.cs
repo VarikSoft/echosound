@@ -4,6 +4,7 @@ using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using UnityEngine.UIElements;
 using EchoSound.UI;
 
 namespace EchoSound.Editor
@@ -49,6 +50,7 @@ namespace EchoSound.Editor
                     SceneManager.MoveGameObjectToScene(camGo, menuScene);
 
                     var menuGo = new GameObject("MainMenu");
+                    AssignDocument(menuGo.AddComponent<UIDocument>(), "MainMenu");
                     var controller = menuGo.AddComponent<MainMenuController>();
                     controller.levelSceneName = "GenerationTest";
                     SceneManager.MoveGameObjectToScene(menuGo, menuScene);
@@ -64,6 +66,13 @@ namespace EchoSound.Editor
             }
 
             UpdateBuildSettings();
+        }
+
+        internal static void AssignDocument(UIDocument document, string view)
+        {
+            const string folder = "Assets/EchoSound/UI/";
+            document.panelSettings = AssetDatabase.LoadAssetAtPath<PanelSettings>(folder + "EchoSound.asset");
+            document.visualTreeAsset = AssetDatabase.LoadAssetAtPath<VisualTreeAsset>(folder + view + ".uxml");
         }
 
         private static void UpdateBuildSettings()

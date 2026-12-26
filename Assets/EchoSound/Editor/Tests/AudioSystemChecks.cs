@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using EchoSound.Characters;
 using UnityEditor;
 using UnityEngine;
 using EchoSound.Sound;
@@ -155,37 +157,92 @@ namespace EchoSound.Editor.Tests
             var go = new GameObject("TestVolumeMgr");
             var mgr = go.AddComponent<AudioManager>();
 
-            float lastSfxEvent = -1f;
-            mgr.OnSFXVolumeChanged += v => lastSfxEvent = v;
+            const string sfxKey = "EchoSound_Audio_SFX";
+            const string mutedKey = "EchoSound_Audio_Muted";
+            float previousSfx = PlayerPrefs.GetFloat(sfxKey, -1f);
+            int previousMute = PlayerPrefs.GetInt(mutedKey, -1);
+            float listenerVolume = AudioListener.volume;
+            try
+            {
+                float lastSfxEvent = -1f;
+                mgr.OnSFXVolumeChanged += v => lastSfxEvent = v;
+                mgr.SetSFXVolume(0.75f);
+                Require(Mathf.Approximately(mgr.SFXVolume, 0.75f), "SFXVolume should be 0.75");
+                Require(Mathf.Approximately(lastSfxEvent, 0.75f), "SFXVolume event should fire with 0.75");
+                mgr.SetMuted(true);
+                Require(mgr.IsMuted, "IsMuted should be true.");
+            }
+            finally
+            {
+                if (previousSfx < 0f) PlayerPrefs.DeleteKey(sfxKey);
+                else PlayerPrefs.SetFloat(sfxKey, previousSfx);
+                if (previousMute < 0) PlayerPrefs.DeleteKey(mutedKey);
+                else PlayerPrefs.SetInt(mutedKey, previousMute);
+                AudioListener.volume = listenerVolume;
+                mgr.ResetState();
+                UnityEngine.Object.DestroyImmediate(go);
+            }
+        }
 
-            mgr.SetSFXVolume(0.75f);
-            Require(Mathf.Approximately(mgr.SFXVolume, 0.75f), "SFXVolume should be 0.75");
-            Require(Mathf.Approximately(lastSfxEvent, 0.75f), "OnSFXVolumeChanged should fire with 0.75");
+        private static void TestVariations(SoundCue cue, string folder, string action, int minimum)
+        {
+            Require(cue != null && cue.clips.Length >= minimum, $"Missing {folder}/{action} takes.");
+            Require(!cue.emitToSoundBus, $"{cue.name} should not create a second sound pulse.");
+            Require(cue.selectionMode == ClipSelectionMode.RandomNoRepeat, $"{cue.name} must shuffle.");
+            foreach (var clip in cue.clips)
+                Require(clip != null && AssetDatabase.GetAssetPath(clip).StartsWith(
+                    $"Assets/EchoSound/Audio/Foley/{folder}/{action}_", StringComparison.Ordinal),
+                    $"Invalid recording in {cue.name}.");
 
-            mgr.SetMuted(true);
-            Require(mgr.IsMuted == true, "IsMuted should be true.");
-
-            mgr.ResetState();
-            UnityEngine.Object.DestroyImmediate(go);
+            var seen = new HashSet<AudioClip>();
+            var recent = new Queue<AudioClip>();
+            cue.ResetRuntimeState();
+            for (int pass = 0; pass < 5; pass++)
+            {
+                seen.Clear();
+                for (int i = 0; i < cue.clips.Length; i++)
+                {
+                    var take = cue.SelectClip();
+                    Require(seen.Add(take), $"Repeated take in the same pass for {cue.name}.");
+                    Require(!recent.Contains(take), $"Repeated a recent take across passes for {cue.name}.");
+                    recent.Enqueue(take);
+                    if (recent.Count > cue.clips.Length / 2) recent.Dequeue();
+                }
+            }
+            cue.ResetRuntimeState();
         }
 
         private static void TestConfiguredFootstepAssets()
         {
             const string profilePath = "Assets/EchoSound/Settings/Audio/PlayerFootstepProfile.asset";
             var profile = AssetDatabase.LoadAssetAtPath<SurfaceAudioProfile>(profilePath);
-            if (profile != null)
+            Require(profile != null, "Missing player footstep profile.");
+            foreach (var kind in new[] { AcousticMaterialKind.Concrete, AcousticMaterialKind.Metal,
+                         AcousticMaterialKind.Wood, AcousticMaterialKind.Soft })
             {
-                Require(profile.defaultWalkCue != null, "Profile must have defaultWalkCue.");
-                Require(profile.defaultRunCue != null, "Profile must have defaultRunCue.");
-                Require(profile.surfaceSets != null && profile.surfaceSets.Length >= 4, "Profile must cover at least 4 material sets.");
+                string folder = kind.ToString();
+                TestVariations(profile.GetFootstepCue(kind, false), folder, "Walk", 12);
+                TestVariations(profile.GetFootstepCue(kind, true), folder, "Run", 10);
+                TestVariations(profile.GetCrouchCue(kind), folder, "Crouch", 8);
+                TestVariations(profile.GetJumpCue(kind), folder, "Jump", 4);
+                TestVariations(profile.GetLandCue(kind), folder, "Land", 4);
+                TestVariations(profile.GetImpactCue(kind), folder, "Impact", 4);
+            }
+            TestVariations(profile.clothingCue, "Player", "Cloth", 10);
+            TestVariations(Resources.Load<SoundCue>("Audio/Player/Exhausted_Breathing"), "Player", "Breath", 4);
+            TestVariations(Resources.Load<SoundCue>("Audio/Player/Decoy_Keys_Impact"), "Player", "Keys", 4);
+            TestVariations(Resources.Load<SoundCue>("Audio/Player/Player_Hurt"), "Player", "Hurt", 4);
+            TestVariations(Resources.Load<SoundCue>("Audio/Player/Player_Death"), "Player", "Death", 3);
+            Require(profile.GetLandCue(AcousticMaterialKind.Unmarked) == profile.GetLandCue(AcousticMaterialKind.Concrete),
+                "Unmarked ground should sound like concrete on touchdown.");
 
-                // Validate player prefab wiring
-                const string playerPrefabPath = "Assets/EchoSound/Prefabs/Player/FirstPersonPlayer.prefab";
-                var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(playerPrefabPath);
-                Require(prefab != null, "FirstPersonPlayer prefab must exist.");
-                var emitter = prefab.GetComponent<PlayerSoundEmitter>();
-                Require(emitter != null, "PlayerSoundEmitter component must be present on FirstPersonPlayer prefab.");
-                Require(emitter.surfaceAudio != null, "PlayerSoundEmitter.surfaceAudio must be wired on FirstPersonPlayer prefab.");
+            foreach (string path in new[] { "Player/FirstPersonPlayer", "Characters/Player" })
+            {
+                var prefab = AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/EchoSound/Prefabs/{path}.prefab");
+                Require(prefab != null && prefab.TryGetComponent(out PlayerSoundEmitter emitter) &&
+                    emitter.surfaceAudio == profile, $"{path} needs the shared footstep profile.");
+                Require(!prefab.TryGetComponent(out FootstepAudio legacy) || !legacy.enabled,
+                    $"{path} plays two sets of footsteps.");
             }
         }
 
@@ -202,6 +259,11 @@ namespace EchoSound.Editor.Tests
             var blockedCue = Resources.Load<SoundCue>("Audio/Doors/Door_Blocked_Default");
             Require(blockedCue != null, "Resources must contain Audio/Doors/Door_Blocked_Default.");
             Require(blockedCue.clips != null && blockedCue.clips.Length > 0, "Door_Blocked_Default must contain audio clips.");
+
+            foreach (string material in new[] { "Metal", "Wood" })
+                foreach (string action in new[] { "Open", "Close", "Blocked" })
+                    TestVariations(Resources.Load<SoundCue>($"Audio/Doors/Door_{material}_{action}"),
+                        "Doors", $"{material}_{action}", 4);
 
             // Verify Door component auto-wiring
             var doorObj = new GameObject("TestDoor");

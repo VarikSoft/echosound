@@ -1,0 +1,184 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" editor-extension-mode="False">
+    <ui:Template name="Charts" src="BunkerMap.uxml" />
+    <Style src="Common.uss" />
+    <Style src="HUD.uss" />
+    <Style src="Dock.uss" />
+    <ui:VisualElement class="echo screen centered dock">
+        <ui:VisualElement class="layer centered" name="deck-hud">
+            <ui:VisualElement class="row dock-location">
+                <ui:VisualElement class="small-signal" />
+                <ui:Label class="condensed" text="DRY DOCK" />
+                <ui:Label class="mono" name="roster-count" text="Crew 01 / 10" />
+                <ui:Label class="mono hidden" name="lan-dock-status" />
+            </ui:VisualElement>
+            <ui:VisualElement class="row corner">
+                <ui:VisualElement class="core-symbol" />
+                <ui:Label name="dock-bank" class="mono" text="0 cr" />
+            </ui:VisualElement>
+            <ui:VisualElement class="dot" />
+            <ui:VisualElement name="station-prompt" class="row glass hidden">
+                <ui:Label class="keycap mono" text="E" />
+                <ui:Label name="station-action" text="View supplies" />
+            </ui:VisualElement>
+            <ui:VisualElement class="voyage row">
+                <ui:VisualElement name="lift-bearing" class="centered"><ui:VisualElement name="needle" /></ui:VisualElement>
+                <ui:VisualElement>
+                <ui:VisualElement class="row">
+                    <ui:Label name="sector-code" class="condensed" />
+                    <ui:Label name="sector-name" />
+                    <ui:Label name="sector-depth" class="mono" />
+                    <ui:Label name="sector-risk" class="mono" />
+                </ui:VisualElement>
+                <ui:Label name="contract" class="context" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+            <ui:VisualElement class="row chart-key">
+                <ui:Label text="Emotes" />
+                <ui:Label text="B" class="keycap mono" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+        <ui:Instance template="Charts" name="charts" class="layer hidden">
+            <AttributeOverrides element-name="map-title" text="Dive lift" />
+            <AttributeOverrides element-name="map-hint" text="SELECT DEPTH" />
+            <AttributeOverrides element-name="enter-text" text="Seal lift &amp; descend" />
+        </ui:Instance>
+        <ui:VisualElement name="crew-practice" class="layer centered shade hidden">
+            <ui:VisualElement class="sheet crew-practice-sheet">
+                <ui:Label name="crew-network-label" text="LAN CREW" class="mono eyebrow" />
+                <ui:Label text="Crew expeditions" class="display" />
+                <ui:Label text="Gather salvage together and return to the lift. Patrol sectors pay shared credits. If one diver is lost, the patrol fails. Hold V to speak." class="context" />
+                <ui:Label name="crew-practice-status" class="mono" />
+                <ui:Label name="crew-practice-address" class="context" />
+                <ui:VisualElement name="steam-invitations" class="row hidden">
+                    <ui:Button name="crew-steam-invite" class="secondary" text="Invite friends" />
+                    <ui:Button name="crew-steam-copy" class="secondary" text="Copy lobby code" />
+                </ui:VisualElement>
+                <ui:Button name="crew-practice-ready" class="secondary" text="Ready up" />
+                <ui:DropdownField name="crew-sector" label="Patrol sector" />
+                <ui:Button name="crew-combat-start" class="primary" text="Start patrol dive" />
+                <ui:Button name="crew-practice-start" class="secondary" text="Start safe practice" />
+                <ui:Button name="crew-practice-back" class="secondary" text="Back" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+        <ui:VisualElement name="store" class="layer centered shade hidden">
+            <ui:VisualElement class="sheet counter">
+                <ui:VisualElement class="row desk-head">
+                    <ui:VisualElement class="hatch" />
+                    <ui:Label text="DRY DOCK    /    SUPPLY 01" class="mono eyebrow" />
+                    <ui:VisualElement class="baseline" />
+                    <ui:VisualElement class="core-symbol" />
+                    <ui:Label class="mono" name="shop-bank" />
+                </ui:VisualElement>
+                <ui:Label class="display" text="Field supplies" />
+                <ui:Label class="context" text="Bring back salvage to earn credits. Installed upgrades stay with your suit." />
+                <ui:VisualElement class="row inventory">
+                    <ui:VisualElement class="stock">
+                        <ui:VisualElement class="item-drawing centered">
+                            <ui:VisualElement class="drawing pouch-art" />
+                        </ui:VisualElement>
+                        <ui:Label class="item-name condensed" text="Decoy pouch" />
+                        <ui:Label class="item-stat mono" text="3  →  4   DECOYS" />
+                        <ui:Label class="context" text="Carry an extra set of keys to distract enemies." />
+                        <ui:Button name="buy-pouch" class="secondary buy" />
+                    </ui:VisualElement>
+                    <ui:VisualElement class="stock">
+                        <ui:VisualElement class="item-drawing centered">
+                            <ui:VisualElement class="drawing probe-art" />
+                        </ui:VisualElement>
+                        <ui:Label class="item-name condensed" text="Hydrophone" />
+                        <ui:Label class="item-stat mono" text="12  →  20   METRES" />
+                        <ui:Label class="context" text="Hear salvage beacons from farther away." />
+                        <ui:Button name="buy-hydrophone" class="secondary buy" />
+                    </ui:VisualElement>
+                    <ui:VisualElement class="stock">
+                        <ui:VisualElement class="item-drawing centered">
+                            <ui:VisualElement class="drawing cell-art" />
+                        </ui:VisualElement>
+                        <ui:Label class="item-name condensed" text="Reserve cell" />
+                        <ui:Label class="item-stat mono" text="+25   STAMINA" />
+                        <ui:Label class="context" text="Sprint longer before you have to catch your breath." />
+                        <ui:Button name="buy-cell" class="secondary buy" />
+                    </ui:VisualElement>
+                    <ui:VisualElement class="stock">
+                        <ui:VisualElement class="item-drawing centered">
+                            <ui:VisualElement class="drawing pack-art" />
+                        </ui:VisualElement>
+                        <ui:Label class="item-name condensed" text="Salvage pack" />
+                        <ui:Label class="item-stat mono" text="1  →  2   ITEMS" />
+                        <ui:Label class="context" text="Stow the first item on your back. Both add weight." />
+                        <ui:Button name="buy-salvage-pack" class="secondary buy" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+                <ui:VisualElement class="row footer">
+                    <ui:Button class="secondary" text="Suit colours" name="browse-suits" />
+                    <ui:Button class="secondary" text="Back to deck" name="close-store" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+        </ui:VisualElement>
+        <ui:VisualElement name="crew" class="layer centered shade hidden">
+            <ui:VisualElement class="sheet counter locker">
+                <ui:VisualElement class="row desk-head">
+                    <ui:VisualElement class="hatch" />
+                    <ui:Label text="DRY DOCK    /    LOCKER 01" class="mono eyebrow" />
+                    <ui:VisualElement class="baseline" />
+                    <ui:VisualElement class="core-symbol" />
+                    <ui:Label class="mono" name="crew-bank" />
+                </ui:VisualElement>
+                <ui:Label class="display" text="Dive suit" />
+                <ui:VisualElement class="row fitting">
+                    <ui:VisualElement class="mannequin">
+                        <ui:VisualElement name="portrait" />
+                        <ui:VisualElement class="layer brackets" picking-mode="Ignore" />
+                        <ui:Button name="turn-suit" text="Rotate" class="secondary" />
+                    </ui:VisualElement>
+                    <ui:VisualElement class="wardrobe">
+                        <ui:Label class="mono eyebrow" text="SUIT COLOUR" />
+                        <ui:Label class="context" text="Your echo takes the colour of the fabric." />
+                        <ui:VisualElement name="palette" />
+                        <ui:VisualElement class="row desk-head">
+                            <ui:Label name="dye-name" />
+                            <ui:Label class="mono" name="dye-price" />
+                        </ui:VisualElement>
+                        <ui:VisualElement name="echo-preview" class="row desk-head">
+                            <ui:Label text="ECHO" class="mono" />
+                            <ui:VisualElement name="echo-trace" class="row" />
+                        </ui:VisualElement>
+                        <ui:Button name="apply-suit" class="primary" />
+                    </ui:VisualElement>
+                    <ui:VisualElement class="manifest-list">
+                        <ui:Label text="DIVE CREW" class="mono eyebrow" />
+                        <ui:Label class="berth mono" name="berth-1" />
+                        <ui:Label class="berth mono" name="berth-2" />
+                        <ui:Label class="berth mono" name="berth-3" />
+                        <ui:Label class="berth mono" name="berth-4" />
+                        <ui:Label class="berth mono" name="berth-5" />
+                        <ui:Label class="berth mono" name="berth-6" />
+                        <ui:Label class="berth mono" name="berth-7" />
+                        <ui:Label class="berth mono" name="berth-8" />
+                        <ui:Label class="berth mono" name="berth-9" />
+                        <ui:Label class="berth mono" name="berth-10" />
+                        <ui:Button name="ready" class="secondary" />
+                        <ui:VisualElement name="crew-voice-controls" class="hidden">
+                            <ui:Label text="VOICE / HOLD V" class="mono eyebrow" />
+                        </ui:VisualElement>
+                    </ui:VisualElement>
+                </ui:VisualElement>
+                <ui:VisualElement class="row desk-head locker-foot">
+                    <ui:Label name="crew-mode-label" class="context" text="Solo dive   /   10 berths" />
+                    <ui:Button class="secondary" text="Field supplies" name="browse-supplies" />
+                    <ui:Button class="secondary" text="Back to deck" name="close-crew" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+        </ui:VisualElement>
+        <ui:VisualElement name="shaft" class="layer centered hidden">
+            <ui:VisualElement class="glass centered shaft-meter">
+                <ui:VisualElement class="hatch" />
+                <ui:Label class="mono eyebrow" name="lift-direction" text="DESCENDING" />
+                <ui:Label name="lift-depth" class="display" text="-10 m" />
+                <ui:VisualElement class="progress"><ui:VisualElement name="lift-progress" class="fill" /></ui:VisualElement>
+                <ui:Label class="mono" name="lift-destination" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+        <ui:VisualElement name="iris" class="layer" picking-mode="Ignore" />
+    </ui:VisualElement>
+</ui:UXML>

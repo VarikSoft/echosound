@@ -17,26 +17,29 @@ namespace EchoSound
         [Min(0.5f)] public float rayLength = 4f;
 
         private Interactor interactor;
+        private FirstPersonPlayer player;
 
         private void Awake()
         {
             interactor = GetComponent<Interactor>();
+            player = GetComponent<FirstPersonPlayer>();
             if (view == null) view = GetComponentInChildren<Camera>();
         }
 
         // The object under the crosshair this frame, or null.
-        private Interactable aimed;
+        public Interactable Aimed { get; private set; }
 
         private void Update()
         {
             // An unlocked cursor means the player is typing or using UI.
-            aimed = view != null && Cursor.lockState == CursorLockMode.Locked ? FindAimed() : null;
-            if (aimed == null || !Input.GetKeyDown(useKey)) return;
+            bool handsFree = !player || (!player.CrewDowned && !player.CrewHelping);
+            Aimed = handsFree && view != null && Cursor.lockState == CursorLockMode.Locked ? FindAimed() : null;
+            if (Aimed == null || !Input.GetKeyDown(useKey)) return;
 
-            InteractionAction action = aimed.PrimaryAction;
-            if (!aimed.TryUse(interactor, action, out string problem))
+            InteractionAction action = Aimed.PrimaryAction;
+            if (!Aimed.TryUse(interactor, action, out string problem))
             {
-                Debug.Log($"Cannot {action.Verb()} {aimed.id}: {problem}.", aimed);
+                Debug.Log($"Cannot {action.Verb()} {Aimed.id}: {problem}.", Aimed);
             }
         }
 
@@ -61,20 +64,5 @@ namespace EchoSound
         private static readonly RaycastHit[] hits = new RaycastHit[16];
         private static readonly IComparer<RaycastHit> HitDistance =
             Comparer<RaycastHit>.Create((first, second) => first.distance.CompareTo(second.distance));
-
-        // Minimal HUD: a crosshair dot, and what the use key would do to the aimed object.
-        private void OnGUI()
-        {
-            if (Cursor.lockState != CursorLockMode.Locked) return;
-            var centre = new Vector2(Screen.width * 0.5f, Screen.height * 0.5f);
-            GUI.Label(new Rect(centre.x - 4, centre.y - 10, 12, 20), "•");
-            if (aimed == null) return;
-
-            string hint = aimed.IsInReach(transform.position)
-                ? $"{useKey}: {aimed.PrimaryAction.Verb()} {aimed.Kind} ({aimed.State})"
-                : $"{aimed.Kind}: too far";
-            GUI.Label(new Rect(centre.x - 150, centre.y + 14, 300, 22), hint,
-                new GUIStyle(GUI.skin.label) { alignment = TextAnchor.UpperCenter });
-        }
     }
 }

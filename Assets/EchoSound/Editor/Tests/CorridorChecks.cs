@@ -23,7 +23,10 @@ namespace EchoSound.Editor.Tests
                 SceneManager.MoveGameObjectToScene(root, scene);
                 var generator = root.AddComponent<LevelGenerator>();
                 generator.catalog = AssetDatabase.LoadAssetAtPath<RoomCatalog>("Assets/EchoSound/Settings/DefaultRooms.asset");
-                generator.corridorPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/EchoSound/Prefabs/Corridors/LongCorridor.prefab");
+                generator.corridorPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/EchoSound/Prefabs/Pelagic/Aqueduct.prefab");
+                generator.corridorAmbushPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/EchoSound/Prefabs/Pelagic/Siphon.prefab");
+                generator.corridorAmbushCount = 2;
+                Require(generator.corridorPrefab && generator.corridorAmbushPrefab, "Missing Pelagic corridor.");
                 generator.corridorModulesPerConnection = 2;
                 generator.roomCount = 12;
                 var overlaps = new Collider[16];
@@ -38,7 +41,10 @@ namespace EchoSound.Editor.Tests
                     int edges = 0, longEdges = 0;
                     var occupied = new HashSet<Vector3>();
                     foreach (var corridor in generator.Current.Corridors)
+                    {
                         Require(occupied.Add(corridor.transform.position), "Overlapping corridor modules.");
+                        GenerationChecks.CheckGrounding(corridor, physics);
+                    }
                     foreach (var node in graph.Nodes)
                     {
                         foreach (int side in new[] { 0, 1, 2, 3 })
@@ -57,7 +63,7 @@ namespace EchoSound.Editor.Tests
                                 var point = centre + direction * distance;
                                 Require(physics.Raycast(point + Vector3.up * 0.3f, Vector3.down, out _, 0.7f), "Gap in a corridor transition.");
                                 Require(physics.OverlapCapsule(point + Vector3.up * 0.4f,
-                                    point + Vector3.up * 1.45f, 0.3f, overlaps) == 0, "Blocked corridor transition.");
+                                    point + Vector3.up * 1.45f, 0.3f, overlaps, Physics.AllLayers, QueryTriggerInteraction.Ignore) == 0, "Blocked corridor transition.");
                             }
                         }
                     }

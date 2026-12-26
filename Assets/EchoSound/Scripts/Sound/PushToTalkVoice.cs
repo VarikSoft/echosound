@@ -5,7 +5,7 @@ namespace EchoSound.Sound
 {
     /// <summary>
     /// Local PTT capture. The microphone is opened only while V is held in focused gameplay.
-    /// No loopback, recording to disk or network transport. Voice drives the shared sound bus.
+    /// No loopback or recording to disk. Voice drives the shared sound bus and optional PCM consumers.
     /// </summary>
     [DisallowMultipleComponent]
     [AddComponentMenu("EchoSound/Sound/Push To Talk Voice")]
@@ -14,6 +14,7 @@ namespace EchoSound.Sound
         public KeyCode talkKey = KeyCode.V;
         [Tooltip("Empty uses the OS default microphone. Otherwise use an exact Microphone.devices name.")]
         public string microphoneDevice = "";
+        public const string MicrophonePreference = "EchoSound_MicrophoneDevice";
         public Transform mouth;
         [Range(-70f, -15f)] public float noiseGateDb = -48f;
         [Range(-35f, -3f)] public float fullLevelDb = -18f;
@@ -46,7 +47,6 @@ namespace EchoSound.Sound
         private int frameSamples, readPosition, lastPosition;
         private float startTime, lastDataTime, nextPulse;
         private bool wasHeld, focused = true;
-        private GUIStyle labelStyle;
 
         private void Update()
         {
@@ -80,7 +80,8 @@ namespace EchoSound.Sound
             {
                 string[] devices = Microphone.devices;
                 if (devices.Length == 0) { Fail("No microphone. Check Windows input and microphone access."); return; }
-                activeDevice = string.IsNullOrWhiteSpace(microphoneDevice) ? null : microphoneDevice;
+                string selected = PlayerPrefs.GetString(MicrophonePreference, microphoneDevice);
+                activeDevice = string.IsNullOrWhiteSpace(selected) ? null : selected;
                 if (activeDevice != null && Array.IndexOf(devices, activeDevice) < 0)
                 { Fail("Selected microphone is unavailable. Check Push To Talk Voice settings."); return; }
                 Microphone.GetDeviceCaps(activeDevice, out int minRate, out int maxRate);
@@ -178,29 +179,6 @@ namespace EchoSound.Sound
         private void OnApplicationPause(bool paused)
         {
             if (paused) { StopCapture(); wasHeld = false; }
-        }
-
-        private void OnGUI()
-        {
-            if (!showIndicator || !Application.isPlaying) return;
-            if (labelStyle == null) labelStyle = new GUIStyle(GUI.skin.label) { fontSize = 13, alignment = TextAnchor.MiddleLeft };
-            string label = State == CaptureState.Unavailable ? "MIC UNAVAILABLE · " + Error :
-                State == CaptureState.Starting ? "MIC · CONNECTING" :
-                State == CaptureState.Speaking ? "MIC · SPEAKING" :
-                State == CaptureState.Listening ? "MIC · LISTENING" : $"HOLD {talkKey} · VOICE";
-            Color old = GUI.color;
-            var rect = new Rect(24, Screen.height - 61, State == CaptureState.Unavailable ? Mathf.Min(680, Screen.width - 48) : 210, 37);
-            GUI.color = new Color(0.015f, 0.025f, 0.035f, 0.9f);
-            GUI.DrawTexture(rect, Texture2D.whiteTexture);
-            Color accent = State == CaptureState.Unavailable ? new Color(1, 0.45f, 0.3f) : new Color(0.4f, 0.9f, 0.85f);
-            GUI.color = State == CaptureState.Idle ? new Color(0.5f, 0.57f, 0.6f) : accent;
-            GUI.Label(new Rect(rect.x + 12, rect.y + 2, rect.width - 20, 27), label, labelStyle);
-            if (IsRecording)
-            {
-                GUI.color = accent;
-                GUI.DrawTexture(new Rect(rect.x + 12, rect.y + 31, (rect.width - 24) * activity.Level, 2), Texture2D.whiteTexture);
-            }
-            GUI.color = old;
         }
     }
 }

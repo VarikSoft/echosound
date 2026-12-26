@@ -1,0 +1,40 @@
+.setting { height: 66px; border-bottom-color: var(--line); border-bottom-width: 1px; }
+.setting.mouse { margin-top: 12px; }
+.setting .value { width: 86px; color: var(--signal); -unity-text-align: middle-right; font-size: 19px; }
+.setting Slider {
+    margin: 0;
+    height: 52px;
+    flex-grow: 1;
+    align-items: center;
+    border-width: 1px;
+    border-color: transparent;
+}
+.setting .unity-base-field__label {
+    min-width: 215px;
+    font-size: 20px;
+    color: var(--paper);
+}
+.setting Slider:focus .unity-base-field__label, .setting Slider:hover .unity-base-field__label { color: var(--signal); }
+.setting .unity-base-slider__input { height: 40px; }
+.setting .unity-base-slider__tracker {
+    height: 8px;
+    top: 50%;
+    margin-top: -2px;
+    background-color: #385153;
+    border-width: 0;
+    border-radius: 0;
+}
+.setting .unity-base-slider__dragger {
+    width: 12px;
+    height: 26px;
+    background-color: var(--warm);
+    border-radius: 1px;
+    border-width: 0;
+}
+.setting Slider:focus .unity-base-slider__dragger, .setting Slider:hover .unity-base-slider__dragger {
+    background-color: #ffffff;
+}
+.setting .unity-base-slider__dragger-border { display: none; }
+.setting .unity-base-slider__fill { background-color: #65cfbf; border-width: 0; }
+.setting DropdownField { flex-grow: 1; margin: 0; }
+.setting DropdownField .unity-base-popup-field__input { background-color: #132d32; color: var(--paper); border-color: #476469; }

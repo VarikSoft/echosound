@@ -1,129 +1,222 @@
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using UnityEngine.UIElements;
+using EchoSound.Networking;
+using Cursor = UnityEngine.Cursor;
 
 namespace EchoSound.UI
 {
-    /// <summary>
-    /// Simple Main Menu controller allowing the player to start/restart the level,
-    /// adjust audio and mouse settings, or quit the application.
-    /// </summary>
+    [RequireComponent(typeof(UIDocument))]
     [AddComponentMenu("EchoSound/UI/Main Menu Controller")]
     public sealed class MainMenuController : MonoBehaviour
     {
-        [Header("Scene Navigation")]
-        [Tooltip("Name of the gameplay level scene to load when Start Level is clicked.")]
         public string levelSceneName = "GenerationTest";
         [SerializeField] private string monsterLabSceneName = "MonsterLab";
+        [SerializeField] private AudioSource buttonSound;
 
-        private enum MenuView
+        private VisualElement root, home, sectors, options, confirm, loading, current, progress;
+        private Button returnTo;
+        private AsyncOperation sceneLoad;
+        private SettingsMenuUI settings;
+        private BunkerLevelMapUI map;
+        private VisualElement lan;
+        private TextField lanName, lanAddress, lanPort, steamCode;
+        private Label lanStatus;
+        private Button lanHost, lanJoin, steamMode, lanMode;
+        private bool useSteam = true;
+
+        private void OnEnable()
         {
-            Main,
-            BunkerMap,
-            Settings
-        }
-
-        private MenuView currentView = MenuView.Main;
-        private GUIStyle selectedBadgeStyle;
-
-        private void Start()
-        {
+            RuntimePanelInput.Ensure(gameObject);
             Time.timeScale = 1f;
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
+
+            var document = GetComponent<UIDocument>().rootVisualElement;
+            if (document != root)
+            {
+                root = document;
+                if (buttonSound != null)
+                    root.Query<Button>().ForEach(button => button.clicked += buttonSound.Play);
+                home = root.Q("home");
+                sectors = root.Q("sectors");
+                options = root.Q("options");
+                confirm = root.Q("confirm");
+                loading = root.Q("loading");
+                progress = loading.Q("load-progress");
+                map = new BunkerLevelMapUI(sectors, home);
+                settings = new SettingsMenuUI(options, Back);
+                lan = root.Q("lan-page");
+                lanName = lan.Q<TextField>("lan-name");
+                lanAddress = lan.Q<TextField>("lan-address");
+                lanPort = lan.Q<TextField>("lan-port");
+                lanStatus = lan.Q<Label>("lan-status");
+                lanHost = lan.Q<Button>("lan-host");
+                lanJoin = lan.Q<Button>("lan-join");
+                steamCode = lan.Q<TextField>("steam-code");
+                steamMode = lan.Q<Button>("steam-mode");
+                lanMode = lan.Q<Button>("lan-mode");
+                steamMode.clicked += () => SelectConnection(true);
+                lanMode.clicked += () => SelectConnection(false);
+                lanName.value = PlayerPrefs.GetString("EchoSound_DiverName", "Diver");
+                lanAddress.value = "127.0.0.1";
+                lanPort.value = LanSession.DefaultPort.ToString();
+                lanHost.clicked += () => Connect(true);
+                lanJoin.clicked += () => Connect(false);
+                lan.Q<Button>("lan-back").clicked += Back;
+
+                home.Q<Button>("play").clicked += Enter;
+                home.Q<Button>("lan").clicked += () => Open(lan, "lan");
+                home.Q<Button>("map").clicked += () => Open(sectors, "map");
+                home.Q<Button>("settings").clicked += () => Open(options, "settings");
+                home.Q<Button>("quit").clicked += () => Open(confirm, "quit");
+                var lab = home.Q<Button>("lab");
+                lab.EnableInClassList("hidden", !Application.CanStreamedLevelBeLoaded(monsterLabSceneName));
+                lab.clicked += () => Load(monsterLabSceneName);
+                sectors.Q<Button>("back").clicked += Back;
+                sectors.Q<Button>("enter").clicked += Enter;
+                confirm.Q<Button>("cancel").clicked += Back;
+                confirm.Q<Button>("accept").clicked += Quit;
+            }
+            returnTo = home.Q<Button>("play");
+            home.Q<Label>("balance").text = $"{SalvageAccount.Balance:N0} cr";
+            Back();
+            if (!string.IsNullOrEmpty(LanSession.LastError))
+            {
+                SelectConnection(LanSession.Instance && LanSession.Instance.UsesSteam);
+                Open(lan, "lan");
+                lanStatus.text = LanSession.LastError;
+            }
         }
 
-        private void OnGUI()
+        private void Update()
         {
-            SettingsMenuUI.EnsureStyles();
-            GUI.DrawTexture(new Rect(0f, 0f, Screen.width, Screen.height), SettingsMenuUI.BackdropTex);
-
-            if (currentView == MenuView.BunkerMap)
+            if (sceneLoad != null)
             {
-                float mapW = 500f;
-                float mapH = 470f;
-                Rect mapRect = new Rect((Screen.width - mapW) * 0.5f, (Screen.height - mapH) * 0.5f, mapW, mapH);
-                BunkerLevelMapUI.DrawBunkerMapPanel(mapRect, LoadSelectedLevel, () => currentView = MenuView.Main);
+                progress.style.width = Length.Percent(sceneLoad.progress * 100f);
                 return;
             }
-
-            if (currentView == MenuView.Settings)
+            if (SteamCrewRuntime.TakeLobbyRequest(out ulong lobbyCode))
             {
-                float setW = 420f;
-                float setH = 340f;
-                Rect setRect = new Rect((Screen.width - setW) * 0.5f, (Screen.height - setH) * 0.5f, setW, setH);
-                SettingsMenuUI.DrawSettingsPanel(setRect, () => currentView = MenuView.Main);
-                return;
-            }
-
-            float width = 360f;
-            bool hasMonsterLab = Application.CanStreamedLevelBeLoaded(monsterLabSceneName);
-            float height = hasMonsterLab ? 390f : 340f;
-            Rect panelRect = new Rect((Screen.width - width) * 0.5f, (Screen.height - height) * 0.5f, width, height);
-
-            GUI.DrawTexture(panelRect, SettingsMenuUI.PanelBg);
-            GUILayout.BeginArea(new Rect(panelRect.x + 28f, panelRect.y + 22f, panelRect.width - 56f, panelRect.height - 44f));
-
-            GUILayout.Label("ECHOSOUND", SettingsMenuUI.TitleStyle, GUILayout.Height(42f));
-
-            if (selectedBadgeStyle == null)
-            {
-                selectedBadgeStyle = new GUIStyle(GUI.skin.label)
+                SelectConnection(true);
+                if (current != lan)
                 {
-                    fontSize = 12,
-                    alignment = TextAnchor.MiddleCenter
-                };
-                selectedBadgeStyle.normal.textColor = new Color(0.75f, 0.85f, 0.95f);
+                    current?.AddToClassList("hidden");
+                    Open(lan, "lan");
+                }
+                steamCode.value = lobbyCode.ToString();
+                Connect(false);
             }
-            var tier = BunkerLevelMapUI.SelectedTier;
-            GUILayout.Label($"Sector: {tier.Code} — {tier.Name} ({tier.Difficulty})", selectedBadgeStyle, GUILayout.Height(22f));
-            GUILayout.Space(12f);
-
-            if (GUILayout.Button("Start Level", SettingsMenuUI.ButtonStyle, GUILayout.Height(42f)))
+            if (current == lan && LanSession.Instance)
             {
-                LoadSelectedLevel();
+                var session = LanSession.Instance;
+                lanStatus.text = session.Status;
+                lanHost.SetEnabled(!session.Connecting);
+                lanJoin.SetEnabled(!session.Connecting);
+                steamMode.SetEnabled(!session.Connecting && !useSteam);
+                lanMode.SetEnabled(!session.Connecting && useSteam);
+                if (session.Connected) { Load(levelSceneName); return; }
             }
-
-            GUILayout.Space(10f);
-            if (GUILayout.Button("Bunker Map", SettingsMenuUI.ButtonStyle, GUILayout.Height(40f)))
+            if (Input.GetKeyDown(KeyCode.Escape))
             {
-                currentView = MenuView.BunkerMap;
+                if (current == home) Open(confirm, "quit");
+                else Back();
             }
-
-            if (hasMonsterLab)
-            {
-                GUILayout.Space(10f);
-                if (GUILayout.Button("Monster Lab", SettingsMenuUI.ButtonStyle, GUILayout.Height(40f)))
-                    LoadMonsterLab();
-            }
-
-            GUILayout.Space(10f);
-            if (GUILayout.Button("Settings", SettingsMenuUI.ButtonStyle, GUILayout.Height(40f)))
-            {
-                currentView = MenuView.Settings;
-            }
-
-            GUILayout.Space(10f);
-            if (GUILayout.Button("Quit", SettingsMenuUI.ButtonStyle, GUILayout.Height(40f)))
-            {
-                QuitApplication();
-            }
-
-            GUILayout.EndArea();
         }
 
-        private void LoadSelectedLevel()
+        private void Open(VisualElement page, string source)
         {
-            Time.timeScale = 1f;
-            SceneManager.LoadScene(levelSceneName);
+            returnTo = home.Q<Button>(source);
+            home.AddToClassList("hidden");
+            current = page;
+            page.RemoveFromClassList("hidden");
+            if (page == sectors) map.FocusSelection();
+            else if (page == options) settings.Open();
+            else if (page == lan) lanName.Focus();
+            else confirm.Q<Button>("cancel").Focus();
         }
 
-        private void LoadMonsterLab()
+        private void Back()
         {
-            Time.timeScale = 1f;
-            SceneManager.LoadScene(monsterLabSceneName);
+            if (current == options) PlayerPrefs.Save();
+            if (current == lan && sceneLoad == null)
+            {
+                LanSession.End();
+                lanHost.SetEnabled(true);
+                lanJoin.SetEnabled(true);
+                SelectConnection(useSteam);
+            }
+            current?.AddToClassList("hidden");
+            current = home;
+            home.RemoveFromClassList("hidden");
+            returnTo.Focus();
         }
 
-        private static void QuitApplication()
+        private void Enter()
+        {
+            LanSession.End();
+            Load(levelSceneName);
+        }
+
+        private void Connect(bool host)
+        {
+            LanSession.End();
+            if (useSteam)
+            {
+                ulong lobby = 0;
+                if (!host && (!ulong.TryParse(steamCode.value.Trim(), out lobby) || lobby == 0))
+                {
+                    lanStatus.text = "Enter the Steam lobby code or accept a Steam invitation.";
+                    return;
+                }
+                SaveDiverName();
+                lanStatus.text = LanSession.OpenSteam(lanName.value, host, lobby).Status;
+                return;
+            }
+            if (!int.TryParse(lanPort.value, out int port) || port < 1024 || port > 65535)
+            {
+                lanStatus.text = "Enter a port from 1024 to 65535.";
+                return;
+            }
+            string address = lanAddress.value.Trim();
+            if (!host && string.IsNullOrWhiteSpace(address))
+            {
+                lanStatus.text = "Enter the host's IP address.";
+                return;
+            }
+            SaveDiverName();
+            var session = host ? LanSession.Host(lanName.value, port) : LanSession.Join(lanName.value, address, port);
+            lanStatus.text = session.Status;
+        }
+
+        private void SaveDiverName()
+        {
+            PlayerPrefs.SetString("EchoSound_DiverName", lanName.value);
+            PlayerPrefs.Save();
+        }
+
+        private void SelectConnection(bool steam)
+        {
+            useSteam = steam;
+            lan.Q("steam-fields").EnableInClassList("hidden", !steam);
+            lan.Q("lan-fields").EnableInClassList("hidden", steam);
+            steamMode.SetEnabled(!steam);
+            lanMode.SetEnabled(steam);
+            lanStatus.text = "";
+            if (current == lan && LanSession.Instance && !LanSession.Instance.Connected && !LanSession.Instance.Connecting)
+                LanSession.End();
+        }
+
+        private void Load(string scene)
+        {
+            if (sceneLoad != null) return;
+            current.AddToClassList("hidden");
+            loading.RemoveFromClassList("hidden");
+            progress.style.width = Length.Percent(0);
+            sceneLoad = SceneManager.LoadSceneAsync(scene);
+        }
+
+        private static void Quit()
         {
 #if UNITY_EDITOR
             UnityEditor.EditorApplication.isPlaying = false;

@@ -47,6 +47,8 @@ Shader "EchoSound/CreatureSkin"
                 float3 normal = normalize(input.normal);
                 float3 memory, contact;
                 EvaluateEcho(input.world, normal, memory, contact);
+                float grip = GripContact(input.world);
+                memory = max(memory, grip * float3(.36,.15,.13) - contact);
                 float marble = EchoNoise(input.local * float3(10,4,10));
                 float pores = EchoNoise(input.local * 57);
                 float rim = EchoFresnel(input.world,normal);
@@ -57,7 +59,8 @@ Shader "EchoSound/CreatureSkin"
                 float slick = pow(saturate(rim + .16 * (pores - .35)),4);
                 float3 tissue = pigment * (_Ambient * (.6+facing) + energy * (1.5 + .75 * facing));
                 tissue += (memory + contact) * (.034 + slick * .57);
-                return half4(1-exp(-tissue * 1.65),1);
+                // Use the tissue composite during a grab, retaining the normal scan elsewhere.
+                return half4(1-exp(-tissue * 1.65), grip > 0 ? StalkerTissueAlpha : 1);
             }
             ENDCG
         }

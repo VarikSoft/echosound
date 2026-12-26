@@ -55,6 +55,10 @@ namespace EchoSound.Combat
         private float nextRegenTime;
         private float nextBreathingTime;
         private AudioSource activeBreathingSource;
+        private AudioClip activeBreath;
+        // The pool can reassign the source to a footstep before the next breathing pulse.
+        private bool BreathingPlaying => activeBreathingSource != null &&
+            activeBreathingSource.clip == activeBreath && activeBreathingSource.isPlaying;
         private static SoundCue defaultBreathingCue;
 
         private void Awake()
@@ -151,22 +155,18 @@ namespace EchoSound.Combat
 
         private void StopBreathingAudio()
         {
-            if (activeBreathingSource != null)
-            {
-                if (activeBreathingSource.isPlaying)
-                {
-                    activeBreathingSource.Stop();
-                }
-                activeBreathingSource = null;
-            }
+            if (BreathingPlaying) activeBreathingSource.Stop();
+            activeBreathingSource = null;
+            activeBreath = null;
         }
 
         private void PlayExhaustedPulse()
         {
             EnsureDefaultAudio();
-            if (exhaustedBreathingCue != null && (activeBreathingSource == null || !activeBreathingSource.isPlaying))
+            if (exhaustedBreathingCue != null && !BreathingPlaying)
             {
                 activeBreathingSource = AudioManager.Instance.Play(exhaustedBreathingCue, transform.position, transform);
+                activeBreath = activeBreathingSource != null ? activeBreathingSource.clip : null;
             }
 
             if (exhaustedAcousticRadius > 0f)

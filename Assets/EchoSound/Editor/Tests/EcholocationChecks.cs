@@ -65,6 +65,9 @@ namespace EchoSound.Editor.Tests
                     "Voice response must retain its existing tuning.");
                 manager.ClearAllPulses();
 
+                CheckSuitPulses(manager);
+                manager.ClearAllPulses();
+
                 // Emit sound via SoundBus
                 Vector3 origin = new Vector3(15f, 2f, -8f);
                 SoundBus.Emit(origin, 25f, 1.5f, SoundType.CameraPing);
@@ -91,6 +94,40 @@ namespace EchoSound.Editor.Tests
                     UnityEngine.Object.DestroyImmediate(go);
                 }
                 SoundBus.Reset();
+            }
+        }
+
+        private static void CheckSuitPulses(EcholocationManager manager)
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/EchoSound/Prefabs/Player/FirstPersonPlayer.prefab");
+            var rig = prefab.GetComponentInChildren<ExplorerAvatar>();
+            var one = new GameObject("First diver");
+            var two = new GameObject("Second diver");
+            try
+            {
+                var a = UnityEngine.Object.Instantiate(rig, one.transform);
+                var b = UnityEngine.Object.Instantiate(rig, two.transform);
+                a.SetUniform(new Color(.65f,.11f,.06f), Color.blue);
+                b.SetUniform(new Color(.06f,.13f,.61f), Color.red);
+                var first = a.EchoColor;
+                SoundBus.Emit(Vector3.zero, 14f, .6f, SoundType.FootstepWalk, one);
+                SoundBus.Emit(Vector3.right, 10f, 1f, SoundType.Voice, two);
+                SoundBus.Emit(Vector3.up, 12f, .6f, SoundType.Enemy, two);
+                a.SetUniform(Color.green, Color.red);
+                SoundBus.Emit(Vector3.forward, 10f, 1f, SoundType.Jump, a.gameObject);
+                manager.SendMessage("Update");
+                var colors = Shader.GetGlobalVectorArray("_EchoPulseColors");
+                bool Matches(int i, Color expected) =>
+                    Vector3.Distance((Vector3)colors[i], new Vector3(expected.r, expected.g, expected.b)) < .001f;
+                Require(first.r > first.b && Matches(0, first), "A travelling footstep must retain its fabric hue.");
+                Require(b.EchoColor.b > b.EchoColor.r && Matches(1, b.EchoColor), "A second voice must use its own suit.");
+                Require(Matches(2, manager.config.GetProfile(SoundType.Enemy).waveColor), "Enemy profile changed.");
+                Require(Matches(3, a.EchoColor), "Next jump must use the equipped hue.");
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(one);
+                UnityEngine.Object.DestroyImmediate(two);
             }
         }
 

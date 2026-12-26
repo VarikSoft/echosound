@@ -1,0 +1,144 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" editor-extension-mode="False">
+    <Style src="Common.uss" />
+    <Style src="Atlas.uss" />
+    <Style src="BunkerMap.uss" />
+    <ui:VisualElement class="echo screen atlas bunker">
+        <ui:VisualElement class="atlas-content">
+            <ui:VisualElement class="row map-header">
+                <ui:VisualElement class="lift-icon" />
+                <ui:Label text="Bunker map" name="map-title" class="display" />
+                <ui:Label text="SELECT SECTOR" name="map-hint" class="meta mono" />
+                <ui:VisualElement class="spacer" />
+                <ui:Button name="back">
+                    <ui:Label text="Back" />
+                    <ui:Label text="ESC" class="mono shortcut" />
+                </ui:Button>
+            </ui:VisualElement>
+            <ui:VisualElement class="map-body">
+                <ui:VisualElement class="sector-list">
+                    <ui:Button name="B1" class="tier">
+                        <ui:Label text="B1" class="mono code" />
+                        <ui:VisualElement class="sector-info">
+                            <ui:Label text="Surface Access" class="sector-title" />
+                            <ui:VisualElement class="row detail">
+                                <ui:Label text="Small" class="size" />
+                                <ui:Label text="Easy" class="threat" />
+                            </ui:VisualElement>
+                        </ui:VisualElement>
+                        <ui:Label text="-10 m" class="mono depth" />
+                        <ui:VisualElement class="check" />
+                    </ui:Button>
+                    <ui:Button name="B2" class="tier">
+                        <ui:Label text="B2" class="mono code" />
+                        <ui:VisualElement class="sector-info">
+                            <ui:Label text="Storage Wing" class="sector-title" />
+                            <ui:VisualElement class="row detail">
+                                <ui:Label text="Small +" class="size" />
+                                <ui:Label text="Guarded" class="threat" />
+                            </ui:VisualElement>
+                        </ui:VisualElement>
+                        <ui:Label text="-25 m" class="mono depth" />
+                        <ui:VisualElement class="check" />
+                    </ui:Button>
+                    <ui:Button name="B3" class="tier">
+                        <ui:Label text="B3" class="mono code" />
+                        <ui:VisualElement class="sector-info">
+                            <ui:Label text="Generator Deck" class="sector-title" />
+                            <ui:VisualElement class="row detail">
+                                <ui:Label text="Medium" class="size" />
+                                <ui:Label text="Tense" class="threat" />
+                            </ui:VisualElement>
+                        </ui:VisualElement>
+                        <ui:Label text="-45 m" class="mono depth" />
+                        <ui:VisualElement class="check" />
+                    </ui:Button>
+                    <ui:Button name="B4" class="tier">
+                        <ui:Label text="B4" class="mono code" />
+                        <ui:VisualElement class="sector-info">
+                            <ui:Label text="Containment Block" class="sector-title" />
+                            <ui:VisualElement class="row detail">
+                                <ui:Label text="Large" class="size" />
+                                <ui:Label text="Dangerous" class="threat" />
+                            </ui:VisualElement>
+                        </ui:VisualElement>
+                        <ui:Label text="-70 m" class="mono depth" />
+                        <ui:VisualElement class="check" />
+                    </ui:Button>
+                    <ui:Button name="B5" class="tier">
+                        <ui:Label text="B5" class="mono code" />
+                        <ui:VisualElement class="sector-info">
+                            <ui:Label text="Deep Shaft" class="sector-title" />
+                            <ui:VisualElement class="row detail">
+                                <ui:Label text="Huge" class="size" />
+                                <ui:Label text="Nightmare" class="threat" />
+                            </ui:VisualElement>
+                        </ui:VisualElement>
+                        <ui:Label text="-95 m" class="mono depth" />
+                        <ui:VisualElement class="check" />
+                    </ui:Button>
+                    <ui:Button name="B6" class="tier">
+                        <ui:Label text="B6" class="mono code" />
+                        <ui:VisualElement class="sector-info">
+                            <ui:Label text="The Abyss" class="sector-title" />
+                            <ui:VisualElement class="row detail">
+                                <ui:Label text="Massive" class="size" />
+                                <ui:Label text="Extreme" class="threat" />
+                            </ui:VisualElement>
+                        </ui:VisualElement>
+                        <ui:Label text="-120 m" class="mono depth" />
+                        <ui:VisualElement class="check" />
+                    </ui:Button>
+                    <ui:Button name="enter" class="primary">
+                        <ui:Label name="enter-text" text="Enter dry dock" />
+                        <ui:VisualElement class="icon arrow" />
+                    </ui:Button>
+                    <ui:Button name="training" class="secondary hidden" text="Training dive" />
+                    <ui:Button name="contract-option" class="secondary hidden" text="Accept deep recovery" />
+                </ui:VisualElement>
+                <ui:VisualElement class="chart centered">
+                    <ui:VisualElement class="corner-mark tl" />
+                    <ui:VisualElement class="corner-mark tr" />
+                    <ui:VisualElement class="corner-mark bl" />
+                    <ui:VisualElement class="corner-mark br" />
+                    <ui:VisualElement class="row plot-heading" picking-mode="Ignore">
+                        <ui:Label text="TARGET DEPTH" class="mono" />
+                        <ui:Label name="plot-depth" class="condensed" text="-10 m" />
+                        <ui:VisualElement class="baseline" />
+                        <ui:VisualElement class="hatch" />
+                    </ui:VisualElement>
+                    <ui:VisualElement class="shaft">
+                        <ui:Button focusable="false" name="deck-B6" class="deck level-6">
+                            <ui:VisualElement class="floor-art" picking-mode="Ignore" />
+                            <ui:Label text="B6" class="mono deck-label" />
+                        </ui:Button>
+                        <ui:Button focusable="false" name="deck-B5" class="deck level-5">
+                            <ui:VisualElement class="floor-art" picking-mode="Ignore" />
+                            <ui:Label text="B5" class="mono deck-label" />
+                        </ui:Button>
+                        <ui:Button focusable="false" name="deck-B4" class="deck level-4">
+                            <ui:VisualElement class="floor-art" picking-mode="Ignore" />
+                            <ui:Label text="B4" class="mono deck-label" />
+                        </ui:Button>
+                        <ui:Button focusable="false" name="deck-B3" class="deck level-3">
+                            <ui:VisualElement class="floor-art" picking-mode="Ignore" />
+                            <ui:Label text="B3" class="mono deck-label" />
+                        </ui:Button>
+                        <ui:Button focusable="false" name="deck-B2" class="deck level-2">
+                            <ui:VisualElement class="floor-art" picking-mode="Ignore" />
+                            <ui:Label text="B2" class="mono deck-label" />
+                        </ui:Button>
+                        <ui:Button focusable="false" name="deck-B1" class="deck level-1">
+                            <ui:VisualElement class="floor-art" picking-mode="Ignore" />
+                            <ui:Label text="B1" class="mono deck-label" />
+                        </ui:Button>
+                    </ui:VisualElement>
+                    <ui:VisualElement class="row plot-footer" picking-mode="Ignore">
+                        <ui:Label name="plot-sector" class="mono" />
+                        <ui:VisualElement class="baseline" />
+                        <ui:Label text="SCHEMATIC" class="mono" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+            </ui:VisualElement>
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

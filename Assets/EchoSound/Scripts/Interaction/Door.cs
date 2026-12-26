@@ -49,6 +49,7 @@ namespace EchoSound.Interaction
         private float openAmount;
 
         public bool IsOpen { get; private set; }
+        public bool IsReplica { get; set; }
         public bool IsLocked
         {
             get => locked;
@@ -155,26 +156,32 @@ namespace EchoSound.Interaction
             else if (!open && IsDoorwayBlocked())
             {
                 problem = "something is standing in the doorway";
-                EnsureDefaultCues();
-                if (blockedCue != null)
-                {
-                    AudioManager.Instance.Play(blockedCue, transform.position);
-                }
             }
             return problem == null;
+        }
+
+        protected override void OnUseDenied(InteractionAction action)
+        {
+            if (action != PrimaryAction) return;
+            EnsureDefaultCues();
+            if (blockedCue != null) AudioManager.Instance.Play(blockedCue, transform.position);
         }
 
         // Starts sliding; Update moves the panel.
         protected override void Perform(Interactor user, InteractionAction action)
         {
-            IsOpen = action == InteractionAction.Open;
-            EnsureDefaultCues();
-            SoundCue cue = IsOpen ? openCue : closeCue;
-            if (cue != null)
-            {
-                AudioManager.Instance.Play(cue, transform.position);
-            }
+            StartSlide(action == InteractionAction.Open);
             SoundBus.Emit(transform.position, acousticRadius, 0.8f, SoundType.Interaction, gameObject);
+        }
+
+        private void StartSlide(bool open)
+        {
+            if (IsOpen == open) return;
+            IsOpen = open;
+            if (!Application.isPlaying) return;
+            EnsureDefaultCues();
+            SoundCue cue = open ? openCue : closeCue;
+            if (cue != null) AudioManager.Instance.Play(cue, transform.position);
         }
 
         /// <summary>
@@ -183,9 +190,18 @@ namespace EchoSound.Interaction
         /// </summary>
         public bool SetOpen(bool open)
         {
+            if (IsReplica) return true;
             if (!open && IsOpen && IsDoorwayBlocked()) return false;
-            IsOpen = open;
+            StartSlide(open);
             return true;
+        }
+
+        public void ApplyCrewState(bool open, bool isLocked)
+        {
+            locked = isLocked;
+            if (open == IsOpen) return;
+            StartSlide(open);
+            SoundBus.Emit(transform.position, acousticRadius, .8f, SoundType.Interaction, gameObject);
         }
 
         private void Update()
@@ -207,6 +223,11 @@ namespace EchoSound.Interaction
             // Slightly smaller than the opening, so walls, floor and lintel around it do not count.
             Vector3 centre = transform.TransformPoint(new Vector3(0, height * 0.5f, 0));
             var halfExtents = new Vector3(width * 0.5f - 0.2f, height * 0.5f - 0.2f, 0.1f);
+            foreach (var actor in Interactor.Active)
+            {
+                Vector3 p = transform.InverseTransformPoint(actor.transform.position);
+                if (Mathf.Abs(p.x) < width * .5f && Mathf.Abs(p.z) < .32f && p.y < height && p.y > -.8f) return true;
+            }
             foreach (Collider hit in Physics.OverlapBox(centre, halfExtents, transform.rotation, ~0, QueryTriggerInteraction.Ignore))
             {
                 if (!hit.transform.IsChildOf(transform)) return true;

@@ -64,12 +64,40 @@ Attach ImpactSoundEmitter to throwable rigidbody props for automatic collision p
 Quiet contacts are ignored, impact speed scales range/intensity, and a cooldown prevents
 contact spam. Player footsteps, jumping, landing and V microphone input are connected already.
 
+## Player and door audio
+
+Both player prefabs use `Settings/Audio/PlayerFootstepProfile.asset`. The animated
+player uses `FootstepSoundEvents` for timing, so leave its old `FootstepAudio` disabled.
+Each contact produces one gameplay event. The boot and the independently shuffled
+clothing layer play through SFX. The boot alternates slightly left and right.
+Harder landings are louder and lower. Unmarked floors use the concrete recordings.
+
+| Surface | Walk | Run | Crouch | Takeoff | Land | Object impact |
+|---|---:|---:|---:|---:|---:|---:|
+| Concrete, wood or soft ground, each | 12 | 10 | 8 | 4 | 4 | 4 |
+| Metal | 30 | 30 | 8 | 4 | 4 | 4 |
+
+The mono 48 kHz masters in `Audio/Foley` combine recordings from the project's
+Footsteps - Essentials, Doors Small Sound Pack and Basic RPG Sounds with short
+resonances and room reflections. The breathing takes isolate the breath by
+subtracting the matching snow track. Keep the original packs intact.
+
+To add takes, use numbered WAVs such as `Audio/Foley/Metal/Walk_31.wav`.
+Run **EchoSound → Audio → Setup Footsteps and Wire Player** or **Setup Door Sound Cues**
+to rebuild those cue lists and their default mix settings. Keys, breath, hurt and
+death are assigned directly under `Resources/Audio/Player`. **EchoSound → Checks →
+Validate audio system** checks routing and repetition across shuffle boundaries.
+
 ## Local push to talk
 
 Hold **V** in focused gameplay to capture the default Windows microphone. Release V,
 unlock the cursor, pause, disable the player or switch away from the application to stop.
 `FirstPersonPlayer` installs `PushToTalkVoice` and assigns the camera as the mouth position.
-No microphone is opened before a press. Audio is not saved and there is no speaker loopback.
+No microphone is opened before a press. Microphone audio stays off disk. A nearby mimic
+that heard a voice pulse can replay up to two seconds of the matching released phrase.
+`MimicVoiceMemory` keeps one phrase (up to five seconds) in memory for up to 12 seconds.
+The mimic uses spatial voice playback and suit-coloured echoes. Without a usable recording
+it uses the clips in `Audio/Mimic` (Russian on a Russian system, English otherwise).
 This is the local voice prototype, not multiplayer chat. In the companion test scene,
 `CuratorVoice` sends each finished phrase to the `whisper-server` on this computer.
 

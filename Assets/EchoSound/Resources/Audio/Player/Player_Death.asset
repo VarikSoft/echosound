@@ -13,12 +13,14 @@ MonoBehaviour:
   m_Name: Player_Death
   m_EditorClassIdentifier: EchoSound.Sound::EchoSound.Sound.SoundCue
   clips:
-  - {fileID: 8300000, guid: 6557678901442a242b688c8b8e8f1614, type: 3}
-  selectionMode: 0
-  baseVolume: 0.9
-  volumeVariation: {x: 1, y: 1}
-  basePitch: 0.72
-  pitchVariation: {x: 0.98, y: 1.02}
+  - {fileID: 8300000, guid: dc75e6ee61207e4617513d87e05ad687, type: 3}
+  - {fileID: 8300000, guid: ef51a83b8d6d909f65b9f25367d3878e, type: 3}
+  - {fileID: 8300000, guid: 3b3fa4fff8ffeb55a60c8e067157caeb, type: 3}
+  selectionMode: 1
+  baseVolume: 0.78
+  volumeVariation: {x: 0.96, y: 1.04}
+  basePitch: 1
+  pitchVariation: {x: 0.975, y: 1.025}
   spatialBlend: 0.1
   rolloffMode: 0
   minDistance: 1

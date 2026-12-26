@@ -1,0 +1,34 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" editor-extension-mode="False">
+    <Style src="Common.uss" />
+    <Style src="HUD.uss" />
+    <ui:VisualElement class="echo screen centered shade report">
+        <ui:VisualElement class="sheet">
+            <ui:VisualElement class="row">
+                <ui:VisualElement class="small-signal" />
+                <ui:Label name="report-status" text="CARGO SECURED" class="mono eyebrow" />
+            </ui:VisualElement>
+            <ui:Label name="report-title" text="Extraction complete" class="display" />
+            <ui:Label name="report-credit" text="+105 cr banked" />
+            <ui:Label name="report-contract" class="context hidden" />
+            <ui:Label name="report-progression" class="context hidden" />
+            <ui:VisualElement class="row receipt">
+                <ui:VisualElement>
+                    <ui:Label text="ITEMS DELIVERED" class="mono" />
+                    <ui:Label name="report-count" text="03" />
+                </ui:VisualElement>
+                <ui:VisualElement>
+                    <ui:Label text="RUN TIME" class="mono" />
+                    <ui:Label name="report-time" text="03:52" />
+                </ui:VisualElement>
+                <ui:VisualElement>
+                    <ui:Label text="SALVAGE BANK" class="mono" />
+                    <ui:Label name="report-bank" text="315 cr" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+            <ui:VisualElement class="row footer">
+                <ui:Button name="replay" class="primary" text="Return to dock" />
+                <ui:Button name="return-menu" class="secondary" text="Main menu" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

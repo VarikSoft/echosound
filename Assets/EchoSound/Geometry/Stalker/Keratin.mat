@@ -22,10 +22,15 @@ Material:
   m_LockedProperties:
   m_SavedProperties:
     serializedVersion: 3
-    m_TexEnvs: []
+    m_TexEnvs:
+    - _TissueDetail:
+        m_Texture: {fileID: 2800000, guid: e45731b20ea54ea786b74eef1ea98809, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
-    - _Sheen: 0.29
+    - _Relief: 0.0024
+    - _Sheen: 0.265
     m_Colors:
     - _Color: {r: 0.085, g: 0.046, b: 0.037, a: 1}
     - _GrainColor: {r: 0.31, g: 0.193, b: 0.137, a: 1}

@@ -1,5 +1,3 @@
-using System;
-using System.Collections.Generic;
 using System.IO;
 using UnityEditor;
 using UnityEngine;
@@ -40,111 +38,23 @@ namespace EchoSound.Editor
             EnsureDirectory("Assets/EchoSound/Settings/Audio/SoundCues");
             EnsureDirectory(CuesDir);
 
-            // 1. Load Clips from Assets/Footsteps - Essentials
-            // Metal
-            var metalWalkClips = LoadClips("Assets/Footsteps - Essentials/Footsteps_Metal/Footsteps_Metal_Walk");
-            var metalRunClips = LoadClips("Assets/Footsteps - Essentials/Footsteps_Metal/Footsteps_Metal_Run");
-            var metalJumpClips = LoadClips("Assets/Footsteps - Essentials/Footsteps_Metal/Footsteps_Metal_Jump");
-
-            // Concrete (uses Rock footsteps)
-            var concreteWalkClips = LoadClips("Assets/Footsteps - Essentials/Footsteps_Rock/Footsteps_Rock_Walk");
-            var concreteRunClips = LoadClips("Assets/Footsteps - Essentials/Footsteps_Rock/Footsteps_Rock_Run");
-            var concreteJumpClips = LoadClips("Assets/Footsteps - Essentials/Footsteps_Rock/Footsteps_Rock_Jump");
-
-            // Wood
-            var woodWalkClips = LoadClips("Assets/Footsteps - Essentials/Footsteps_Wood/Footsteps_Wood_Walk");
-            var woodRunClips = LoadClips("Assets/Footsteps - Essentials/Footsteps_Wood/Footsteps_Wood_Run");
-            var woodJumpClips = LoadClips("Assets/Footsteps - Essentials/Footsteps_Wood/Footsteps_Wood_Jump");
-
-            // Soft (uses DirtyGround & Grass)
-            var softWalkClips = LoadClips("Assets/Footsteps - Essentials/Footsteps_DirtyGround/Footsteps_DirtyGround_Walk");
-            var softRunClips = LoadClips("Assets/Footsteps - Essentials/Footsteps_DirtyGround/Footsteps_DirtyGround_Run");
-            var softJumpClips = LoadClips("Assets/Footsteps - Essentials/Footsteps_Grass/Footsteps_Grass_Jump");
-            var softLandClips = LoadClips("Assets/Footsteps - Essentials/Footsteps_DirtyGround/Footsteps_DirtyGround_Land");
-
-            // 2. Build SoundCue assets
-            // Metal Cues
-            var metalWalkCue = GetOrCreateCue(CuesDir + "/Footstep_Metal_Walk.asset", metalWalkClips, 0.8f, 0.94f, 1.06f, 0.8f);
-            var metalRunCue = GetOrCreateCue(CuesDir + "/Footstep_Metal_Run.asset", metalRunClips, 0.92f, 0.94f, 1.06f, 0.8f);
-            var metalJumpCue = GetOrCreateCue(CuesDir + "/Footstep_Metal_Jump.asset", metalJumpClips, 0.95f, 0.94f, 1.06f, 0.85f);
-            var metalLandCue = GetOrCreateCue(CuesDir + "/Footstep_Metal_Land.asset", metalJumpClips, 1.0f, 0.92f, 1.04f, 0.85f);
-            var metalImpactCue = GetOrCreateCue(CuesDir + "/Impact_Metal.asset", metalJumpClips, 1.0f, 0.90f, 1.08f, 0.95f, 0.15f);
-
-            // Concrete Cues
-            var concreteWalkCue = GetOrCreateCue(CuesDir + "/Footstep_Concrete_Walk.asset", concreteWalkClips, 0.82f, 0.94f, 1.06f, 0.8f);
-            var concreteRunCue = GetOrCreateCue(CuesDir + "/Footstep_Concrete_Run.asset", concreteRunClips, 0.95f, 0.94f, 1.06f, 0.8f);
-            var concreteJumpCue = GetOrCreateCue(CuesDir + "/Footstep_Concrete_Jump.asset", concreteJumpClips, 0.95f, 0.94f, 1.06f, 0.85f);
-            var concreteLandCue = GetOrCreateCue(CuesDir + "/Footstep_Concrete_Land.asset", concreteJumpClips, 1.0f, 0.92f, 1.04f, 0.85f);
-            var concreteImpactCue = GetOrCreateCue(CuesDir + "/Impact_Concrete.asset", concreteJumpClips, 1.0f, 0.90f, 1.08f, 0.95f, 0.15f);
-
-            // Wood Cues
-            var woodWalkCue = GetOrCreateCue(CuesDir + "/Footstep_Wood_Walk.asset", woodWalkClips, 0.82f, 0.94f, 1.06f, 0.8f);
-            var woodRunCue = GetOrCreateCue(CuesDir + "/Footstep_Wood_Run.asset", woodRunClips, 0.95f, 0.94f, 1.06f, 0.8f);
-            var woodJumpCue = GetOrCreateCue(CuesDir + "/Footstep_Wood_Jump.asset", woodJumpClips, 0.95f, 0.94f, 1.06f, 0.85f);
-            var woodLandCue = GetOrCreateCue(CuesDir + "/Footstep_Wood_Land.asset", woodJumpClips, 1.0f, 0.92f, 1.04f, 0.85f);
-            var woodImpactCue = GetOrCreateCue(CuesDir + "/Impact_Wood.asset", woodJumpClips, 1.0f, 0.90f, 1.08f, 0.95f, 0.15f);
-
-            // Soft Cues
-            var softWalkCue = GetOrCreateCue(CuesDir + "/Footstep_Soft_Walk.asset", softWalkClips, 0.75f, 0.94f, 1.06f, 0.8f);
-            var softRunCue = GetOrCreateCue(CuesDir + "/Footstep_Soft_Run.asset", softRunClips, 0.88f, 0.94f, 1.06f, 0.8f);
-            var softJumpCue = GetOrCreateCue(CuesDir + "/Footstep_Soft_Jump.asset", softJumpClips, 0.9f, 0.94f, 1.06f, 0.85f);
-            var softLandCue = GetOrCreateCue(CuesDir + "/Footstep_Soft_Land.asset", softLandClips, 0.95f, 0.92f, 1.04f, 0.85f);
-            var softImpactCue = GetOrCreateCue(CuesDir + "/Impact_Soft.asset", softLandClips, 0.95f, 0.90f, 1.08f, 0.95f, 0.15f);
-
-            // 3. Configure SurfaceAudioProfile
+            var metal = BuildSurface(AcousticMaterialKind.Metal);
+            var concrete = BuildSurface(AcousticMaterialKind.Concrete);
+            var wood = BuildSurface(AcousticMaterialKind.Wood);
+            var soft = BuildSurface(AcousticMaterialKind.Soft);
             var profile = AssetDatabase.LoadAssetAtPath<SurfaceAudioProfile>(ProfilePath);
-            bool isNewProfile = (profile == null);
-            if (isNewProfile)
-            {
-                profile = ScriptableObject.CreateInstance<SurfaceAudioProfile>();
-            }
+            bool isNewProfile = profile == null;
+            if (isNewProfile) profile = ScriptableObject.CreateInstance<SurfaceAudioProfile>();
 
-            profile.surfaceSets = new SurfaceAudioProfile.SurfaceSoundSet[]
-            {
-                new SurfaceAudioProfile.SurfaceSoundSet
-                {
-                    material = AcousticMaterialKind.Metal,
-                    walkCue = metalWalkCue,
-                    runCue = metalRunCue,
-                    jumpCue = metalJumpCue,
-                    landCue = metalLandCue,
-                    impactCue = metalImpactCue
-                },
-                new SurfaceAudioProfile.SurfaceSoundSet
-                {
-                    material = AcousticMaterialKind.Concrete,
-                    walkCue = concreteWalkCue,
-                    runCue = concreteRunCue,
-                    jumpCue = concreteJumpCue,
-                    landCue = concreteLandCue,
-                    impactCue = concreteImpactCue
-                },
-                new SurfaceAudioProfile.SurfaceSoundSet
-                {
-                    material = AcousticMaterialKind.Wood,
-                    walkCue = woodWalkCue,
-                    runCue = woodRunCue,
-                    jumpCue = woodJumpCue,
-                    landCue = woodLandCue,
-                    impactCue = woodImpactCue
-                },
-                new SurfaceAudioProfile.SurfaceSoundSet
-                {
-                    material = AcousticMaterialKind.Soft,
-                    walkCue = softWalkCue,
-                    runCue = softRunCue,
-                    jumpCue = softJumpCue,
-                    landCue = softLandCue,
-                    impactCue = softImpactCue
-                }
-            };
-
-            // Fallback / Defaults
-            profile.defaultWalkCue = concreteWalkCue;
-            profile.defaultRunCue = concreteRunCue;
-            profile.defaultJumpCue = concreteJumpCue;
-            profile.defaultLandCue = softLandCue;
-            profile.defaultImpactCue = concreteImpactCue;
+            profile.surfaceSets = new[] { metal, concrete, wood, soft };
+            profile.clothingCue = GetOrCreateCue(CuesDir + "/Clothing.asset",
+                FoleyClips.Load("Player", "Cloth"), 0.28f, 0.92f, 1.08f, 0.85f, 0f);
+            profile.defaultWalkCue = concrete.walkCue;
+            profile.defaultCrouchCue = concrete.crouchCue;
+            profile.defaultRunCue = concrete.runCue;
+            profile.defaultJumpCue = concrete.jumpCue;
+            profile.defaultLandCue = concrete.landCue;
+            profile.defaultImpactCue = concrete.impactCue;
 
             if (isNewProfile)
             {
@@ -155,7 +65,6 @@ namespace EchoSound.Editor
                 EditorUtility.SetDirty(profile);
             }
 
-            // 4. Assign profile to FirstPersonPlayer prefab
             WirePlayerPrefab(profile);
 
             AssetDatabase.SaveAssets();
@@ -181,6 +90,7 @@ namespace EchoSound.Editor
                     emitter = root.AddComponent<PlayerSoundEmitter>();
                 }
 
+                if (emitter.surfaceAudio == profile) return;
                 emitter.surfaceAudio = profile;
                 PrefabUtility.SaveAsPrefabAsset(root, PlayerPrefabPath);
                 Debug.Log("[FootstepProfileBuilder] PlayerSoundEmitter.surfaceAudio wired to " + profile.name);
@@ -191,23 +101,24 @@ namespace EchoSound.Editor
             }
         }
 
-        private static AudioClip[] LoadClips(string folderPath)
+        private static SurfaceAudioProfile.SurfaceSoundSet BuildSurface(AcousticMaterialKind kind)
         {
-            if (!AssetDatabase.IsValidFolder(folderPath))
-            {
-                Debug.LogWarning($"[FootstepProfileBuilder] Missing clip folder: {folderPath}");
-                return Array.Empty<AudioClip>();
-            }
+            SoundCue Movement(string action, float volume) =>
+                GetOrCreateCue($"{CuesDir}/Footstep_{kind}_{action}.asset", FoleyClips.Load(kind.ToString(), action),
+                    volume, 0.97f, 1.03f, 0.9f, 0f);
 
-            string[] guids = AssetDatabase.FindAssets("t:AudioClip", new[] { folderPath });
-            var clips = new List<AudioClip>(guids.Length);
-            foreach (string guid in guids)
+            // Stride timing belongs to each character, so a shared cue must not throttle another player.
+            return new SurfaceAudioProfile.SurfaceSoundSet
             {
-                string path = AssetDatabase.GUIDToAssetPath(guid);
-                var clip = AssetDatabase.LoadAssetAtPath<AudioClip>(path);
-                if (clip != null) clips.Add(clip);
-            }
-            return clips.ToArray();
+                material = kind,
+                walkCue = Movement("Walk", 0.78f),
+                crouchCue = Movement("Crouch", 0.92f),
+                runCue = Movement("Run", 0.86f),
+                jumpCue = Movement("Jump", 0.81f),
+                landCue = Movement("Land", 0.88f),
+                impactCue = GetOrCreateCue($"{CuesDir}/Impact_{kind}.asset", FoleyClips.Load(kind.ToString(), "Impact"),
+                    0.88f, 0.92f, 1.07f, 1f, 0.1f)
+            };
         }
 
         private static SoundCue GetOrCreateCue(
@@ -217,7 +128,7 @@ namespace EchoSound.Editor
             float minPitch,
             float maxPitch,
             float spatialBlend,
-            float cooldown = 0.12f)
+            float cooldown)
         {
             var cue = AssetDatabase.LoadAssetAtPath<SoundCue>(assetPath);
             bool isNew = (cue == null);
@@ -229,7 +140,7 @@ namespace EchoSound.Editor
             cue.clips = clips;
             cue.selectionMode = ClipSelectionMode.RandomNoRepeat;
             cue.baseVolume = baseVolume;
-            cue.volumeVariation = new Vector2(0.92f, 1.05f);
+            cue.volumeVariation = new Vector2(0.94f, 1.05f);
             cue.basePitch = 1.0f;
             cue.pitchVariation = new Vector2(minPitch, maxPitch);
             cue.spatialBlend = spatialBlend;

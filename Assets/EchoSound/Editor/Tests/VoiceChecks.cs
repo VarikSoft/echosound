@@ -3,6 +3,7 @@ using System.Text;
 using UnityEditor;
 using UnityEngine;
 using EchoSound.Companion;
+using EchoSound.Networking;
 using EchoSound.Sound;
 
 namespace EchoSound.Editor.Tests
@@ -12,6 +13,7 @@ namespace EchoSound.Editor.Tests
         [MenuItem("EchoSound/Checks/Validate voice activity")]
         public static void Validate()
         {
+            CheckNetworkEncoding();
             var activity = new VoiceActivity();
             var pcm = new float[480];
             activity.Process(pcm, 0.02f, -48, -18);
@@ -52,6 +54,21 @@ namespace EchoSound.Editor.Tests
             }
             finally { UnityEngine.Object.DestroyImmediate(go); }
             Debug.Log("Voice checks: all tests passed (synthetic PCM; microphone was not opened).");
+        }
+
+        private static void CheckNetworkEncoding()
+        {
+            var stereo = new float[960];
+            for (int i = 0; i < stereo.Length / 2; i++)
+            {
+                stereo[i * 2] = .5f * Mathf.Sin(i * .15f);
+                stereo[i * 2 + 1] = stereo[i * 2];
+            }
+            string packet = VoiceFrameCodec.Encode(stereo, 2);
+            Require(packet != null && packet.Length == VoiceFrameCodec.EncodedLength &&
+                VoiceFrameCodec.TryDecode(packet, out var decoded) &&
+                decoded.Length == VoiceFrameCodec.Samples && Mathf.Abs(decoded[30]) > .05f &&
+                !VoiceFrameCodec.TryDecode("invalid", out _), "LAN voice must encode a bounded, audible mono frame and reject malformed packets.");
         }
 
         [MenuItem("EchoSound/Checks/Validate voice orders")]

@@ -30,6 +30,13 @@ namespace EchoSound.Combat
 
         public int CurrentDecoys => currentDecoys;
         public int MaxDecoys => maxDecoys;
+        public System.Func<bool> CanThrow { private get; set; }
+
+        public void AddPouch()
+        {
+            maxDecoys++;
+            currentDecoys++;
+        }
 
         private float nextThrowTime;
         private float rechargeProgress;
@@ -66,7 +73,7 @@ namespace EchoSound.Combat
 
         public bool ThrowDecoy()
         {
-            if (currentDecoys <= 0) return false;
+            if (currentDecoys <= 0 || CanThrow?.Invoke() == false) return false;
 
             currentDecoys--;
             nextThrowTime = Time.time + throwCooldown;
@@ -98,6 +105,7 @@ namespace EchoSound.Combat
             rb.angularVelocity = Random.insideUnitSphere * 12f;
 
             var proj = decoyGo.AddComponent<DecoyProjectile>();
+            proj.Owner = gameObject;
             if (impactCue != null) proj.impactCue = impactCue;
 
             return true;

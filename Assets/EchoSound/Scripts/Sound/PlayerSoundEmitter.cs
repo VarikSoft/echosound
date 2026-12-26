@@ -37,6 +37,8 @@ namespace EchoSound.Sound
         [Range(0.05f, 1f)] public float crouchAudioVolumeScale = 0.22f;
 
         public bool IsCrouching { get; set; }
+        // Controllers with stamina can report the actual gait. Standalone emitters still accept Shift.
+        public bool? IsRunning { get; set; }
 
         [Header("Jumping & Landing")]
         [Tooltip("Hearing/illumination radius when jumping.")]
@@ -59,6 +61,7 @@ namespace EchoSound.Sound
         private float peakVerticalVelocity;
         private bool wasMoving;
         private float nextFootstepTime;
+        private float footSide = -1f;
 
         /// <summary>
         /// When true, another component decides when contacts happen (e.g. animation-synced footsteps)
@@ -87,81 +90,63 @@ namespace EchoSound.Sound
             nextFootstepTime = 0;
         }
 
-        private void Update()
+        // Read the result of CharacterController.Move, including stamina denial and ceiling hits.
+        private void LateUpdate()
         {
-            if (controller == null) return;
-            if (ExternalTiming)
+            if (controller == null || Time.deltaTime <= 0f) return;
+            if (ExternalTiming || !controller.enabled)
             {
-                // Keep tracking fresh so switching back does not emit a phantom contact.
                 ResetTracking();
                 return;
             }
 
-            bool isGrounded = controller.isGrounded;
-            bool movedThisFrame = false;
-
-            // Detect Jump Takeoff (space pressed while on ground and not crouching)
-            bool crouchingNow = IsCrouching || Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl);
-            if (isGrounded && !crouchingNow && Input.GetKeyDown(KeyCode.Space))
+            bool grounded = controller.isGrounded;
+            Vector3 delta = transform.position - lastPosition;
+            if (!grounded)
             {
-                EmitJump();
-            }
-
-            // Detect Landing
-            if (!wasGrounded && isGrounded)
-            {
-                EmitLanding(Mathf.Abs(peakVerticalVelocity));
-                peakVerticalVelocity = 0f;
-            }
-
-            if (!isGrounded)
-            {
-                // Track downward velocity during fall
-                if (controller.velocity.y < peakVerticalVelocity)
-                {
-                    peakVerticalVelocity = controller.velocity.y;
-                }
+                if (wasGrounded && controller.velocity.y > 1f)
+                    EmitContact(jumpRadius, 1f, SoundType.Jump, groundOffset: -delta);
+                peakVerticalVelocity = Mathf.Min(peakVerticalVelocity, controller.velocity.y);
+                wasMoving = false;
             }
             else
             {
-                // Track horizontal movement for footsteps
-                Vector3 horizontalDelta = transform.position - lastPosition;
-                horizontalDelta.y = 0;
-                float stepLength = horizontalDelta.magnitude;
-
-                // Ignore huge position jumps caused by teleports or lag spikes.
-                if (stepLength > 0.001f && stepLength < 5f)
+                // Touchdown already is the first contact of the new stride.
+                bool landed = !wasGrounded && -peakVerticalVelocity >= minimumLandVelocity;
+                if (landed)
                 {
-                    movedThisFrame = true;
-                    bool crouching = IsCrouching || Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl);
-                    bool isRunning = !crouching && Input.GetKey(KeyCode.LeftShift);
-                    float targetStepDistance = crouching ? crouchStepDistance : (isRunning ? runStepDistance : walkStepDistance);
-                    // First contact reveals a route as movement begins. Later contacts follow stride length.
-                    if (!wasMoving) distanceTravelled = targetStepDistance;
-                    distanceTravelled += stepLength;
+                    EmitLanding(-peakVerticalVelocity);
+                    distanceTravelled = 0f;
+                    nextFootstepTime = Time.time + 0.18f;
+                }
+                peakVerticalVelocity = 0f;
 
-                    if (distanceTravelled >= targetStepDistance && Time.time >= nextFootstepTime)
+                delta.y = 0f;
+                float distance = delta.magnitude;
+                bool moving = distance > 0.001f && distance < 5f;
+                if (moving && !landed)
+                {
+                    bool crouch = IsCrouching || Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl);
+                    bool run = !crouch && (IsRunning ?? Input.GetKey(KeyCode.LeftShift));
+                    float stride = crouch ? crouchStepDistance : run ? runStepDistance : walkStepDistance;
+                    if (!wasMoving) distanceTravelled = stride;
+                    distanceTravelled += distance;
+                    if (distanceTravelled >= stride && Time.time >= nextFootstepTime)
                     {
-                        distanceTravelled -= targetStepDistance;
+                        distanceTravelled -= stride;
                         nextFootstepTime = Time.time + 0.18f;
-                        if (crouching)
-                        {
-                            EmitCrouchFootstep();
-                        }
-                        else
-                        {
-                            EmitFootstep(isRunning);
-                        }
+                        if (crouch) EmitCrouchFootstep();
+                        else EmitFootstep(run);
                     }
                 }
+                wasMoving = moving;
             }
-
             lastPosition = transform.position;
-            wasGrounded = isGrounded;
-            wasMoving = movedThisFrame;
+            wasGrounded = grounded;
         }
 
-        public void EmitCrouchFootstep() => EmitContact(crouchRadius, crouchIntensity, SoundType.FootstepWalk, "Crouch", crouchAudioVolumeScale);
+        public void EmitCrouchFootstep() => EmitContact(crouchRadius, crouchIntensity, SoundType.FootstepWalk,
+            crouching: true, audioVolumeScale: crouchAudioVolumeScale);
 
         public void EmitFootstep(bool running)
         {
@@ -176,48 +161,48 @@ namespace EchoSound.Sound
         {
             if (fallSpeed < minimumLandVelocity) return;
             float intensity = Mathf.Clamp01(fallSpeed / 10f);
-            EmitContact(landRadius * Mathf.Max(0.5f, intensity), intensity, SoundType.Land);
+            EmitContact(landRadius * Mathf.Max(0.5f, intensity), intensity, SoundType.Land, audioVolumeScale: Mathf.Lerp(0.45f, 1f, intensity));
         }
 
-        private void EmitContact(float radius, float intensity, SoundType type, object tag = null, float audioVolumeScale = 1f)
+        private void EmitContact(float radius, float intensity, SoundType type, bool crouching = false,
+            float audioVolumeScale = 1f, Vector3 groundOffset = default)
         {
-            Vector3 feet = controller.bounds.center - Vector3.up * controller.bounds.extents.y;
+            Bounds bounds = controller.bounds;
+            Vector3 feet = bounds.center - Vector3.up * bounds.extents.y + groundOffset;
             AcousticSurface surface = AcousticSurface.FindGround(feet, transform);
             float gain = AcousticSurface.ContactGain(surface);
-            SoundBus.Emit(transform.position, radius, intensity * gain, type, gameObject, tag);
-            PlayContactAudio(type, surface, feet, audioVolumeScale);
-        }
+            SoundBus.Emit(transform.position, radius, intensity * gain, type, gameObject, crouching ? "Crouch" : null);
+            if (surfaceAudio == null || gain <= 0f) return;
 
-        private void PlayContactAudio(SoundType type, AcousticSurface surface, Vector3 playPos, float volumeScale = 1f)
-        {
-            if (surfaceAudio == null) return;
-
-            AcousticMaterialKind kind = surface != null && surface.profile != null ? surface.profile.kind : AcousticMaterialKind.Unmarked;
-
-            SoundCue cue = null;
-            switch (type)
+            AcousticMaterialKind kind = surface != null ? surface.profile.kind : AcousticMaterialKind.Unmarked;
+            SoundCue cue = type switch
             {
-                case SoundType.FootstepWalk:
-                    cue = surfaceAudio.GetFootstepCue(kind, false);
-                    break;
-                case SoundType.FootstepRun:
-                    cue = surfaceAudio.GetFootstepCue(kind, true);
-                    break;
-                case SoundType.Jump:
-                    cue = surfaceAudio.GetJumpCue(kind);
-                    break;
-                case SoundType.Land:
-                    cue = surfaceAudio.GetLandCue(kind);
-                    break;
+                SoundType.FootstepWalk when crouching => surfaceAudio.GetCrouchCue(kind),
+                SoundType.FootstepWalk => surfaceAudio.GetFootstepCue(kind, false),
+                SoundType.FootstepRun => surfaceAudio.GetFootstepCue(kind, true),
+                SoundType.Jump => surfaceAudio.GetJumpCue(kind),
+                SoundType.Land => surfaceAudio.GetLandCue(kind),
+                _ => null
+            };
+            if (cue == null) return;
+
+            float pitch = type == SoundType.Land ? Mathf.Lerp(1.05f, 0.92f, intensity) : 1f;
+            if (type is SoundType.FootstepWalk or SoundType.FootstepRun)
+            {
+                feet += transform.right * (footSide * 0.14f);
+                pitch += footSide * 0.012f;
+                footSide = -footSide;
             }
 
-            if (cue != null)
+            var manager = AudioManager.Instance;
+            float volume = audioVolumeScale * Mathf.Sqrt(gain);
+            if (manager.Play(cue, feet, transform, volume, pitch) == null) return;
+
+            // Fabric follows the torso. It stays audible on carpet and gets more pronounced at speed.
+            if (surfaceAudio.clothingCue != null)
             {
-                AudioSource source = AudioManager.Instance.Play(cue, playPos, transform);
-                if (source != null && volumeScale < 1f)
-                {
-                    source.volume *= volumeScale;
-                }
+                float movement = type == SoundType.FootstepWalk ? 0.55f : 1f;
+                manager.Play(surfaceAudio.clothingCue, bounds.center, transform, audioVolumeScale * movement);
             }
         }
     }

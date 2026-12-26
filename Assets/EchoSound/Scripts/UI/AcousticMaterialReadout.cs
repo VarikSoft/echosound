@@ -13,7 +13,6 @@ namespace EchoSound.UI
         public bool showMaterialName = true;
         public string CurrentLabel { get; private set; } = "";
         private Camera view;
-        private GUIStyle style;
         private readonly RaycastHit[] hits = new RaycastHit[16];
 
         private void Awake() => view = GetComponent<Camera>();
@@ -47,12 +46,5 @@ namespace EchoSound.UI
         }
 
         private void OnDisable() => CurrentLabel = "";
-        private void OnGUI()
-        {
-            if (string.IsNullOrEmpty(CurrentLabel)) return;
-            if (style == null)
-                style = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontSize = 16 };
-            GUI.Label(new Rect(12, Screen.height * 0.64f, Screen.width - 24, 35), CurrentLabel, style);
-        }
     }
 }

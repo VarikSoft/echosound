@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
 using EchoSound.Sound;
@@ -9,6 +10,8 @@ namespace EchoSound.VFX
     internal sealed class AcousticSurfaceBuffer : IDisposable
     {
         private readonly Camera camera;
+        private readonly Plane[] frustum = new Plane[6];
+        private readonly List<Material> slots = new List<Material>(4);
         private readonly CommandBuffer commands;
         private readonly Material material;
         private RenderTexture texture;
@@ -24,7 +27,7 @@ namespace EchoSound.VFX
             camera.AddCommandBuffer(CameraEvent.BeforeImageEffectsOpaque, commands);
         }
 
-        public void Prepare()
+        public void Prepare(Renderer heldItem)
         {
             if (commands == null) return;
             int width = Mathf.Max(1, camera.pixelWidth), height = Mathf.Max(1, camera.pixelHeight);
@@ -36,6 +39,8 @@ namespace EchoSound.VFX
                 texture.Create();
             }
             commands.Clear();
+            // The acoustic pass explicitly submits draws, including distant rooms.
+            GeometryUtility.CalculateFrustumPlanes(camera, frustum);
             commands.SetRenderTarget(texture);
             commands.ClearRenderTarget(false, true, new Color(1, 1, 0, 0));
             commands.SetGlobalVector("_EchoAbyssFade", Vector4.zero);
@@ -48,9 +53,11 @@ namespace EchoSound.VFX
                 foreach (Renderer renderer in surface.Renderers)
                 {
                     if (renderer == null || !renderer.enabled || !renderer.gameObject.activeInHierarchy) continue;
-                    if ((camera.cullingMask & (1 << renderer.gameObject.layer)) == 0) continue;
+                    if ((camera.cullingMask & (1 << renderer.gameObject.layer)) == 0 ||
+                        !GeometryUtility.TestPlanesAABB(frustum, renderer.bounds)) continue;
                     if (AcousticSurface.Find(renderer) != surface) continue;
-                    for (int submesh = 0; submesh < renderer.sharedMaterials.Length; submesh++)
+                    renderer.GetSharedMaterials(slots);
+                    for (int submesh = 0; submesh < slots.Count; submesh++)
                         commands.DrawRenderer(renderer, material, submesh);
                 }
             }
@@ -65,10 +72,32 @@ namespace EchoSound.VFX
                 foreach (Renderer renderer in abyss.Renderers)
                 {
                     if (renderer == null || !renderer.enabled || !renderer.gameObject.activeInHierarchy) continue;
-                    if ((camera.cullingMask & (1 << renderer.gameObject.layer)) == 0) continue;
-                    for (int submesh = 0; submesh < renderer.sharedMaterials.Length; submesh++)
+                    if ((camera.cullingMask & (1 << renderer.gameObject.layer)) == 0 ||
+                        !GeometryUtility.TestPlanesAABB(frustum, renderer.bounds)) continue;
+                    renderer.GetSharedMaterials(slots);
+                    for (int submesh = 0; submesh < slots.Count; submesh++)
                         commands.DrawRenderer(renderer, material, submesh);
                 }
+            }
+            commands.SetGlobalVector("_EchoAbyssFade", Vector4.zero);
+            foreach (var member in EcholocationEffect.Crew)
+            {
+                var skin = member.Key;
+                if (!skin || !skin.enabled || !skin.gameObject.activeInHierarchy ||
+                    skin.shadowCastingMode == ShadowCastingMode.ShadowsOnly ||
+                    (camera.cullingMask & (1 << skin.gameObject.layer)) == 0 ||
+                    !GeometryUtility.TestPlanesAABB(frustum, skin.bounds)) continue;
+                // -2 identifies a diver, w distinguishes their own view from a teammate's.
+                commands.SetGlobalVector("_AcousticDrawResponse", new Vector4(1, 1, -2, member.Value == camera ? 1 : 0));
+                commands.DrawRenderer(skin, material, 0);
+            }
+            if (heldItem && heldItem.enabled && heldItem.gameObject.activeInHierarchy &&
+                heldItem.shadowCastingMode != ShadowCastingMode.ShadowsOnly &&
+                (camera.cullingMask & (1 << heldItem.gameObject.layer)) != 0)
+            {
+                // -3 uses the same strict depth match as the gloves, so fingers still occlude the item.
+                commands.SetGlobalVector("_AcousticDrawResponse", new Vector4(1, 1, -3, 0));
+                commands.DrawRenderer(heldItem, material, 0);
             }
             commands.SetRenderTarget(BuiltinRenderTextureType.CameraTarget);
         }

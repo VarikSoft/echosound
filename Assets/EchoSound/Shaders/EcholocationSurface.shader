@@ -24,6 +24,7 @@ Shader "EchoSound/EcholocationSurface"
             sampler2D _MainTex;
             float4 _MainTex_ST, _Color;
             float _Emission, _TextureDetail, _MetersPerTile, _UseMeshUV;
+            float _RoomInspection;
             float4 _AcousticSurfaceResponse;
             struct appdata { float4 vertex:POSITION; float2 uv:TEXCOORD0; float3 normal:NORMAL; };
             struct v2f { float4 pos:SV_POSITION; float2 uv:TEXCOORD0; float3 world:TEXCOORD1; float3 normal:TEXCOORD2; };
@@ -39,9 +40,6 @@ Shader "EchoSound/EcholocationSurface"
             half4 frag(v2f i):SV_Target
             {
                 float3 normal = normalize(i.normal), echo;
-                float3 contact;
-                EvaluateEchoResponse(i.world,normal,_AcousticSurfaceResponse.xy,echo,contact);
-                float grid = EchoGrid(i.world,normal);
                 float3 baseColor = tex2D(_MainTex,i.uv).rgb * _Color.rgb;
                 float materialDetail = 0.55 + dot(baseColor, float3(0.2126,0.7152,0.0722)) * 0.45;
                 float3 textureTint = 1;
@@ -60,6 +58,15 @@ Shader "EchoSound/EcholocationSurface"
                     textureTint = lerp(float3(1,1,1), lerp(.6,1.3,saturate(sqrt(grain) * 1.6)) * _Color.rgb,
                         _TextureDetail * .65);
                 }
+                if (_RoomInspection > .5)
+                {
+                    float diffuse = .74 + .26 * dot(normal, normalize(float3(-.6,.89,-.34)));
+                    float3 paint = _Color.rgb * (.18 + .44 * materialDetail);
+                    return half4(lerp(paint, baseColor, _UseMeshUV) * diffuse, 1);
+                }
+                float3 contact;
+                EvaluateEchoResponse(i.world,normal,_AcousticSurfaceResponse.xy,echo,contact);
+                float grid = EchoGrid(i.world,normal);
                 float fresnel = EchoFresnel(i.world,normal);
                 float corners = saturate(length(fwidth(normal)) * 2);
                 float3 result = echo * (materialDetail * _EchoSurfaceTint + fresnel * _EchoFresnelIntensity

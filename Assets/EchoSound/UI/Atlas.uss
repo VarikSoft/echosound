@@ -1,0 +1,24 @@
+.atlas { background-color: rgba(3, 11, 15, 0.96); align-items: center; }
+.atlas-content { width: 90%; height: 91%; max-width: 1930px; }
+.map-header { height: 95px; margin-bottom: 20px; border-bottom-width: 1px; border-bottom-color: var(--line); }
+.map-header .small-signal { -unity-background-image-tint-color: var(--warm); margin-right: 22px; width: 43px; height: 46px; }
+.map-header .display { font-size: 62px; margin-bottom: 6px; }
+.map-header .mono { color: var(--muted); }
+.map-header .meta { margin-left: 32px; border-left-width: 1px; border-left-color: var(--line); padding-left: 30px; }
+.map-header .spacer { flex-grow: 1; }
+.atlas .shortcut { margin-left: 14px; padding: 3px 8px; border-width: 1px; border-color: #6a898a; border-radius: 0; color: var(--paper); }
+.atlas .chart {
+    flex-grow: 1;
+    background-color: #071519;
+    background-image: url("Art/Grid.svg");
+    background-size: cover;
+    border-width: 1px;
+    border-color: #264146;
+    overflow: hidden;
+}
+.chart .corner-mark { position: absolute; width: 15px; height: 15px; border-color: #8bc7c3; }
+.tl { top: 0; left: 0; border-top-width: 2px; border-left-width: 2px; }
+.tr { top: 0; right: 0; border-top-width: 2px; border-right-width: 2px; }
+.bl { bottom: 0; left: 0; border-bottom-width: 2px; border-left-width: 2px; }
+.br { bottom: 0; right: 0; border-bottom-width: 2px; border-right-width: 2px; }
+.map-body { flex-grow: 1; flex-direction: row; }

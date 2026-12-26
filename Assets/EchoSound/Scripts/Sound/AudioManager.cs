@@ -20,7 +20,7 @@ namespace EchoSound.Sound
             {
                 if (instance == null)
                 {
-                    instance = FindObjectOfType<AudioManager>();
+                    instance = FindAnyObjectByType<AudioManager>();
                     if (instance == null)
                     {
                         var go = new GameObject("[AudioManager]");
@@ -212,7 +212,8 @@ namespace EchoSound.Sound
         /// <summary>
         /// Plays a configured SoundCue in 3D world space.
         /// </summary>
-        public AudioSource Play(SoundCue cue, Vector3 position, Transform followTarget = null)
+        public AudioSource Play(SoundCue cue, Vector3 position, Transform followTarget = null,
+            float volumeScale = 1f, float pitchScale = 1f)
         {
             if (cue == null) return null;
 
@@ -235,8 +236,8 @@ namespace EchoSound.Sound
             pooled.transform.position = position;
             pooled.Play(
                 clip,
-                volume,
-                pitch,
+                Mathf.Clamp01(volume * volumeScale),
+                Mathf.Clamp(pitch * pitchScale, 0.1f, 3f),
                 cue.spatialBlend,
                 cue.rolloffMode,
                 cue.minDistance,

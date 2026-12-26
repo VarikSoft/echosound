@@ -35,6 +35,7 @@ namespace EchoSound.Interaction
         public virtual InteractionAction PrimaryAction => Actions[0];
         /// <summary>True while the object is still reacting to a use, for example a sliding door.</summary>
         public virtual bool IsBusy => false;
+        public System.Action<InteractionAction> ForwardUse { get; set; }
 
         /// <summary>Floor points from which an agent can use the object.</summary>
         public virtual IEnumerable<Vector3> StandPoints
@@ -68,7 +69,17 @@ namespace EchoSound.Interaction
                 problem = "it is too far away";
                 return false;
             }
-            if (!CanUse(action, out problem)) return false;
+            if (ForwardUse != null)
+            {
+                if (!CanUse(action, out problem)) return false;
+                ForwardUse(action);
+                return true;
+            }
+            if (!CanUse(action, out problem))
+            {
+                OnUseDenied(action);
+                return false;
+            }
 
             if (useSoundCue != null)
             {
@@ -85,6 +96,9 @@ namespace EchoSound.Interaction
             problem = null;
             return true;
         }
+
+        // Only a real attempt should play feedback. AI and UI may query CanUse every frame.
+        protected virtual void OnUseDenied(InteractionAction action) { }
 
         protected abstract void Perform(Interactor user, InteractionAction action);
 

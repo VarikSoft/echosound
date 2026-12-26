@@ -65,6 +65,7 @@ namespace EchoSound.Puzzles
 
         private void OnChanged(bool on)
         {
+            if (on && Output.IsReplica) offTime = Time.time + onSeconds;
             if (handle != null) ShowState(handle, on);
         }
     }

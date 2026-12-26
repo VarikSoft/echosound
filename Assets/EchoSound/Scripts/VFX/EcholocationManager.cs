@@ -3,6 +3,12 @@ using EchoSound.Sound;
 
 namespace EchoSound.VFX
 {
+    // Implemented by the visible suit. VFX does not depend on the player assembly.
+    public interface IDiverEcho
+    {
+        Color EchoColor { get; }
+    }
+
     /// <summary>Bounded visual sphere pulses; gameplay hearing remains on the acoustic sound bus.</summary>
     [ExecuteAlways]
     [AddComponentMenu("EchoSound/VFX/Echolocation Manager")]
@@ -83,6 +89,18 @@ namespace EchoSound.VFX
             Shader.SetGlobalVector("_EchoContactStyle", new Vector4(config.floorVisibility,config.nearFloorVisibility,
                 config.contactIntensity,config.contactVariation));
         }
+        private static Color PulseColor(SoundEvent sound, Color fallback)
+        {
+            if (!sound.Source || sound.Type is not (SoundType.FootstepWalk or SoundType.FootstepRun
+                or SoundType.Jump or SoundType.Land or SoundType.Voice)) return fallback;
+
+            // Locomotion and voice originate on the player root. Showcase and remote
+            // rigs can also emit directly from the avatar or one of its bones.
+            var diver = sound.Source.GetComponentInChildren<IDiverEcho>()
+                        ?? sound.Source.GetComponentInParent<IDiverEcho>();
+            return diver?.EchoColor ?? fallback;
+        }
+
         public void HandleSoundEmitted(SoundEvent sound)
         {
             if (sound.Intensity <= 0) return;
@@ -105,7 +123,7 @@ namespace EchoSound.VFX
                 Intensity = intensity,
                 Decay = Mathf.Max(0.1f, config.trailDecayDuration * profile.decayMultiplier),
                 Width = Mathf.Max(0.05f, config.waveFrontWidth),
-                Color = profile.waveColor, Active = true
+                Color = PulseColor(sound, profile.waveColor), Active = true
             };
             next = (next + 1) % MaxPulses;
             if (logPulses) Debug.Log($"Echo sphere: {sound.Type}, radius {VisualRadius(sound.Radius, sound.Intensity):F1}m", this);
@@ -135,6 +153,15 @@ namespace EchoSound.VFX
                     * Mathf.Exp(-progress * 1.5f) * onset * edge;
             }
             return visible;
+        }
+
+        // During scripted movement the simulation is held, but the sound and camera
+        // continue. Advance only the existing visual returns, using the same clock as the ride.
+        public void AdvanceWhileHeld(float delta)
+        {
+            if (Time.timeScale > 0) return;
+            for (int i = 0; i < MaxPulses; i++)
+                if (pulses[i].Active) pulses[i].Start -= delta;
         }
 
         public void ClearAllPulses()

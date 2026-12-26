@@ -19,6 +19,7 @@ namespace EchoSound.Combat
 
         [Header("Audio")]
         public SoundCue impactCue;
+        public GameObject Owner { get; set; }
 
         private static SoundCue defaultImpactCue;
         private int emissionCount;
@@ -44,12 +45,19 @@ namespace EchoSound.Combat
             emissionCount++;
             nextImpactTime = Time.time + impactCooldown;
 
-            Vector3 hitPos = collision.contactCount > 0 ? collision.GetContact(0).point : transform.position;
+            // The acoustic field checks both ends of a ray. Starting exactly on the
+            // floor can make a dropped key inaudible even in an open doorway.
+            Vector3 hitPos = transform.position;
+            if (collision.contactCount > 0)
+            {
+                ContactPoint contact = collision.GetContact(0);
+                hitPos = contact.point + contact.normal * .055f;
+            }
             float intensityScale = emissionCount == 1 ? 1.0f : 0.6f;
 
             if (impactCue != null)
             {
-                AudioManager.Instance.Play(impactCue, hitPos);
+                AudioManager.Instance.Play(impactCue, hitPos, volumeScale: intensityScale);
             }
 
             SoundBus.Emit(hitPos, noiseRadius * intensityScale, noiseIntensity * intensityScale, SoundType.Impact, gameObject);

@@ -21,6 +21,7 @@ namespace EchoSound
         private static readonly float[] CupHeights = { -.06f, .26f, .54f, .36f, .19f };
 
         private Mesh mesh;
+        private Mesh lining;
         private MeshRenderer skin;
         private Vector3[] vertices;
         private readonly Vector3[] centres = new Vector3[Rings];
@@ -31,6 +32,16 @@ namespace EchoSound
         public float Extension { get; private set; }
         public float Curl { get; private set; }
         private float bend = 1f;
+
+        [System.Serializable]
+        public struct DisplayPose
+        {
+            public Vector3 focus;
+            public float extension, curl, bend;
+        }
+
+        public DisplayPose ReadPose() => new() { focus = Focus, extension = Extension, curl = Curl, bend = bend };
+        public void ApplyPose(DisplayPose pose) => Reach(pose.focus, pose.extension, pose.curl, pose.bend);
 
         public void Reach(Vector3 focus, float extension, float curl, float bend)
         {
@@ -198,9 +209,62 @@ namespace EchoSound
             }
         }
 
+        // The vent is a closed exterior shell. Only the captured camera travels
+        // through it, so the lining must not protrude into the room for observers.
+        internal void DrawLining(Transform drain, Camera view)
+        {
+            if (lining == null) lining = CreateLining();
+            var draw = new RenderParams(skin.sharedMaterial)
+            {
+                camera = view, layer = gameObject.layer,
+                worldBounds = new Bounds(drain.position + drain.right, Vector3.one * 2.6f)
+            };
+            Graphics.RenderMesh(draw, lining, 0, drain.localToWorldMatrix);
+        }
+
+        private static Mesh CreateLining()
+        {
+            const int rings = 73, sides = 48;
+            var points = new Vector3[rings * sides + 1];
+            var colors = new Color[points.Length];
+            var faces = new List<int>(rings * sides * 6);
+            for (int ring = 0; ring < rings; ring++)
+            {
+                float t = ring / (rings - 1f);
+                float depth = Mathf.Lerp(-.04f, 1.94f, t);
+                float taper = 1f - .86f * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.78f, 1f, t));
+                for (int side = 0; side < sides; side++)
+                {
+                    float angle = 2f * Mathf.PI * side / sides;
+                    float fold = Mathf.Sin(7f * angle + 4f * t);
+                    float ridge = .5f + .5f * Mathf.Cos(12f * Mathf.PI * t + fold * .64f + Mathf.Sin(3f * angle));
+                    float radius = (.51f + .036f * fold - .095f * ridge * ridge) * taper;
+                    int i = ring * sides + side;
+                    // Wind toward the axis so the walls also face the depth pass.
+                    points[i] = new Vector3(depth, radius * Mathf.Cos(angle), -radius * Mathf.Sin(angle));
+                    colors[i] = new Color(ridge * taper, 0f, 0f);
+                }
+                if (ring > 0) StitchRing(faces, (ring - 1) * sides, sides);
+            }
+            int last = (rings - 1) * sides;
+            points[^1] = Vector3.right * 1.98f;
+            for (int side = 0; side < sides; side++)
+            {
+                faces.Add(last + side);
+                faces.Add(last + (side + 1) % sides);
+                faces.Add(points.Length - 1);
+            }
+            var result = new Mesh { name = "Intake lining", vertices = points, colors = colors };
+            result.SetTriangles(faces, 0);
+            result.RecalculateNormals();
+            result.UploadMeshData(true);
+            return result;
+        }
+
         private void OnDestroy()
         {
             if (mesh != null) Destroy(mesh);
+            if (lining != null) Destroy(lining);
         }
     }
 }

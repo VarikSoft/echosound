@@ -46,7 +46,11 @@ namespace EchoSound.Sound
 
         private bool Ignore(Collider collider)
         {
-            return collider is CharacterController || (source != null && collider.transform.IsChildOf(source));
+            // A surface crawler replaces its upright controller with a sphere.
+            // Its own hull must not occlude the listener inside it.
+            return collider is CharacterController ||
+                   collider is SphereCollider && collider.TryGetComponent<ISoundListener>(out _) ||
+                   source != null && collider.transform.IsChildOf(source);
         }
 
         public bool IsClear(Vector3 a, Vector3 b)

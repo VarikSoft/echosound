@@ -1,0 +1,58 @@
+.menu {
+    background-image: url("Art/Descent.png");
+    background-size: cover;
+    background-color: #020709;
+}
+#home { justify-content: center; padding-left: 6%; padding-right: 6%; }
+.menu-body { width: 430px; }
+.wordmark { background-image: url("Art/Wordmark.svg"); width: 672px; height: 105px; margin: 0 0 24px 0; }
+.mast {
+    position: absolute;
+    top: 5.7%;
+    left: 6%;
+    right: 6%;
+}
+.mast .mono { color: #ccd9d5; font-size: 16px; letter-spacing: 3px; }
+.mast .baseline { margin: 0 30px; }
+.mast .core-symbol { margin-right: 14px; }
+#balance { margin-left: 16px; color: var(--warm); font-size: 19px; letter-spacing: 1px; }
+.destination {
+    width: 610px;
+    height: 35px;
+    color: #d3ddd8;
+    margin-bottom: 48px;
+    font-size: 21px;
+}
+.destination .badge {
+    font-size: 19px;
+    color: var(--signal);
+    border-right-width: 1px;
+    border-right-color: var(--signal);
+    padding-right: 14px;
+    margin-right: 14px;
+}
+.destination .divider { width: 4px; height: 4px; background-color: #779494; margin: 0 16px; }
+.destination .risk { margin-left: 18px; color: var(--signal); }
+.menu-body #play { height: 76px; margin-bottom: 10px; }
+.menu-body #play Label { font-size: 32px; letter-spacing: 2px; -unity-font-definition: url("Fonts/BarlowCondensed-Bold.ttf"); }
+.menu-body .action { height: 62px; font-size: 22px; }
+.lan-sheet { width: 720px; margin: 0; padding: 32px 38px; }
+.lan-sheet .display { margin: 8px 0 15px; }
+.lan-description { white-space: normal; margin-bottom: 20px; font-size: 19px; }
+.lan-sheet TextField { margin: 6px 0; min-height: 48px; }
+.lan-sheet TextField > Label { width: 160px; }
+.lan-sheet .unity-text-field__input { background-color: #132d32; color: var(--paper); border-color: #476469; padding: 8px 12px; }
+.lan-status { white-space: normal; min-height: 38px; margin-top: 12px; color: var(--warm); }
+.lan-actions { justify-content: space-between; margin: 14px 0; }
+.lan-actions Button { width: 48%; height: 58px; justify-content: center; }
+#lan-back { height: 46px; }
+.headphones {
+    position: absolute;
+    left: 6%;
+    bottom: 5.7%;
+    color: var(--muted);
+    font-size: 17px;
+}
+.icon-headphones { background-image: url("Art/Headphones.svg"); margin-right: 13px; width: 23px; height: 23px; }
+#loading { background-color: rgba(2, 9, 12, 0.94); }
+#loading .display { margin-top: 10px; }

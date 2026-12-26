@@ -14,6 +14,8 @@ namespace EchoSound.Generation
     {
         [Header("Room assets")]
         public RoomCatalog catalog;
+        [Tooltip("Optional single-door starting room for random layouts. Fixed sequences keep their own start.")]
+        public GameObject spawnRoom;
         [Tooltip("Optional north/south corridor prefab. Its length must equal the catalog room size.")]
         public GameObject corridorPrefab;
         [Tooltip("Two 18m modules create a 36m corridor between connected rooms.")]
@@ -35,16 +37,15 @@ namespace EchoSound.Generation
         [Header("Monster Spawning")]
         [Tooltip("Monster prefab to spawn in rooms away from the player spawn (e.g. StalkerMonster).")]
         public GameObject monsterPrefab;
+        [Tooltip("B1–B6 set the total roster and starting distance. Zero uses the standalone scene settings.")]
+        [Range(0, 6)] public int bunkerSector;
+        [Tooltip("Number of stalkers in standalone scenes with no bunker sector.")]
         [Range(0, 10)] public int monsterCount = 2;
-        [Tooltip("Place the first Stalker near the starting room.")]
-        public bool earlyStalkerEncounter;
-        [Min(1)] public int earlyStalkerDistance = 2;
         [Tooltip("Optional sound-mimicking enemy. Uses a different room from the Stalkers.")]
         public GameObject mimicPrefab;
-        [Tooltip("Reserve a nearby room for the mimic.")]
-        public bool earlyMimicEncounter;
-        [Tooltip("Minimum room index away from Spawn (Rooms[0]) where monsters can spawn.")]
+        [Tooltip("First eligible room index in standalone scenes.")]
         [Min(1)] public int minMonsterRoomIndex = 2;
+        public SectorThreat Threat => SectorThreat.ForSector(bunkerSector);
 
         [Header("Fixed layout")]
         [Tooltip("Optional. When set, these room prefabs are built in this order as a straight chain instead of " +
@@ -69,7 +70,8 @@ namespace EchoSound.Generation
             if (corridorPrefab != null) ValidateCorridor(corridorPrefab);
             if (corridorPrefab != null && corridorAmbushPrefab != null && corridorAmbushCount > 0) ValidateCorridor(corridorAmbushPrefab);
 
-            RoomGraph graph = UsesFixedRooms ? RoomGraph.Chain(fixedRooms.Count) : new RoomGraph(newSeed, roomCount, loopChance);
+            RoomGraph graph = UsesFixedRooms ? RoomGraph.Chain(fixedRooms.Count) :
+                new RoomGraph(newSeed, roomCount, loopChance, spawnRoom != null);
             List<RoomCatalog.Match> selectedRooms = SelectPrefabs(graph, newSeed);
             var layout = new CorridorLayout(graph, newSeed, catalog.roomSize,
                 corridorPrefab != null ? corridorModulesPerConnection : 0, longCorridorFraction);
@@ -123,17 +125,22 @@ namespace EchoSound.Generation
                 monsterPrefab = prefab;
             }
 #endif
-            if (placedRooms.Count < 2 || (prefab == null || monsterCount <= 0) && mimicPrefab == null) return;
-
-            int startIndex = Mathf.Clamp(minMonsterRoomIndex, 1, placedRooms.Count - 1);
-            if (placedRooms.Count <= startIndex) return;
-
-            var candidates = new List<int>();
-            for (int i = startIndex; i < placedRooms.Count; i++)
+            if (placedRooms.Count < 2) return;
+            if (bunkerSector > 0)
             {
-                candidates.Add(i);
+                var rooms = Threat.SpawnRooms(graph, Layout, catalog.roomSize, layoutSeed);
+                int stalkers = 0;
+                for (int i = 0; i < rooms.Count; i++)
+                {
+                    var room = placedRooms[rooms[i]];
+                    if (mimicPrefab && i == (prefab ? 1 : 0)) PlaceEnemy(mimicPrefab, room, "Mimic");
+                    else if (prefab) PlaceEnemy(prefab, room, $"Stalker_{++stalkers:00}");
+                }
+                return;
             }
 
+            var candidates = new List<int>();
+            for (int i = Mathf.Max(1, minMonsterRoomIndex); i < placedRooms.Count; i++) candidates.Add(i);
             var rng = new System.Random(layoutSeed ^ 0x5F3759DF);
             for (int i = candidates.Count - 1; i > 0; i--)
             {
@@ -142,17 +149,6 @@ namespace EchoSound.Generation
             }
 
             int toSpawn = prefab == null ? 0 : Mathf.Clamp(monsterCount, 0, candidates.Count);
-            bool reserveMimic = earlyMimicEncounter && mimicPrefab != null && candidates.Count > (toSpawn > 0 ? 1 : 0);
-            if (reserveMimic) toSpawn = Mathf.Min(toSpawn, candidates.Count - 1);
-            if ((earlyStalkerEncounter && toSpawn > 0) || reserveMimic)
-            {
-                int[] distances = graph.Distances();
-                bool placeStalkerFirst = earlyStalkerEncounter && toSpawn > 0;
-                if (placeStalkerFirst)
-                    PlaceNearStart(candidates, graph, distances, 0, 0, earlyStalkerDistance);
-                if (reserveMimic)
-                    PlaceNearStart(candidates, graph, distances, placeStalkerFirst ? 1 : 0, toSpawn, 2);
-            }
             for (int i = 0; i < toSpawn; i++)
             {
                 RoomTemplate room = placedRooms[candidates[i]];
@@ -160,25 +156,6 @@ namespace EchoSound.Generation
             }
             if (mimicPrefab != null && toSpawn < candidates.Count)
                 PlaceEnemy(mimicPrefab, placedRooms[candidates[toSpawn]], "Mimic");
-        }
-
-        private void PlaceNearStart(List<int> candidates, RoomGraph graph, int[] distances, int first,
-            int slot, int preferredDoorCount)
-        {
-            int best = slot;
-            int bestDifference = int.MaxValue;
-            float bestRange = float.PositiveInfinity;
-            for (int i = first; i < candidates.Count; i++)
-            {
-                int room = candidates[i];
-                int difference = Mathf.Abs(distances[room] - preferredDoorCount);
-                float range = Layout.Position(graph.Nodes[room].Cell).sqrMagnitude;
-                if (difference > bestDifference || difference == bestDifference && range >= bestRange) continue;
-                best = i;
-                bestDifference = difference;
-                bestRange = range;
-            }
-            (candidates[slot], candidates[best]) = (candidates[best], candidates[slot]);
         }
 
         private void PlaceEnemy(GameObject prefab, RoomTemplate room, string label)
@@ -221,6 +198,14 @@ namespace EchoSound.Generation
             foreach (RoomGraph.Node node in graph.Nodes)
             {
                 int roomIndex = result.Count;
+                if (roomIndex == 0 && spawnRoom != null)
+                {
+                    if (!RoomCatalog.TryFit(spawnRoom, node.Doors, out var start) ||
+                        !spawnRoom.GetComponent<RoomTemplate>().Validate(catalog.roomSize, out _))
+                        throw new InvalidOperationException("The starting room needs one doorway and the catalog footprint.");
+                    result.Add(start);
+                    continue;
+                }
                 // Every room was connected to an earlier room when the graph grew from the spawn.
                 // Face one-sided entrances toward an already reachable room.
                 RoomCatalog.Match match = catalog.Pick(node.Doors, random,
@@ -284,7 +269,7 @@ namespace EchoSound.Generation
                 }
             }
 
-            HashSet<int> ambushLinks = ChooseAmbushLinks(links.Count, layoutSeed);
+            HashSet<int> ambushLinks = ChooseAmbushLinks(links, layoutSeed);
             for (int index = 0; index < links.Count; index++)
             {
                 var (first, side, second) = links[index];
@@ -308,17 +293,19 @@ namespace EchoSound.Generation
             return result;
         }
 
-        private HashSet<int> ChooseAmbushLinks(int linkCount, int layoutSeed)
+        private HashSet<int> ChooseAmbushLinks(List<(int First, int Side, int Second)> links, int layoutSeed)
         {
             var selected = new HashSet<int>();
             if (corridorAmbushPrefab == null || corridorAmbushCount <= 0) return selected;
 
-            var candidates = new List<int>(linkCount);
-            for (int index = 0; index < linkCount; index++) candidates.Add(index);
+            var candidates = new List<int>(links.Count);
+            for (int index = 0; index < links.Count; index++)
+                if (bunkerSector == 0 || links[index].First != 0) candidates.Add(index);
+            int budget = bunkerSector > 0 ? Mathf.Min(corridorAmbushCount, Threat.Doorways) : corridorAmbushCount;
             var random = new System.Random(layoutSeed ^ 0x37B81C);
-            for (int index = 0; index < Mathf.Min(corridorAmbushCount, linkCount); index++)
+            for (int index = 0; index < Mathf.Min(budget, candidates.Count); index++)
             {
-                int next = random.Next(index, linkCount);
+                int next = random.Next(index, candidates.Count);
                 (candidates[index], candidates[next]) = (candidates[next], candidates[index]);
                 selected.Add(candidates[index]);
             }

@@ -17,7 +17,8 @@ namespace EchoSound.Puzzles
         [SerializeField] private Signal power;
         [SerializeField, TextArea(2, 4)] private string unpoweredEntry = "The screen is dark. It has no power.";
         private Interactor reader;
-        private GUIStyle heading, body, footer;
+        public static RoomRecord OpenRecord => openRecord;
+        public string Entry => entry;
 
         public override string Kind => "record";
         public override string State => IsPowered ? title : $"{title}, screen dark";

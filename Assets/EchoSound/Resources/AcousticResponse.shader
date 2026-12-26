@@ -26,7 +26,8 @@ Shader "Hidden/EchoSound/AcousticResponse"
             {
                 float depth = LinearEyeDepth(SAMPLE_DEPTH_TEXTURE_PROJ(_CameraDepthTexture, UNITY_PROJ_COORD(i.screen)));
                 // Only the visible surface contributes; do not paint profiles through walls.
-                clip(max(0.02, depth * 0.002) - abs(depth - i.eye));
+                float tolerance = _AcousticDrawResponse.z < -1.5 ? max(.0008, depth * .0002) : max(.02, depth * .002);
+                clip(tolerance - abs(depth - i.eye));
                 if (_EchoAbyssFade.w > 0.5)
                 {
                     // Small world-anchored variation avoids a perfectly straight extinction contour.

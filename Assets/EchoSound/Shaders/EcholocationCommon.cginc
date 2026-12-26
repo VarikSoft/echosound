@@ -1,5 +1,17 @@
 #ifndef ECHOSOUND_COMMON
 #define ECHOSOUND_COMMON
+// The stalker and grabbed tentacles evaluate pulse lighting per fragment.
+// Mark their tissue for the camera's echo composite.
+static const float StalkerTissueAlpha = .375;
+static const float MimicGelAlpha = .625;
+static const float MimicEyeAlpha = .125;
+// Local, short-lived contact response while the player is physically held.
+// Only creature surfaces read it, never the level or the AI sound bus.
+float4 _EchoGrip;
+float GripContact(float3 world)
+{
+    return _EchoGrip.w * (1 - smoothstep(.62, 1.76, distance(world, _EchoGrip.xyz)));
+}
 int _EchoPulseCount;
 float4 _EchoPulseOrigins[16];
 float4 _EchoPulseParams[16]; // start, visual speed, loudness, decay

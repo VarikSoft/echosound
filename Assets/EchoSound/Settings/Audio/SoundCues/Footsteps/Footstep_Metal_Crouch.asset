@@ -1,0 +1,38 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 35fc37ec5b194e66b16d2565e71eee8d, type: 3}
+  m_Name: Footstep_Metal_Crouch
+  m_EditorClassIdentifier: EchoSound.Sound::EchoSound.Sound.SoundCue
+  clips:
+  - {fileID: 8300000, guid: d835d76fba97443b3e185820943bddbe, type: 3}
+  - {fileID: 8300000, guid: e9af23aece7404086a87b2b50cef992b, type: 3}
+  - {fileID: 8300000, guid: 08bcbd4391c4a6bef155ba51dd916b74, type: 3}
+  - {fileID: 8300000, guid: 5721ace3e0211b45c410889370adafc7, type: 3}
+  - {fileID: 8300000, guid: 82d3a8ae0bae94691af99cf7d12d6531, type: 3}
+  - {fileID: 8300000, guid: d088042198358d5d560090c15ccb5db8, type: 3}
+  - {fileID: 8300000, guid: b93188175e5cfe4a6f75c92589096648, type: 3}
+  - {fileID: 8300000, guid: b9efa989578009f883af09d1fa0666a6, type: 3}
+  selectionMode: 1
+  baseVolume: 0.92
+  volumeVariation: {x: 0.94, y: 1.05}
+  basePitch: 1
+  pitchVariation: {x: 0.97, y: 1.03}
+  spatialBlend: 0.9
+  rolloffMode: 0
+  minDistance: 1.5
+  maxDistance: 25
+  cooldown: 0
+  mixerGroup: {fileID: 0}
+  emitToSoundBus: 0
+  soundType: 0
+  busRadius: 12
+  busIntensity: 1

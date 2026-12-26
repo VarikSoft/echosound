@@ -36,19 +36,34 @@ namespace EchoSound.Testing
         private void PrepareLevel(GeneratedLevel level)
         {
             generator.EnsureNavigation(agentRadius);
+            RoomMap map = MapRooms(level);
             // Doors appear after baking: a closed door carves the NavMesh instead of being baked in as a wall.
-            SpawnDoors(level);
-            NameRoomObjects(level);
+            SpawnDoors(level, map);
+            NameRoomObjects(level, map);
             if (companion != null)
             {
                 if (player != null) companion.Body.curator = player.transform;
                 // The previous level's doors no longer exist.
                 companion.ResetConversation();
+                companion.Perception.Rooms = map;
                 companion.Body.Place(FindPlaceBesideSpawn(level.Spawn));
             }
         }
 
-        private void SpawnDoors(GeneratedLevel level)
+        // Room numbers match the facility map: the room's position in the level, counted from 1.
+        private static RoomMap MapRooms(GeneratedLevel level)
+        {
+            var map = new RoomMap();
+            foreach (RoomTemplate room in level.Rooms) map.AddRoom(room.transform, room.footprint, room.AnchorPosition);
+            for (int index = 0; index < level.Corridors.Count && index < level.CorridorRooms.Count; index++)
+            {
+                RoomTemplate corridor = level.Corridors[index];
+                map.AddCorridor(corridor.transform, corridor.footprint, level.CorridorRooms[index].First + 1, level.CorridorRooms[index].Second + 1);
+            }
+            return map;
+        }
+
+        private void SpawnDoors(GeneratedLevel level, RoomMap map)
         {
             RoomGraph graph = level.Graph;
             float roomSize = generator.catalog.roomSize;
@@ -93,13 +108,14 @@ namespace EchoSound.Testing
                         open && exitLock == null, locked: exitLock != null);
                     door.locationHint = $"between room {roomIndex + 1} ({room.displayName}) " +
                         $"and room {neighbourIndex + 1} ({neighbour.displayName})";
+                    map.Assign(door, roomIndex + 1, neighbourIndex + 1);
                     if (exitLock != null) door.gameObject.AddComponent<DoorLock>().Input = exitLock.unlockedBy;
                 }
             }
         }
 
         // Room prefabs carry objects such as puzzle buttons with prefab-wide ids; the same room can appear twice.
-        private static void NameRoomObjects(GeneratedLevel level)
+        private static void NameRoomObjects(GeneratedLevel level, RoomMap map)
         {
             for (int roomIndex = 0; roomIndex < level.Rooms.Count; roomIndex++)
             {
@@ -109,6 +125,7 @@ namespace EchoSound.Testing
                     if (item is Door) continue; // Doors are named by SpawnDoors.
                     item.id = $"{item.id}_room{roomIndex + 1}";
                     item.locationHint = $"in room {roomIndex + 1} ({room.displayName}), {item.locationHint}";
+                    map.Assign(item, roomIndex + 1);
                 }
             }
         }

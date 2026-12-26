@@ -1,8 +1,6 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
-using System.Text.RegularExpressions;
-using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using UnityEngine;
 using EchoSound.Interaction;
@@ -10,38 +8,13 @@ using EchoSound.Interaction;
 namespace EchoSound.Companion
 {
     /// <summary>
-    /// Uses bundled local inference for conversation and exact shortcuts for common orders.
-    /// Flow: order, one constrained plan, validated actions (walking first), factual outcome.
-    /// A new order from the curator interrupts the current one.
+    /// Turns the curator's words into actions. Every order goes to the local language model together with the
+    /// scene (CompanionScene); the model may only pick actions from the scene's list, and the brain carries them out.
+    /// The game matches no phrases itself. A new order interrupts the current one; questions and small talk do not.
     /// </summary>
     [RequireComponent(typeof(CompanionAgent), typeof(CompanionPerception), typeof(Interactor))]
     public sealed class CompanionBrain : MonoBehaviour
     {
-        public const string DefaultPrompt =
-@"You are a teammate in a dark exploration game. The curator is the player.
-Interpret the player's latest words using only Current perception and the available actions.
-
-Orders need actions. Never describe an action instead of selecting it.
-Stop/wait/stay means wait_here. Follow me means follow_curator (continuous following).
-Come here/return to me means go_to with target curator (walk once and stop).
-Object actions walk to their target automatically; do not add go_to before open_door or close_door.
-For multi-step orders, select the steps in order. After game results, do not repeat completed steps.
-Use only listed target ids. If several objects fit equally well, ask which one, with no actions.
-Sides the player names as their own (behind me, on my left) are relative to the curator.
-Other sides (ahead, on the left, on your left, behind you) are relative to you.
-
-Questions about the world are not orders: answer from perception, with no actions.
-Example: ""Is the door behind me open?"" -> actions: [], reply describing that door's actual state.
-Example: ""Open the door behind me"" -> open_door on the listed door behind the curator.
-Example: ""Open the door on the left"" -> open_door on the listed door on your left.
-Respect negations: ""Don't open it, wait"" -> wait_here only.
-For small talk, answer briefly with no actions. Never invent objects or successful outcomes.
-Reply in the language of the latest player order, in one short sentence. Do not speak object ids.";
-
-        public LocalChatClient chat = new LocalChatClient();
-        [TextArea(6, 30)] public string systemPrompt = DefaultPrompt;
-        [Tooltip("Messages kept from earlier orders, so the companion remembers the conversation.")]
-        [Range(4, 60)] public int historyLimit = 8;
         public bool logToConsole = true;
 
         /// <summary>The curator's order as the companion received it.</summary>
@@ -60,68 +33,66 @@ Reply in the language of the latest player order, in one short sentence. Do not 
         /// <summary>Uses objects through the same rules as the player's hands.</summary>
         public Interactor Hands { get; private set; }
         public bool IsBusy => orderInProgress || interpreting;
+        /// <summary>How the last words were handled: order, question, talk, clarify, direct, not-ready or error.</summary>
+        public string LastCommandRoute { get; private set; }
+
+        /// <summary>
+        /// FreeDialogue allows longer replies. QuickCommands is kept only so saved settings and test fixtures
+        /// still parse; without phrase matching it behaves like FastLlm.
+        /// </summary>
+        public enum CompanionMode { QuickCommands, FastLlm, FreeDialogue }
+        public CompanionMode Mode { get; private set; }
+        public bool FreeDialogue => Mode == CompanionMode.FreeDialogue;
+        /// <summary>The language model is running and has read its instructions once.</summary>
+        public bool FastReady { get; private set; }
+        public bool FastStarting { get; private set; }
+
+        private const string ModePreference = "EchoSound.CompanionMode";
+        private readonly CompanionPlanner planner = new CompanionPlanner();
+        private readonly CompanionPlanner warmup = new CompanionPlanner();
+        private readonly CompanionDialogue dialogue = new CompanionDialogue();
+        private readonly GoToTool walkToCurator = new GoToTool();
         private bool orderInProgress;
         private bool interpreting;
         private Coroutine activeOrder;
         private Coroutine input;
         private Coroutine doorEscort;
-        public string LastCommandRoute { get; private set; }
-        public enum CompanionMode { QuickCommands, FastLlm, FreeDialogue }
-        public CompanionMode Mode { get; private set; }
-        public bool FreeDialogue => Mode == CompanionMode.FreeDialogue;
-        public bool FastReady { get; private set; }
-        public bool FastStarting { get; private set; }
-        private const string ModePreference = "EchoSound.CompanionMode";
-        private readonly FastIntentClient fast = new FastIntentClient();
-        private readonly FastIntentClient warmup = new FastIntentClient();
         private Coroutine preparation;
-        private bool lastActionSucceeded;
         private bool started;
 
         public void SetFreeDialogue(bool enabled, bool remember = true)
-            => SetMode(enabled ? CompanionMode.FreeDialogue : CompanionMode.QuickCommands, remember);
+            => SetMode(enabled ? CompanionMode.FreeDialogue : CompanionMode.FastLlm, remember);
 
         public void SetMode(CompanionMode mode, bool remember = true)
         {
-            Interrupt();
-            StopPreparation();
-            Mode = mode;
-            if (mode == CompanionMode.QuickCommands) LocalAiRuntime.Instance.StopChat();
-            else if (isActiveAndEnabled) preparation = StartCoroutine(PrepareFast());
-            if (remember)
-            {
-                PlayerPrefs.SetInt(ModePreference, (int)mode);
-                PlayerPrefs.Save();
-            }
+            Mode = mode == CompanionMode.FreeDialogue ? CompanionMode.FreeDialogue : CompanionMode.FastLlm;
+            if (started && isActiveAndEnabled && !FastReady && !FastStarting) preparation = StartCoroutine(PrepareModel());
+            if (!remember) return;
+            PlayerPrefs.SetInt(ModePreference, (int)Mode);
+            PlayerPrefs.Save();
         }
-
-        private readonly List<JObject> history = new List<JObject>();
-        private readonly CompanionDialogue dialogue = new CompanionDialogue();
-        private List<CompanionTool> fixedTools;
 
         private void Awake()
         {
             Body = GetComponent<CompanionAgent>();
             Perception = GetComponent<CompanionPerception>();
             Hands = GetComponent<Interactor>();
-            fixedTools = CreateFixedTools();
             int saved = PlayerPrefs.GetInt(ModePreference, PlayerPrefs.GetInt("EchoSound.FreeDialogue", 0) == 1 ? 2 : 1);
-            Mode = Enum.IsDefined(typeof(CompanionMode), saved) ? (CompanionMode)saved : CompanionMode.FastLlm;
+            Mode = saved == (int)CompanionMode.FreeDialogue ? CompanionMode.FreeDialogue : CompanionMode.FastLlm;
         }
 
         private void Start()
         {
             started = true;
-            _ = LocalAiRuntime.Instance;
-            if (Mode != CompanionMode.QuickCommands && !FastStarting) preparation = StartCoroutine(PrepareFast());
+            if (!FastStarting) preparation = StartCoroutine(PrepareModel());
         }
 
         private void OnEnable()
         {
-            if (started && Mode != CompanionMode.QuickCommands) preparation = StartCoroutine(PrepareFast());
+            if (started && !FastStarting) preparation = StartCoroutine(PrepareModel());
         }
 
-        private IEnumerator PrepareFast()
+        private IEnumerator PrepareModel()
         {
             FastReady = false;
             FastStarting = true;
@@ -129,7 +100,13 @@ Reply in the language of the latest player order, in one short sentence. Do not 
             runtime.EnsureChatStarted();
             while (runtime.ChatStarting) yield return null;
             if (runtime.ChatReady)
-                yield return warmup.Send("Warm up", null, null, result => FastReady = true, error => Debug.LogWarning("[Fast LLM] " + error), true);
+            {
+                // The first request reads the whole instructions; later orders reuse them from the server's cache.
+                CompanionScene scene = CompanionScene.Build(Perception, Body, null, "");
+                yield return warmup.Send("wait", scene, null, "English", false, _ => { },
+                    error => Debug.LogWarning("[Companion] Warm-up: " + error, this), deadline: 120);
+                FastReady = runtime.ChatReady;
+            }
             FastStarting = false;
             preparation = null;
         }
@@ -142,303 +119,217 @@ Reply in the language of the latest player order, in one short sentence. Do not 
             FastStarting = FastReady = false;
         }
 
-        // Abilities that do not depend on objects. Object functions such as open_door come from UseObjectTool.
-        private static List<CompanionTool> CreateFixedTools()
-        {
-            return new List<CompanionTool>
-            {
-                new FollowCuratorTool(),
-                new WaitHereTool(),
-                new GoToTool()
-            };
-        }
-
         /// <summary>Only for direct player input from push-to-talk or chat. NPC speech and world audio are not orders.</summary>
         public void Command(string order)
         {
             order = order?.Trim();
             if (string.IsNullOrEmpty(order)) return;
-            if (order.Length > 500) { Clarify(order); return; }
-
             if (logToConsole) Debug.Log("[Companion] Order: " + order, this);
             OrderReceived?.Invoke(order);
-            CancelFastInput();
+            CancelInput();
 
-            if (QuickCompanionCommand.TryParseDismissal(order, out var dismissal))
-            {
-                BeginOrder(order, "direct");
-                if (dismissal == QuickCompanionCommand.DismissalAction.CloseNearbyDoors)
-                {
-                    Body.Halt();
-                    activeOrder = StartCoroutine(UseNearbyDoors(order, InteractionAction.Close));
-                }
-                else activeOrder = StartCoroutine(HandleQuick("wait_here", LocalReply(order, "Okay. I'll stay here.", "Dobrze. Zostaję tutaj.")));
-                return;
-            }
-
-            if (QuickDoorCommand.TryParseStatus(order, out var place))
-            {
-                AnswerDoorStatus(order, place);
-                return;
-            }
-            if (TryReplyLocally(order, out string grounded) || dialogue.TryReply(order, out grounded))
-            {
-                ReplyToConversation(order, grounded, "game-chat");
-                return;
-            }
-
-            bool split = QuickCompanionCommand.TrySplitFollowup(order, out string first, out string followup);
-            if (split && !QuickDoorCommand.TryParse(first, out _)) split = false;
-            if (QuickDoorCommand.TryParseOpenAll(order, out bool escort))
-            {
-                BeginOrder(order, "direct");
-                if (escort) StartDoorEscort(order);
-                else activeOrder = StartCoroutine(UseNearbyDoors(order, InteractionAction.Open));
-                return;
-            }
-            if (QuickCompanionCommand.TryParseFollowWithContext(order, out var followContext))
-            {
-                string note = (followContext & QuickCompanionCommand.FollowContext.Protection) != 0
-                    ? LocalReply(order, " I can't help in a fight.", " W walce nie pomogę.") : "";
-                BeginOrder(order, "direct");
-                if ((followContext & QuickCompanionCommand.FollowContext.OpenOnPath) != 0)
-                    StartDoorEscort(order, note);
-                else
-                    activeOrder = StartCoroutine(HandleQuick("follow_curator", LocalReply(order, "Following you.", "Idę za tobą.") + note));
-                return;
-            }
-            if (split)
-            {
-                BeginOrder(first, "direct");
-                activeOrder = StartCoroutine(HandleFollowup(first, followup));
-            }
-            else if (QuickCompanionCommand.TryParse(order, out string action, out string reply))
-            {
-                BeginOrder(order, "direct");
-                activeOrder = StartCoroutine(HandleQuick(action, reply));
-            }
-            else if (QuickDoorCommand.TryParse(order, out var doorRequest))
-            {
-                BeginOrder(order, "direct");
-                activeOrder = StartCoroutine(HandleDoor(order, doorRequest));
-            }
-            else if (Mode == CompanionMode.QuickCommands || FastIntentClient.NeedsClarification(order))
+            if (order.Length > 500)
             {
                 LastCommandRoute = "clarify";
-                Clarify(order);
-            }
-            else if (FreeDialogue && !FastIntentClient.CanPlan(order))
-            {
-                LastCommandRoute = "model-chat";
-                input = StartCoroutine(HandleFreeDialogue(order));
-            }
-            else
-            {
-                LastCommandRoute = FastIntentClient.CanPlan(order) ? "fast-llm" : "fast-chat";
-                input = StartCoroutine(HandleFast(order));
-            }
-        }
-
-        private void BeginOrder(string order, string route)
-        {
-            Interrupt();
-            dialogue.NoteCommand(order);
-            RecordUser(order);
-            orderInProgress = true;
-            LastCommandRoute = route;
-        }
-
-        private void RecordUser(string text)
-        {
-            history.Add(new JObject { ["role"] = "user", ["content"] = text });
-            TrimHistory();
-        }
-
-        private void Clarify(string order, string reason = null)
-        {
-            string answer = reason ?? LocalReply(order,
-                "Please give a direct movement or door command, with a direction if needed.",
-                "Podaj bezpośrednie polecenie ruchu lub otwarcia/zamknięcia drzwi i kierunek.");
-            Spoke?.Invoke(answer);
-        }
-
-        private void ReplyToConversation(string order, string reply, string route)
-        {
-            LastCommandRoute = route;
-            dialogue.Remember(order, reply);
-            if (!orderInProgress)
-            {
-                RecordUser(order);
-                history.Add(new JObject { ["role"] = "assistant", ["content"] = reply });
-            }
-            Spoke?.Invoke(reply);
-        }
-
-        // The player describing their own action is not an order for the companion.
-        private static readonly Regex PlayerDoorStatement = new Regex(
-            @"^(?:i'll|i will|i'm going to|i am going to|let me) (?:open|close|shut) (?:the |this |that )?doors?\b"
-            + @"|^(?:ja )?(?:teraz |zaraz |sam )?(?:otworze|zamkne|otwieram|zamykam) (?:te )?drzwi\b", RegexOptions.CultureInvariant);
-
-        public enum SmallTalk { None, Farewell, Greeting, Thanks, Uneasy, PlayerDoorAction, Activity }
-
-        /// <summary>Common teammate phrases with authored replies; matching ignores punctuation and Polish diacritics.</summary>
-        public static SmallTalk ClassifySmallTalk(string order)
-        {
-            string text = CompanionLanguage.Simplify(order);
-            if (text is "bye" or "see you" or "see you later" or "do zobaczenia" or "na razie") return SmallTalk.Farewell;
-            if (text is "hi" or "hello" or "hey" or "hi there" or "hello there" or "czesc" or "hej" or "siema" or "dzien dobry") return SmallTalk.Greeting;
-            if (text is "thanks" or "thank you" or "thanks a lot" or "thank you so much" or "dzieki" or "dziekuje"
-                or "dziekuje bardzo" or "wielkie dzieki") return SmallTalk.Thanks;
-            if (text is "i'm scared" or "i am scared" or "i'm afraid" or "it's creepy here" or "this place is creepy"
-                or "boje sie" or "troche sie boje" or "strasznie tu" or "tu jest strasznie") return SmallTalk.Uneasy;
-            if (PlayerDoorStatement.IsMatch(text)) return SmallTalk.PlayerDoorAction;
-            if (text is "what are you doing" or "what are you doing now" or "are you following me" or "are you still following me"
-                or "co robisz" or "co teraz robisz" or "idziesz za mna" or "czy idziesz za mna") return SmallTalk.Activity;
-            return SmallTalk.None;
-        }
-
-        private bool TryReplyLocally(string order, out string reply)
-        {
-            switch (ClassifySmallTalk(order))
-            {
-                case SmallTalk.Farewell: reply = LocalReply(order, "See you.", "Do zobaczenia."); break;
-                case SmallTalk.Greeting: reply = LocalReply(order, "Hey. How are you holding up?", "Cześć. Jak się trzymasz?"); break;
-                case SmallTalk.Thanks: reply = LocalReply(order, "Anytime.", "Nie ma sprawy."); break;
-                case SmallTalk.Uneasy: reply = LocalReply(order, "Let's stick together.", "Trzymajmy się razem."); break;
-                case SmallTalk.PlayerDoorAction: reply = LocalReply(order, "Okay. Tell me if you need help.", "Dobrze. Daj znać, jeśli będzie trzeba pomóc."); break;
-                case SmallTalk.Activity:
-                    if (Body.IsWalking) reply = LocalReply(order, "I'm heading to the target.", "Idę do celu.");
-                    else if (Body.Activity == "following the curator") reply = LocalReply(order, "I'm following you.", "Idę za tobą.");
-                    else reply = LocalReply(order, "I'm waiting here.", "Czekam tutaj.");
-                    break;
-                default: reply = null; break;
-            }
-            return reply != null;
-        }
-
-        private IEnumerator HandleFast(string order)
-        {
-            if (!FastReady || !LocalAiRuntime.Instance.ChatReady)
-            {
-                if (FastIntentClient.CanPlan(order)) Clarify(order, FastStarting
-                    ? LocalReply(order, "Give me a second. Short commands still work.", "Daj mi chwilę. Krótkie polecenia działają.")
-                    : null);
-                else AskToRepeat(order);
-                yield break;
-            }
-            interpreting = true;
-            if (!orderInProgress) SetStatus("interpreting");
-            FastIntentClient.Turn turn = null;
-            yield return fast.Send(order, dialogue.RecentMessages(), dialogue.Facts, result => turn = result, _ => { },
-                onProgress: text => ReplyProgress?.Invoke(text), context: ConversationContext(order));
-            FinishInput();
-            if (turn?.Reply is string reply)
-            {
-                ReplyToConversation(order, reply, "fast-chat");
-                yield break;
-            }
-            string[] plan = turn?.Actions;
-            if (plan == null && !FastIntentClient.CanPlan(order))
-            { AskToRepeat(order); yield break; }
-            if (plan == null || Array.IndexOf(plan, "clarify") >= 0)
-            { Clarify(order); yield break; }
-            if (!FastIntentClient.TryResolvePlan(plan, order, out var doors))
-            { Clarify(order); yield break; }
-            BeginOrder(order, "fast-llm");
-            activeOrder = StartCoroutine(ExecuteFastPlan(order, plan, doors));
-        }
-
-        private void AskToRepeat(string order)
-        {
-            LastCommandRoute = "chat-clarify";
-            Spoke?.Invoke(LocalReply(order, "Could you say that another way?", "Możesz powiedzieć to inaczej?"));
-        }
-
-        private IEnumerator ExecuteFastPlan(string order, string[] plan, QuickDoorCommand.Request?[] doors)
-        {
-            for (int i = 0; i < plan.Length; i++)
-            {
-                string code = plan[i];
-                if (doors[i] is QuickDoorCommand.Request request) yield return HandleDoor(order, request, false);
-                else
-                {
-                    string action = code == "follow" ? "follow_curator" : code == "stop" ? "wait_here" : "go_to";
-                    string reply = code == "follow" ? LocalReply(order, "Following you.", "Idę za tobą.")
-                        : code == "stop" ? LocalReply(order, "Waiting here.", "Czekam tutaj.")
-                        : LocalReply(order, "Coming to you.", "Idę do ciebie.");
-                    yield return HandleQuick(action, reply, false);
-                }
-                if (!lastActionSucceeded) break;
-            }
-            orderInProgress = false;
-            SetStatus("");
-        }
-
-        private IEnumerator HandleFollowup(string first, string followup)
-        {
-            QuickDoorCommand.TryParse(first, out var doorRequest);
-            yield return HandleDoor(first, doorRequest, false);
-            if (!lastActionSucceeded) { orderInProgress = false; yield break; }
-            history.Add(new JObject { ["role"] = "user", ["content"] = followup });
-            orderInProgress = true;
-            QuickCompanionCommand.TryParse(followup, out string action, out string reply);
-            yield return HandleQuick(action, reply);
-        }
-
-        private IEnumerator UseNearbyDoors(string order, InteractionAction action)
-        {
-            bool open = action == InteractionAction.Open;
-            var remaining = new List<Door>();
-            foreach (Interactable item in Perception.Perceived())
-                if (item is Door door && door.IsOpen != open) remaining.Add(door);
-            if (remaining.Count > 0)
-            {
-                SetStatus(open ? "opening nearby doors" : "closing nearby doors");
-                Spoke?.Invoke(open
-                    ? LocalReply(order, "I'll open the nearby doors.", "Otworzę pobliskie drzwi.")
-                    : LocalReply(order, "I stopped following you. I'll close the nearby open doors.", "Już za tobą nie idę. Zamknę pobliskie otwarte drzwi."));
-            }
-            var failed = new HashSet<Door>();
-            while (true)
-            {
-                remaining.RemoveAll(door => door != null && door.IsOpen == open);
-                Door next = remaining.Find(door => door != null && door.isActiveAndEnabled && !failed.Contains(door)
-                    && (door.IsInReach(Body.transform.position) || CompanionTool.TryChooseStandPoint(Body, door, out _)));
-                if (next == null) break;
-                yield return UseObjectTool.UseDoor(this, next, action);
-                if (next != null && next.IsOpen != open) failed.Add(next);
-            }
-            string reply;
-            if (open)
-                reply = remaining.Count == 0
-                    ? LocalReply(order, "The nearby doors are open.", "Pobliskie drzwi są otwarte.")
-                    : LocalReply(order, "Some nearby doors are out of reach.", "Do części drzwi nie mogę dotrzeć.");
-            else
-            {
-                Body.Halt();
-                reply = remaining.Count == 0
-                    ? LocalReply(order, "I've stopped. The nearby doors are closed.", "Zatrzymałem się. Pobliskie drzwi są zamknięte.")
-                    : LocalReply(order, "Some nearby doors are still open. I've stopped.", "Część pobliskich drzwi jest nadal otwarta. Zatrzymałem się.");
-            }
-            history.Add(new JObject { ["role"] = "assistant", ["content"] = reply });
-            Spoke?.Invoke(reply);
-            orderInProgress = false;
-            SetStatus("");
-        }
-
-        private void StartDoorEscort(string order, string note = "")
-        {
-            orderInProgress = false;
-            if (Body.curator == null)
-            {
-                Clarify(order, LocalReply(order, "I can't find you.", "Nie mogę cię znaleźć."));
+                Spoke?.Invoke(LocalReply(order, "That's too long for me. Say it in a few words.", "To dla mnie za długie. Powiedz to krócej."));
                 return;
             }
-            Body.Follow();
-            string reply = LocalReply(order, "I'm with you. I'll open doors on the way.", "Idę za tobą i otwieram drzwi po drodze.") + note;
-            history.Add(new JObject { ["role"] = "assistant", ["content"] = reply });
+            LocalAiRuntime runtime = LocalAiRuntime.Instance;
+            if (!FastReady || !runtime.ChatReady)
+            {
+                LastCommandRoute = "not-ready";
+                if (!FastStarting && !runtime.ChatStarting && !string.IsNullOrEmpty(runtime.ChatError))
+                    Failed?.Invoke(runtime.ChatError);
+                else Spoke?.Invoke(FastStarting || runtime.ChatStarting
+                    ? LocalReply(order, "Give me a second, I'm still getting ready.", "Daj mi chwilę, jeszcze się przygotowuję.")
+                    : LocalReply(order, "I can't understand orders right now.", "Teraz nie rozumiem poleceń."));
+                return;
+            }
+            input = StartCoroutine(Interpret(order));
+        }
+
+        /// <summary>Follow, wait or come without asking the language model, for buttons rather than words.</summary>
+        public void Act(CompanionScene.StepKind kind, string label)
+        {
+            if (kind != CompanionScene.StepKind.Follow && kind != CompanionScene.StepKind.Wait && kind != CompanionScene.StepKind.Come)
+                throw new ArgumentException("Only follow, wait and come can be ordered directly.", nameof(kind));
+            OrderReceived?.Invoke(label);
+            CancelInput();
+            Interrupt();
+            orderInProgress = true;
+            LastCommandRoute = "direct";
+            Spoke?.Invoke(kind == CompanionScene.StepKind.Follow ? LocalReply(label, "Following you.", "Idę za tobą.")
+                : kind == CompanionScene.StepKind.Wait ? LocalReply(label, "Waiting here.", "Czekam tutaj.")
+                : LocalReply(label, "Coming to you.", "Idę do ciebie."));
+            activeOrder = StartCoroutine(Execute(label, new List<CompanionScene.Step> { new CompanionScene.Step(kind) }));
+        }
+
+        private IEnumerator Interpret(string order)
+        {
+            interpreting = true;
+            if (!orderInProgress) SetStatus("thinking");
+            CompanionScene scene = CompanionScene.Build(Perception, Body, AimedObject(), order);
+            string language = CompanionLanguage.Name(CompanionLanguage.Detect(order));
+            CompanionPlanner.Turn turn = null;
+            string error = null;
+            yield return planner.Send(order, scene, dialogue.RecentMessages(), language, FreeDialogue,
+                result => turn = result, problem => error = problem);
+            FinishInput();
+
+            if (turn == null)
+            {
+                LastCommandRoute = "error";
+                Debug.LogWarning("[Companion] " + (error ?? "No interpretation."), this);
+                Spoke?.Invoke(LocalReply(order, "Sorry, I didn't get that. Could you say it again?", "Przepraszam, nie zrozumiałem. Powtórzysz?"));
+                yield break;
+            }
+            if (logToConsole) Debug.Log($"[Companion] {turn.Kind}: [{string.Join(", ", turn.Actions)}] \"{turn.Say}\"", this);
+
+            var steps = new List<CompanionScene.Step>();
+            foreach (string action in turn.Actions)
+                if (scene.TryGet(action, out CompanionScene.Step step)) steps.Add(step);
+
+            if (turn.Kind == "order" && steps.Count > 0)
+            {
+                string say = turn.Say.Length > 0 ? turn.Say : LocalReply(order, "Okay.", "Dobrze.");
+                Interrupt();
+                orderInProgress = true;
+                LastCommandRoute = "order";
+                dialogue.Remember(order, say);
+                Spoke?.Invoke(say);
+                activeOrder = StartCoroutine(Execute(order, steps));
+                yield break;
+            }
+
+            // Questions, small talk, and orders the model could not tie to one allowed action: then it asks which one.
+            string reply = turn.Say.Length > 0 ? turn.Say
+                : turn.Kind == "order" ? LocalReply(order, "Which one do you mean?", "Które masz na myśli?")
+                : LocalReply(order, "Okay.", "Dobrze.");
+            LastCommandRoute = turn.Kind == "order" ? "clarify" : turn.Kind;
+            dialogue.Remember(order, reply);
             Spoke?.Invoke(reply);
-            doorEscort = StartCoroutine(FollowAndOpenDoors());
+        }
+
+        private IEnumerator Execute(string order, List<CompanionScene.Step> steps)
+        {
+            SetStatus("acting");
+            foreach (CompanionScene.Step step in steps)
+            {
+                string problem = null;
+                yield return Run(order, step, failure => problem = failure);
+                if (logToConsole) Debug.Log($"[Companion] {step.Kind} {step.Target?.id} {step.Room} -> {problem ?? "done"}", this);
+                if (problem != null)
+                {
+                    Spoke?.Invoke(problem);
+                    break;
+                }
+                // Following and escorting last until the next order, so nothing after them would ever run.
+                if (step.Kind == CompanionScene.StepKind.Follow || step.Kind == CompanionScene.StepKind.Escort) break;
+            }
+            activeOrder = null;
+            orderInProgress = false;
+            SetStatus("");
+        }
+
+        // Carries out one step. fail receives what to tell the player when the step did not work.
+        private IEnumerator Run(string order, CompanionScene.Step step, Action<string> fail)
+        {
+            switch (step.Kind)
+            {
+                case CompanionScene.StepKind.Wait:
+                    Body.Halt();
+                    yield break;
+
+                case CompanionScene.StepKind.Follow:
+                case CompanionScene.StepKind.Escort:
+                    if (Body.curator == null) { fail(LocalReply(order, "I can't find you.", "Nie mogę cię znaleźć.")); yield break; }
+                    Body.Follow();
+                    if (step.Kind == CompanionScene.StepKind.Escort) doorEscort = StartCoroutine(FollowAndOpenDoors());
+                    yield break;
+
+                case CompanionScene.StepKind.Come:
+                    if (Body.curator == null) { fail(LocalReply(order, "I can't find you.", "Nie mogę cię znaleźć.")); yield break; }
+                    yield return walkToCurator.Run(this, new JObject { ["target"] = "curator" }, _ => { });
+                    if (!walkToCurator.Succeeded) fail(LocalReply(order, "I can't get to you.", "Nie mogę do ciebie dojść."));
+                    yield break;
+
+                case CompanionScene.StepKind.GoToRoom:
+                    yield return GoToRoom(order, step.Room, fail);
+                    yield break;
+
+                case CompanionScene.StepKind.Use:
+                    Interactable item = step.Target;
+                    if (item == null || !item.isActiveAndEnabled) { fail(LocalReply(order, "It's gone.", "Tego już nie ma.")); yield break; }
+                    // A door already in the wanted state needs nothing; the model may still list it.
+                    if (item is Door door && !door.IsBusy && door.IsOpen == (step.Action == InteractionAction.Open)) yield break;
+                    string outcome = null;
+                    bool succeeded = false;
+                    yield return UseObjectTool.Use(this, item, step.Action, result => outcome = result, result => succeeded = result);
+                    if (!succeeded) fail(UseFailure(order, outcome));
+                    yield break;
+            }
+        }
+
+        private static string UseFailure(string order, string outcome)
+        {
+            if (outcome == null) return LocalReply(order, "I couldn't do that.", "Nie udało mi się.");
+            if (outcome.Contains("standing in the doorway"))
+                return LocalReply(order, "The doorway is blocked. Move away so I can close it.", "Przejście jest zajęte. Odsuń się od drzwi.");
+            if (outcome.Contains("locked")) return LocalReply(order, "It's locked.", "Jest zablokowane.");
+            if (outcome.Contains("reach")) return LocalReply(order, "I can't find a way there.", "Nie mogę tam dotrzeć.");
+            return LocalReply(order, "I couldn't do that.", "Nie udało mi się.");
+        }
+
+        // Walks room by room through the fewest doors, opening closed ones on the way, then into the room.
+        private IEnumerator GoToRoom(string order, int room, Action<string> fail)
+        {
+            RoomMap map = Perception.Rooms;
+            string unreachable = LocalReply(order, $"I can't find a way to room {room}.", $"Nie znam drogi do pokoju {room}.");
+            if (map == null || !map.Exists(room)) { fail(unreachable); yield break; }
+
+            Place here = map.Locate(Body.transform.position);
+            List<int> route = null;
+            foreach (int start in here.Rooms)
+            {
+                List<int> candidate = map.Route(start, room, door => !door.IsLocked || door.IsOpen);
+                if (candidate != null && (route == null || candidate.Count < route.Count)) route = candidate;
+            }
+            if (here.Known && route == null) { fail(unreachable); yield break; }
+
+            for (int index = 0; route != null && index + 1 < route.Count; index++)
+            {
+                Door door = map.DoorBetween(route[index], route[index + 1]);
+                if (door == null || door.IsOpen) continue;
+                yield return UseObjectTool.UseDoor(this, door, InteractionAction.Open);
+                if (door == null || !door.IsOpen)
+                {
+                    fail(LocalReply(order, $"I couldn't open the way to room {room}.", $"Nie udało mi się otworzyć drogi do pokoju {room}."));
+                    yield break;
+                }
+            }
+
+            Body.Activity = "walking to room " + room;
+            string problem = null;
+            yield return Body.WalkTo(map.Anchor(room), 0.5f, reason => problem = reason);
+            if (problem != null)
+            {
+                Body.Halt();
+                fail(unreachable);
+                yield break;
+            }
+            Body.Halt("waiting in room " + room);
+        }
+
+        // The object the player is looking at, so "this door" has a meaning.
+        private Interactable AimedObject()
+        {
+            Transform player = Body.curator;
+            if (player == null) return null;
+            Camera camera = player.GetComponentInChildren<Camera>();
+            Vector3 origin = camera != null ? camera.transform.position : player.position + Vector3.up * 1.6f;
+            Vector3 forward = camera != null ? camera.transform.forward : player.forward;
+            return Physics.Raycast(origin, forward, out RaycastHit hit, Perception.radius, ~0, QueryTriggerInteraction.Ignore)
+                ? hit.collider.GetComponentInParent<Interactable>() : null;
         }
 
         private IEnumerator FollowAndOpenDoors()
@@ -500,126 +391,12 @@ Reply in the language of the latest player order, in one short sentence. Do not 
                 && Vector3.Distance(door.transform.position, Body.transform.position) <= Perception.radius ? door : null;
         }
 
-        private IEnumerator HandleDoor(string order, QuickDoorCommand.Request request, bool finishOrder = true)
-        {
-            lastActionSucceeded = false;
-            var timer = System.Diagnostics.Stopwatch.StartNew();
-            Door door = ResolveDoor(request, false, out var resolution);
-            string report = DoorResolutionReply(order, resolution);
-            if (resolution == QuickDoorCommand.Resolution.AlreadyDone)
-            {
-                lastActionSucceeded = true;
-                report = DoorStateReply(order, door);
-            }
-            else if (resolution == QuickDoorCommand.Resolution.Found)
-            {
-                string name = request.Action.Verb() + "_door";
-                UseObjectTool tool = UseObjectTool.CreateFor(new[] { door }).Find(candidate => candidate.Name == name);
-                SetStatus("acting");
-                Spoke?.Invoke(LocalReply(order, "Okay.", "Dobrze."));
-                string outcome = null;
-                if (logToConsole) Debug.Log($"[Door timing] dispatch={timer.Elapsed.TotalSeconds:0.000}s action={name} target={door.id} route={LastCommandRoute}", this);
-                yield return tool.Run(this, new JObject { ["target"] = door.id }, result => outcome = result);
-                lastActionSucceeded = tool.Succeeded;
-                if (logToConsole) Debug.Log($"[Companion] {name} target={door.id} -> {outcome}", this);
-                // Preserve the real object result for subsequent conversation, including failures.
-                history.Add(new JObject { ["role"] = "assistant", ["content"] = outcome });
-                if (tool.Succeeded) report = LocalReply(order, "Done.", "Gotowe.");
-                else if (outcome != null && outcome.Contains("standing in the doorway"))
-                    report = LocalReply(order, "The doorway is blocked. Move away so I can close it.", "Przejście jest zajęte. Odsuń się od drzwi.");
-                else if (outcome != null && outcome.Contains("reach"))
-                    report = LocalReply(order, "I can't find a route to that door.", "Nie mogę dotrzeć do tych drzwi.");
-                else report = LocalReply(order, "I couldn't use that door.", "Nie udało się użyć tych drzwi.");
-            }
-            if (logToConsole) Debug.Log($"[Companion] Door resolution={resolution}: {report}", this);
-            history.Add(new JObject { ["role"] = "assistant", ["content"] = report });
-            Spoke?.Invoke(report);
-            if (finishOrder) orderInProgress = false;
-            SetStatus("");
-        }
-
-        private void AnswerDoorStatus(string order, QuickDoorCommand.Request place)
-        {
-            Door door = ResolveDoor(place, true, out var resolution);
-            string answer = door != null ? DoorStateReply(order, door) : DoorResolutionReply(order, resolution);
-            LastCommandRoute = "door-status";
-            // A read-only question doesn't interrupt an action or add messages mid-plan.
-            if (!IsBusy)
-            {
-                history.Add(new JObject { ["role"] = "user", ["content"] = order });
-                history.Add(new JObject { ["role"] = "assistant", ["content"] = answer });
-                TrimHistory();
-            }
-            Spoke?.Invoke(answer);
-        }
-
-        private Door ResolveDoor(QuickDoorCommand.Request request, bool readState, out QuickDoorCommand.Resolution resolution)
-        {
-            Transform player = Body.curator;
-            Door aimed = null;
-            if (player != null && request.Side == QuickDoorCommand.Direction.Facing)
-            {
-                Camera camera = player.GetComponentInChildren<Camera>();
-                Vector3 origin = camera != null ? camera.transform.position : player.position + Vector3.up * 1.6f;
-                Vector3 forward = camera != null ? camera.transform.forward : player.forward;
-                if (Physics.Raycast(origin, forward, out RaycastHit hit, Perception.radius, ~0, QueryTriggerInteraction.Ignore))
-                    aimed = hit.collider.GetComponentInParent<Door>();
-            }
-            return QuickDoorCommand.Resolve(Perception.Perceived(), player, Body.transform, request, aimed, out resolution, readState);
-        }
-
-        private static string DoorResolutionReply(string order, QuickDoorCommand.Resolution resolution)
-        {
-            switch (resolution)
-            {
-                case QuickDoorCommand.Resolution.Ambiguous:
-                    return LocalReply(order, "Which door? Look at it or say left/right.", "Które drzwi? Spójrz na nie lub powiedz lewo/prawo.");
-                case QuickDoorCommand.Resolution.Missing:
-                    return LocalReply(order, "I don't know a door in that direction.", "Nie znam drzwi w tym kierunku.");
-                case QuickDoorCommand.Resolution.NoPlayer:
-                    return LocalReply(order, "I can't locate you to choose a door.", "Nie mogę cię znaleźć, żeby wybrać drzwi.");
-                default: return null;
-            }
-        }
-
-        private static string DoorStateReply(string order, Door door)
-        {
-            if (door.IsBusy) return door.IsOpen
-                ? LocalReply(order, "The door is already opening.", "Drzwi już się otwierają.")
-                : LocalReply(order, "The door is already closing.", "Drzwi już się zamykają.");
-            return door.IsOpen
-                ? LocalReply(order, "The door is already open.", "Drzwi są już otwarte.")
-                : LocalReply(order, "The door is already closed.", "Drzwi są już zamknięte.");
-        }
-
-        private IEnumerator HandleQuick(string action, string reply, bool finishOrder = true)
-        {
-            lastActionSucceeded = false;
-            CompanionTool tool = fixedTools.Find(candidate => candidate.Name == action);
-            // A missing player must never produce a false "following" acknowledgement.
-            if (action != "wait_here" && Body.curator == null)
-            {
-                ReportFailure("There is no player to follow.");
-                orderInProgress = false;
-                yield break;
-            }
-            Spoke?.Invoke(reply);
-            string outcome = null;
-            yield return tool.Run(this, new JObject { ["target"] = "curator" }, result => outcome = result);
-            lastActionSucceeded = tool.Succeeded;
-            if (action == "go_to" && outcome != "Arrived next to the curator.") Spoke?.Invoke(outcome);
-            history.Add(new JObject { ["role"] = "assistant", ["content"] = outcome });
-            if (finishOrder) orderInProgress = false;
-            SetStatus("");
-        }
-
-        private void CancelFastInput()
+        private void CancelInput()
         {
             if (input != null) StopCoroutine(input);
             input = null;
             if (!interpreting) return;
-            fast.Cancel();
-            chat.Cancel();
+            planner.Cancel();
             FinishInput();
         }
 
@@ -634,14 +411,13 @@ Reply in the language of the latest player order, in one short sentence. Do not 
         /// <summary>Stops interpreting and cancels the current interaction or door escort.</summary>
         public void Interrupt()
         {
-            CancelFastInput();
+            CancelInput();
             bool wasEscorting = doorEscort != null;
             if (wasEscorting) StopCoroutine(doorEscort);
             doorEscort = null;
             if (!orderInProgress && !wasEscorting) return;
             if (activeOrder != null) StopCoroutine(activeOrder);
             activeOrder = null;
-            chat.Cancel();
 
             if (Body.IsWalking || wasEscorting) Body.Halt();
             orderInProgress = false;
@@ -652,91 +428,19 @@ Reply in the language of the latest player order, in one short sentence. Do not 
         public void ResetConversation()
         {
             Interrupt();
-            history.Clear();
             dialogue.Reset();
-        }
-
-        [ContextMenu("Reset system prompt")]
-        private void ResetPrompt() => systemPrompt = DefaultPrompt;
-
-        private IEnumerator HandleFreeDialogue(string order)
-        {
-            interpreting = true;
-            if (!orderInProgress) SetStatus("thinking");
-            FastIntentClient.Turn reply = null;
-            string error = null;
-            yield return fast.Send(order, dialogue.RecentMessages(), dialogue.Facts, result => reply = result, problem => error = problem,
-                onProgress: text => ReplyProgress?.Invoke(text), detailed: true, context: ConversationContext(order));
-            FinishInput();
-            if (error != null) ReportFailure(error);
-            else if (!string.IsNullOrWhiteSpace(reply?.Reply)) ReplyToConversation(order, reply.Reply, "model-chat");
         }
 
         /// <summary>The reply in the language of the player's words; the speech language setting breaks ties.</summary>
         internal static string LocalReply(string order, string english, string polish) => CompanionLanguage.Pick(order, english, polish);
 
-        private static readonly Regex AboutSurroundings = new Regex(
-            @"\b(?:doors?|see|where|nearby|around|drzwi|widzisz|gdzie|obok|dookola|wokol)\b", RegexOptions.CultureInvariant);
-
-        private string ConversationContext(string order)
-        {
-            if (AboutSurroundings.IsMatch(CompanionLanguage.Fold(order)))
-                return Perception.DescribeForConversation();
-            return "Companion activity: " + Body.Activity + ". No other observations were supplied.";
-        }
-
-        public static bool ValidArguments(JObject schema, JObject arguments)
-        {
-            if (schema["required"] is JArray required)
-                foreach (JToken key in required)
-                    if (arguments[(string)key] == null) return false;
-            foreach (JProperty argument in arguments.Properties())
-            {
-                JToken property = schema["properties"]?[argument.Name];
-                if (property == null || argument.Value.Type != JTokenType.String) return false;
-                if (property["enum"] is JArray allowed && !Contains(allowed, argument.Value)) return false;
-            }
-            return true;
-        }
-
-        private static bool Contains(JArray values, JToken value)
-        {
-            foreach (JToken candidate in values) if (JToken.DeepEquals(candidate, value)) return true;
-            return false;
-        }
-
-        // Drops whole old orders, so a function result never loses the call it answers.
-        private void TrimHistory()
-        {
-            while (history.Count > historyLimit || HistoryCharacters() > 2500)
-            {
-                int nextOrder = history.FindIndex(1, message => (string)message["role"] == "user");
-                if (nextOrder < 0) break;
-                history.RemoveRange(0, nextOrder);
-            }
-        }
-
-        private int HistoryCharacters()
-        {
-            int count = 0;
-            foreach (JObject message in history) count += message.ToString(Formatting.None).Length;
-            return count;
-        }
-
         private void SetStatus(string status) => StatusChanged?.Invoke(status);
-
-        private void ReportFailure(string error)
-        {
-            Debug.LogWarning("[Companion] " + error, this);
-            Failed?.Invoke(error);
-        }
 
         private void OnDisable()
         {
             Interrupt();
             StopPreparation();
-            chat.Cancel();
-            fast.Cancel();
+            planner.Cancel();
         }
     }
 }

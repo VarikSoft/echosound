@@ -10,7 +10,8 @@ namespace EchoSound.Companion
     public sealed class CuratorChat : MonoBehaviour
     {
         private const string InputName = "CuratorInput";
-        private static readonly string[] CompanionModes = { "Quick commands", "Fast LLM", "Free dialogue (slower)" };
+        // Toolbar index i is CompanionMode i + 1; QuickCommands is no longer offered.
+        private static readonly string[] CompanionModes = { "Short replies", "Free dialogue (slower)" };
         private static readonly string[] VoiceLanguages = { "Polish", "English", "Auto" };
         private static readonly WhisperClient.SpeechLanguage[] VoiceChoices =
             { WhisperClient.SpeechLanguage.Polish, WhisperClient.SpeechLanguage.English, WhisperClient.SpeechLanguage.Auto };
@@ -108,12 +109,12 @@ namespace EchoSound.Companion
             if (companion != null)
             {
                 if (Cursor.lockState == CursorLockMode.Locked)
-                    GUILayout.Label(companion.FreeDialogue ? "Free dialogue · slower replies" : companion.Mode == CompanionBrain.CompanionMode.FastLlm ? "Fast LLM · Esc for dialogue settings" : "Quick commands · Esc for dialogue settings");
+                    GUILayout.Label(companion.FreeDialogue ? "Free dialogue · slower replies" : "Short replies · Esc for dialogue settings");
                 else
                 {
-                    int mode = (int)companion.Mode;
+                    int mode = companion.FreeDialogue ? 1 : 0;
                     int nextMode = GUILayout.Toolbar(mode, CompanionModes);
-                    if (nextMode != mode) companion.SetMode((CompanionBrain.CompanionMode)nextMode);
+                    if (nextMode != mode) companion.SetFreeDialogue(nextMode == 1);
                 }
             }
             if (voice != null)
@@ -127,8 +128,8 @@ namespace EchoSound.Companion
                     if (next != selected) voice.SetLanguage(VoiceChoices[next]);
                 }
             }
-            if (runtime.ChatStarting || runtime.SpeechStarting || (companion != null && companion.FastStarting)) GUILayout.Label("Preparing your companion. Basic orders are available.");
-            else if (companion != null && companion.Mode != CompanionBrain.CompanionMode.QuickCommands && !string.IsNullOrEmpty(runtime.ChatError)) GUILayout.Label(runtime.ChatError, lineStyle);
+            if (runtime.ChatStarting || runtime.SpeechStarting || (companion != null && companion.FastStarting)) GUILayout.Label("Preparing your companion. It will understand orders in a moment.");
+            else if (companion != null && !string.IsNullOrEmpty(runtime.ChatError)) GUILayout.Label(runtime.ChatError, lineStyle);
             if (!runtime.SpeechStarting && !runtime.SpeechReady) GUILayout.Label(runtime.SpeechError, lineStyle);
             foreach (string line in lines) GUILayout.Label(line, lineStyle);
             if (!string.IsNullOrEmpty(partialReply))
@@ -153,9 +154,9 @@ namespace EchoSound.Companion
                 if (Cursor.lockState != CursorLockMode.Locked && companion != null)
                 {
                     GUILayout.BeginHorizontal();
-                    if (GUILayout.Button("Follow me")) companion.Command("follow me");
-                    if (GUILayout.Button("Stop")) companion.Command("stop");
-                    if (GUILayout.Button("Come here")) companion.Command("come here");
+                    if (GUILayout.Button("Follow me")) companion.Act(CompanionScene.StepKind.Follow, "Follow me");
+                    if (GUILayout.Button("Stop")) companion.Act(CompanionScene.StepKind.Wait, "Stop");
+                    if (GUILayout.Button("Come here")) companion.Act(CompanionScene.StepKind.Come, "Come here");
                     GUILayout.EndHorizontal();
                 }
             }

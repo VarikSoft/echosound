@@ -1,35 +1,40 @@
-# Интерьеры «Пелагики»
+# Room finish
 
-В [Prefabs/Pelagic](Prefabs/Pelagic) находятся 34 комнаты и две секции коридора. Общую архитектуру образуют стеновые панели с иллюминаторами, арки, своды и настилы. В каждой комнате свой ориентир. Например, в **Meridian** это армиллярная сфера, в **Bell chamber** батисфера, в **Echo horn** пучок рупоров. Ориентир должен узнаваться по силуэту при эхолокации.
+26 of the 29 main room prefabs share an industrial finish: textured walls and floor, metal frames, panels, skirting, pipes, marked thresholds and signs. Rooms with shafts use tread plates, the secret vault uses wood and soft covering, and the ambush uses oxidised metal and grilles. Room_ContainmentDrain, Room_DrainLure and Room_RelayArchive have no MVP finish.
 
-## Просмотр в Unity
+## Where to look
 
-Откройте **EchoSound → Open room showcase** и нажмите **Play**. Стрелки **←** и **→** переключают все 36 видов. Для осмотра зажмите левую кнопку мыши. **Пробел** переключает цветной осмотр и повторяющиеся волны от шагов. Точки обзора заданы в `RoomShowcase` на камере. Тестовые шаги в галерее не привлекают противников.
+- `Scenes/RoomShowcase.unity`: room prefabs with lighting for inspecting the finish.
+- `Scenes/GenerationTest.unity`: the current generator and player. Regenerate the level after changing prefabs.
+- `Prefabs/Rooms`: the source rooms, edited in Prefab Mode or through Apply Overrides.
 
-Для проверки с игроком откройте **EchoSound → Open generation test**. В игре звук задаёт цвет волны. Её фронт проявляет контуры и точки на поверхности, затем след гаснет. Точки привязаны к мировым координатам. Фактура меняет силу отклика. В тишине отделка остаётся чёрной. Эффект камеры находится в `Shaders/Echolocation.shader`. Силу контуров, затухание, яркость пола и потолка задаёт `EcholocationConfig`. Параметр `revealOriginalTexture` влияет на контраст деталей.
+Without sound the rooms stay completely dark. The finish materials emit no light; the ordinary lighting in the showcase scene is only for inspecting the assets.
 
-В **Open room secrets test** клавиши **1–3** открывают Moon register, Dispatch и Salt flats. В **Open tentacle test** можно проверить щупальце, мимика и шесть засад в проёме Crown.
+## Materials and textures
 
-## Правка комнат
+- `Materials/MVP`: ready visual materials.
+- `Textures/MVP`: eight sets of seamless PNG textures: concrete, tiles, painted panels, metal tread, wood, fabric, hazard stripes and rust. Each set has a 512 × 512 albedo and normal map.
+- `Shaders/EnvironmentSurface.shader`: Standard lighting with colour projected in world coordinates, so texture density stays the same when primitives are resized.
+- `Geometry/MVP`: small meshes for signs. They use depth and are visible from the front, like ordinary geometry.
 
-- Основная геометрия находится в префабах. Каталог [DefaultRooms](Settings/DefaultRooms.asset) определяет набор для генерации. Прошлый набор [ServiceRooms](Settings/ServiceRooms.asset) сохранён с прежними префабами в `Prefabs/Rooms`.
-- У напольных моделей начало координат находится на уровне опоры. Проверяйте обе ноги арок, основания витрин и крайние стойки ограждений. Сопоставляйте коллайдеры с видимой формой и оставляйте проход через проёмы свободным.
-- У потолка своя группа **Vault**. Для работы сверху используйте **EchoSound → Hide ceilings in Scene view**. Сохраняйте привязки движущихся деталей к створкам, кнопкам, осям зеркал и платформе.
-- В комнатах со сплошным полом тени у основания запечены в текстуру **Contact shading** внутри материала пола. После переноса статичных объектов запустите **EchoSound → Refresh Pelagic floor shadows**. Перемещаемые механизмы исключены из запекания. На мостках со свободными краями используются отдельные балки и опоры.
-- После правок обновите уровень командой **Generate Preview / Same Seed**. Размеры и проверки приведены в [планировке уровня](LEVEL_LAYOUT.md). Для проверки сигналов и движения войдите в Play Mode.
+A material exposes Tint, Metallic, Smoothness, Normal strength and Repeats per metre. For an artistic variant, duplicate the material first: the original materials are shared by several rooms. Acoustic settings are separate, in AcousticSurface → Profile (see [Acoustic materials](Scripts/Sound/ACOUSTIC_MATERIALS.md)).
 
-## Модели и материалы
+The textures and meshes were made for this project; no external asset packs were used.
 
-Исходник [Pelagic.blend](../../Art/Interiors/Pelagic.blend) содержит 33 модели, разложенные для осмотра. Сохраняйте имена мешей и их локальные начала координат. Цветовой атрибут `Pigment` задаёт базовый цвет. В UV-слое `Finish` первая координата управляет окраской эмали, вторая хранит затенение углублений. Шейдер [Pelagic](Shaders/Pelagic.shader) проецирует фактуру в мировых координатах. Материалы находятся в [Materials/Pelagic](Materials/Pelagic).
+## Editing a prefab
 
-Для обновления `Geometry/Pelagic.fbx` запустите из корня проекта в Blender 4.5 при наличии `blender` в PATH.
+Every finished room has a **MVP Finish - visual details only** group with the wall finish, door frames, pipes, markings, signs and extra details. These are ordinary objects: move, delete, or change their meshes and materials.
 
-```powershell
-blender --background --factory-startup --python-exit-code 1 --python Art/Interiors/export.py -- Pelagic
-```
+The decorative details have no colliders. The main walls, floor, cover and walkways keep their original colliders. Do not put large visible decor across a route: it will not stop the player controller. If you add a new physical object, set up its Collider separately and rerun the walkway check.
 
-Модели дверных ловушек хранятся в [Thresholds.blend](../../Art/Interiors/Thresholds.blend). При правке сохраняйте точки вращения зубцов и маятника. Для экспорта укажите `-- Thresholds`. Команда без имени набора по-прежнему экспортирует [ServiceLevel.blend](../../Art/Interiors/ServiceLevel.blend).
+Room sizes, door markers, safe spawn points and the groups for future puzzles are unchanged. Every room has a ceiling with its underside at Y = 3.75 and a collider. The Ceiling group is marked with the RoomCeiling component. To see the interior, use **Hide ceiling in Scene view** in the room's Inspector, or **EchoSound → Hide ceilings in Scene view** for all rooms. This only affects editor visibility: ceilings stay active in the game and in builds.
 
-Экспортёр загружает сохранённый файл в фоновом сеансе. Он переносит меши в начало координат, приводит оси к ориентации префабов и убирает слоты материалов для экспорта. Исходный файл остаётся без изменений. Сохраните существующий `.fbx.meta`, чтобы не потерять ссылки из префабов.
+## Checks
 
-Текстуры бетона и металла от Poly Haven распространяются по CC0. Ссылки собраны в [списке источников](Textures/Facility/Texture%20Sources.txt).
+After editing a room, run **EchoSound → Checks → Validate 1000 layouts** and **Validate prefab walkways**. The acoustic and echolocation checks in the same menu also cover materials.
+
+This is the MVP art base. Further optimisation means profiling on the target device, merging small decorative meshes and compressing textures for the target platform.
+
+For a restrained response, the materials have reduced smoothness and normal map strength. Echolocation outlines are computed from geometry depth, so fine texture detail does not strengthen the glow. Striped markings stay on the floor; vertical door inserts use plain metal.
+
+Rooms are 18 × 18 m. Long corridors are built from two 18 m sections, and shafts are 72 m deep with a hidden bottom. Details and settings: [Level layout](LEVEL_LAYOUT.md).

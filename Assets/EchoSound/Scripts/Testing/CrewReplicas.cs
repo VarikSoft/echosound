@@ -112,7 +112,7 @@ namespace EchoSound.Testing
                     continue;
                 }
                 Quaternion rotation = Quaternion.Euler(0, member.yaw, 0);
-                Vector3 position = hub.CombatWorld?.InjuryPosition(member.seat) ?? member.position;
+                Vector3 position = (hub.CombatWorld ? hub.CombatWorld.InjuryPosition(member.seat) : null) ?? member.position;
                 if (!avatar.gameObject.activeSelf || (!avatar.TryGetComponent<CrewGrabTarget>(out _) &&
                     (avatar.transform.position - position).sqrMagnitude > 36))
                 {

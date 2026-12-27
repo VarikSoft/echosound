@@ -17,6 +17,7 @@ namespace EchoSound.Networking
     internal sealed class LanTransport : ICrewTransport
     {
         internal const int MaxFrame = 32768;
+        private const int TransientLimit = 64;
         private readonly TcpClient socket;
         private readonly NetworkStream stream;
         private readonly BlockingCollection<byte[]> outgoing = new(96);
@@ -45,9 +46,11 @@ namespace EchoSound.Networking
             if (Volatile.Read(ref closed) != 0) return;
             byte[] data = Encoding.UTF8.GetBytes(json);
             if (data.Length == 0 || data.Length > MaxFrame) return;
+            // Transient frames (voice) are dropped early, leaving room for reliable messages.
+            if (transient && outgoing.Count >= TransientLimit) return;
             try
             {
-                if (!outgoing.TryAdd(data)) Dispose();
+                if (!outgoing.TryAdd(data) && !transient) Dispose();
             }
             catch (InvalidOperationException) { Dispose(); }
         }

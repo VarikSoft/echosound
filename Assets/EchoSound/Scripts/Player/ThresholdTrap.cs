@@ -191,7 +191,7 @@ namespace EchoSound
                 aim = Point(0, IsMaw ? 1.31f : 1.19f);
             }
             Begin(Phase.Warning);
-            player?.AlertToStrike(this);
+            if (player is MonoBehaviour target && target) player.AlertToStrike(this);
             Emit(warning, IsMaw ? Point(0, 3) : IsBloom ? Point(0, .14f) : ListenerPosition, .86f);
         }
 

@@ -178,9 +178,9 @@ namespace EchoSound.Editor.Tests
         private static void CaptureGeneratedPreview()
         {
             EditorSceneManager.OpenScene("Assets/EchoSound/Scenes/GenerationTest.unity");
-            var generator = UnityEngine.Object.FindFirstObjectByType<Generation.LevelGenerator>();
+            var generator = UnityEngine.Object.FindAnyObjectByType<Generation.LevelGenerator>();
             generator.Generate(generator.seed);
-            var player = UnityEngine.Object.FindFirstObjectByType<FirstPersonPlayer>();
+            var player = UnityEngine.Object.FindAnyObjectByType<FirstPersonPlayer>();
             Vector3 spawn = generator.Current.Spawn;
             var door = generator.Current.Rooms[0].GetComponentInChildren<Rooms.RoomDoor>();
             var camera = player.view;

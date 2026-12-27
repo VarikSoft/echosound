@@ -271,7 +271,7 @@ namespace EchoSound.Testing
                 var injury = WoundAt(member.seat);
                 if (injury == null) continue;
                 var patient = hub.Replicas.Avatar(member.seat);
-                patient?.SetAidPose(ExplorerAvatar.AidPose.Downed, default, injury.facing, 0);
+                if (patient) patient.SetAidPose(ExplorerAvatar.AidPose.Downed, default, injury.facing, 0);
                 if (injury.serial > presentedWounds[member.seat])
                 {
                     presentedWounds[member.seat] = injury.serial;

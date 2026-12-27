@@ -15,7 +15,7 @@ namespace EchoSound.Editor
         private static void SetCeilingVisibility(bool hidden)
         {
             var ceilings = UnityEngine.Object.FindObjectsByType<Rooms.RoomCeiling>(
-                UnityEngine.FindObjectsInactive.Include, UnityEngine.FindObjectsSortMode.None);
+                UnityEngine.FindObjectsInactive.Include);
             foreach (var ceiling in ceilings)
             {
                 if (hidden) SceneVisibilityManager.instance.Hide(ceiling.gameObject, true);

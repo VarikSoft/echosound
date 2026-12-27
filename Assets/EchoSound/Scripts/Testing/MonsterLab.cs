@@ -93,7 +93,7 @@ namespace EchoSound.Testing
             if (inspection && player.view != null && Time.time >= nextInspection)
             {
                 nextInspection = Time.time + .34f;
-                EcholocationManager.Instance?.HandleSoundEmitted(
+                if (EcholocationManager.Instance) EcholocationManager.Instance.HandleSoundEmitted(
                     new SoundEvent(player.view.transform.position, 27f, .85f, SoundType.CameraPing));
             }
             if (!health.IsAlive) return;
@@ -135,7 +135,7 @@ namespace EchoSound.Testing
             nextInspection = 0f;
             AudioManager.Instance.StopAll();
             SoundBus.ClearPending();
-            EcholocationManager.Instance?.ClearAllPulses();
+            if (EcholocationManager.Instance) EcholocationManager.Instance.ClearAllPulses();
 
             health.SetHealth(health.MaxHealth);
             player.Teleport(playerStart.position, playerStart.rotation);

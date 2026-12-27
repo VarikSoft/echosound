@@ -42,7 +42,7 @@ namespace EchoSound.UI
             resume.clicked += () => SetPaused(false);
             preferences.clicked += () =>
             {
-                settings ??= new SettingsMenuUI(options, Back, value => player?.SetSensitivity(value));
+                settings ??= new SettingsMenuUI(options, Back, value => { if (player) player.SetSensitivity(value); });
                 Show(options);
                 settings.Open();
             };

@@ -36,6 +36,14 @@ namespace EchoSound.VFX
 
         [Range(0f, 1f)] public float bloomStrength = 0.12f;
 
+        [Tooltip("In play, the far plane follows the furthest reach of active pulses, but never comes closer than this. " +
+                 "Geometry no pulse can reach is black anyway.")]
+        [Min(1f)] public float minimumFarClip = 60f;
+
+        // Cameras whose image is the echo composite. Only these may skip unlit geometry.
+        internal static readonly HashSet<Camera> EchoCameras = new();
+        private float authoredFarClip = -1;
+
         private Material material;
         private Camera targetCamera;
         private AcousticSurfaceBuffer surfaceBuffer;
@@ -50,16 +58,35 @@ namespace EchoSound.VFX
             targetCamera = GetComponent<Camera>();
             if (targetCamera != null)
             {
-                targetCamera.depthTextureMode |= DepthTextureMode.Depth | DepthTextureMode.DepthNormals;
+                // Normals come from depth derivatives, so the separate depth-normals pass is not needed.
+                targetCamera.depthTextureMode |= DepthTextureMode.Depth;
+                EchoCameras.Add(targetCamera);
             }
             EnsureMaterial();
             surfaceBuffer = new AcousticSurfaceBuffer(targetCamera);
+        }
+
+        private void OnPreCull()
+        {
+            if (!Application.isPlaying || targetCamera == null) return;
+            if (authoredFarClip < 0) authoredFarClip = targetCamera.farClipPlane;
+            var manager = EcholocationManager.Instance;
+            float far = authoredFarClip;
+            if (manager != null && manager.isActiveAndEnabled && EchoCulling.Enabled)
+                far = Mathf.Clamp(manager.Reach(transform.position) + 2, Mathf.Min(minimumFarClip, authoredFarClip), authoredFarClip);
+            targetCamera.farClipPlane = far;
         }
 
         private void OnPreRender() => surfaceBuffer?.Prepare(HeldItem);
 
         private void OnDisable()
         {
+            if (targetCamera != null)
+            {
+                EchoCameras.Remove(targetCamera);
+                if (authoredFarClip > 0) targetCamera.farClipPlane = authoredFarClip;
+            }
+            authoredFarClip = -1;
             surfaceBuffer?.Dispose();
             surfaceBuffer = null;
             if (material != null)

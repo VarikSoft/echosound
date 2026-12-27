@@ -131,6 +131,40 @@ namespace EchoSound.VFX
         public static float VisualRadius(float sourceRange, float loudness)
             => loudness <= 0 ? 0 : Mathf.Max(0.1f, sourceRange) * Mathf.Sqrt(Mathf.Clamp(loudness, 0f, 4f));
 
+        /// <summary>
+        /// True while a pulse front has reached the bounds, or will within lead seconds,
+        /// and its trail has not yet passed them. Unlit geometry is black in the echo composite.
+        /// </summary>
+        public bool Lights(Bounds bounds, float lead = .05f)
+        {
+            float now = Now;
+            for (int i = 0; i < MaxPulses; i++)
+            {
+                var p = pulses[i];
+                if (!p.Active) continue;
+                float elapsed = now - p.Start;
+                float tail = (elapsed - p.Decay) * p.Speed;
+                if (tail >= p.Radius) continue;
+                float near = Mathf.Sqrt(bounds.SqrDistance(p.Origin));
+                if (near >= p.Radius || near > (elapsed + lead) * p.Speed) continue;
+                if (Vector3.Distance(bounds.center, p.Origin) + bounds.extents.magnitude >= tail) return true;
+            }
+            return false;
+        }
+
+        /// <summary>Distance from a point to the furthest place any active pulse can light.</summary>
+        public float Reach(Vector3 from)
+        {
+            float reach = 0, now = Now;
+            for (int i = 0; i < MaxPulses; i++)
+            {
+                var p = pulses[i];
+                if (p.Active && now - p.Start <= p.Radius / p.Speed + p.Decay)
+                    reach = Mathf.Max(reach, Vector3.Distance(from, p.Origin) + p.Radius);
+            }
+            return reach;
+        }
+
         /// <summary>Checks current surface memory without revealing materials ahead of an arriving pulse.</summary>
         public float SurfaceVisibility(Vector3 position, AcousticMaterial material, float sampleTime = -1)
         {

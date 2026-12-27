@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using EchoSound.Rooms;
 using UnityEngine.AI;
+using EchoSound.VFX;
 
 namespace EchoSound.Generation
 {
@@ -100,6 +101,7 @@ namespace EchoSound.Generation
             Physics.SyncTransforms();
             if (Application.isPlaying) EnsureNavigation(.32f);
             SpawnMonsters(placedRooms, graph, newSeed);
+            if (Application.isPlaying) RegisterCulling();
             Generated?.Invoke(Current);
         }
 
@@ -112,7 +114,31 @@ namespace EchoSound.Generation
             bakedRadius = radius;
         }
 
-        private void OnDestroy() => navigation.Dispose();
+        private void OnDestroy()
+        {
+            navigation.Dispose();
+            if (Current != null) EchoCulling.ClearLevel();
+        }
+
+        // Unlit surfaces of the level switch to a black stand-in while no pulse reaches them.
+        private void RegisterCulling()
+        {
+            var modules = new List<RoomTemplate>(Current.Rooms);
+            modules.AddRange(Current.Corridors);
+            var cells = new List<EchoCulling.Cell>(modules.Count);
+            foreach (var module in modules)
+            {
+                var cell = new EchoCulling.Cell(module.transform.position, module.footprint);
+                foreach (var renderer in module.GetComponentsInChildren<Renderer>(true))
+                {
+                    // Anything that can leave its room keeps its own materials.
+                    if (renderer.GetComponentInParent<Rigidbody>() || renderer.GetComponentInParent<CharacterController>()) continue;
+                    cell.Add(renderer);
+                }
+                cells.Add(cell);
+            }
+            EchoCulling.SetLevel(cells);
+        }
 
         private void SpawnMonsters(List<RoomTemplate> placedRooms, RoomGraph graph, int layoutSeed)
         {
@@ -327,6 +353,7 @@ namespace EchoSound.Generation
 
         public void Clear()
         {
+            if (Current != null) EchoCulling.ClearLevel();
             navigation.Dispose();
             bakedRadius = 0f;
             if (generatedRoot != null)

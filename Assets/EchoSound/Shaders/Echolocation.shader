@@ -21,7 +21,6 @@ Shader "EchoSound/Echolocation"
             sampler2D _EchoAcousticMap;
             float4 _MainTex_TexelSize;
             UNITY_DECLARE_DEPTH_TEXTURE(_CameraDepthTexture);
-            sampler2D _CameraDepthNormalsTexture;
             float4x4 _FrustumCornersWS;
             float4x4 _EchoViewToWorld;
             float4 _CameraWS;

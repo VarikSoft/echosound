@@ -209,6 +209,8 @@ namespace EchoSound.Combat
             stamina = GetComponent<StaminaComponent>();
             legs = new CreatureLocomotion(GetComponent<CharacterController>());
             animationBody = GetComponent<StalkerBody>();
+            // Unlit, the body is black in the echo view: skip drawing it until a pulse arrives.
+            if (!GetComponent<EchoSound.VFX.EchoRevealed>()) gameObject.AddComponent<EchoSound.VFX.EchoRevealed>();
             if (stepCue == null) stepCue = Resources.Load<SoundCue>("Audio/Monsters/Stalker_Footstep");
             spawnOrigin = transform.position;
             nextClickAt = Time.time + Random.Range(1.1f, 2.7f);

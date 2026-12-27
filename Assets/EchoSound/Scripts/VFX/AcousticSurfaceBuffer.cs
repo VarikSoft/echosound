@@ -53,6 +53,8 @@ namespace EchoSound.VFX
                 foreach (Renderer renderer in surface.Renderers)
                 {
                     if (renderer == null || !renderer.enabled || !renderer.gameObject.activeInHierarchy) continue;
+                    // Culled rooms and unlit surfaces are black in the composite: their response is never read.
+                    if (renderer.forceRenderingOff || EchoCulling.IsDark(renderer)) continue;
                     if ((camera.cullingMask & (1 << renderer.gameObject.layer)) == 0 ||
                         !GeometryUtility.TestPlanesAABB(frustum, renderer.bounds)) continue;
                     if (AcousticSurface.Find(renderer) != surface) continue;
@@ -72,6 +74,7 @@ namespace EchoSound.VFX
                 foreach (Renderer renderer in abyss.Renderers)
                 {
                     if (renderer == null || !renderer.enabled || !renderer.gameObject.activeInHierarchy) continue;
+                    if (renderer.forceRenderingOff) continue;
                     if ((camera.cullingMask & (1 << renderer.gameObject.layer)) == 0 ||
                         !GeometryUtility.TestPlanesAABB(frustum, renderer.bounds)) continue;
                     renderer.GetSharedMaterials(slots);

@@ -15,7 +15,7 @@ You are in a room you cannot see. A footstep sends a wave across the floor: wall
 
 Venture into dangerous zones, solve puzzles together, recover artifacts and find a way out. You decide when to stay quiet, when to reveal your surroundings and when to let your partner draw attention. Escape with your finds to unlock harder zones and new tools; get caught or run out of time and lose everything collected during that run.
 
-Your first teammate is a **local AI companion you speak to by voice**. It can explore beside you, scout ahead or guide you from a camera terminal. The dry dock is designed for crews of **up to 10 players**. Online co-op is planned.
+Your first teammate is a **local AI companion you speak to by voice**. It can explore beside you, scout ahead or guide you from a camera terminal. Co-op over Steam or LAN takes crews of **up to six divers** including the host; the dry dock has room for ten.
 
 > EchoSound is in early development. The sections below describe the intended game; the current prototype and setup are documented [at the end](#getting-started).
 
@@ -151,12 +151,12 @@ Each object below is a separate example response:
 </details>
 
 <details>
-<summary><strong>Planned echo rendering</strong></summary>
+<summary><strong>Echo rendering</strong></summary>
 
-- `EchoManager` keeps a fixed-size array of active pulses and uploads it every frame through `Shader.SetGlobalVectorArray`.
-- The shader compares each pixel's world-space distance from a pulse origin with `speed * (time - startTime)`, producing a glowing ring and fading trail.
-- Gameplay systems emit sounds through the proposed `EchoManager.Emit(position, loudness)` API.
-- Security cameras render into a `RenderTexture` using the same echo effect as the player's view.
+- `EcholocationManager` keeps up to 16 active pulses and uploads them every frame as global shader arrays.
+- `EcholocationEffect` reconstructs each pixel's world position from depth and compares its distance from a pulse origin with the expanding front, producing a glowing ring and fading trail.
+- Gameplay systems emit sounds through `SoundBus.Emit`; the same event drives the echo, enemy hearing and the HUD.
+- Planned: security cameras render into a `RenderTexture` using the same echo effect as the player's view.
 
 </details>
 
@@ -175,11 +175,11 @@ Each object below is a separate example response:
 | Area | Choice | Status |
 | :--- | :--- | :--- |
 | Engine | Unity **6000.6.7f1**, C# | Current |
-| Rendering | URP / Shader Graph echolocation | Planned |
+| Rendering | Built-in Render Pipeline, custom echolocation shaders and camera effect | Current |
 | Language model | Bundled Qwen3.5 4B Q4_K_M + llama.cpp, GPU (Vulkan / Metal) with CPU fallback | Current (companion test scene) |
 | Speech recognition | Bundled whisper.cpp + multilingual Whisper base Q5_1 + Silero VAD, CPU | Current (companion test scene) |
 | Speech synthesis | Piper | Planned |
-| Agent navigation | NavMesh + behaviour tree / finite state machine | Planned |
+| Agent navigation | NavMesh; state machines for enemies, `CompanionAgent` for the companion | Current |
 | Networking | Steam lobbies and Steam Datagram Relay, direct TCP for LAN | Up to six divers including the host |
 | Voice chat | Spatial push-to-talk, PCM16 over the active session transport | Current |
 
@@ -189,10 +189,10 @@ The current playground needs the Unity editor above. The planned voice companion
 
 ### Phase 1 · single-player with an AI companion
 
-- [ ] Dark-room prototype: echolocation shader and `EchoManager`
-- [ ] Sound-reactive enemy: hearing and chase
-- [ ] Companion actions: follow, go to, press
-- [ ] Voice pipeline: STT → LLM → command JSON
+- [x] Dark-room prototype: echolocation shader and `EcholocationManager`
+- [x] Sound-reactive enemy: hearing and chase
+- [ ] Companion actions: follow, go to, press (follow, stop and doors work in the companion test scene)
+- [x] Voice pipeline: STT → LLM → command JSON (companion test scene)
 - [ ] Fair companion perception and TTS replies
 - [ ] Camera terminals, feeds, speaker pings and power budget
 - [ ] Partner, guide and operator roles, including player-as-operator
@@ -200,13 +200,13 @@ The current playground needs the Unity editor above. The planned voice companion
 - [x] Artifacts, extraction point and loss of run loot on failure
 - [ ] Harder zones with two-agent puzzles
 - [x] Dry dock, equipment upgrades and suit colours
-- [ ] Zone unlocks
+- [x] Zone unlocks
 
 ### Phase 2 · online co-op
 
-- [ ] Host-authoritative networking for up to 10 players
-- [ ] Synced sounds, puzzles, enemies and cameras
-- [ ] Voice chat between players
+- [ ] Host-authoritative networking for up to 10 players (up to six over Steam and LAN today)
+- [ ] Synced sounds, puzzles, enemies and cameras (all but cameras are synced)
+- [x] Voice chat between players
 - [ ] Non-damaging player hits that emit noise
 
 ## Getting started

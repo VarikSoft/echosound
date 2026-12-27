@@ -192,7 +192,11 @@ namespace EchoSound.Interaction
         {
             if (IsReplica) return true;
             if (!open && IsOpen && IsDoorwayBlocked()) return false;
+            if (open == IsOpen) return true;
             StartSlide(open);
+            // Same gameplay sound as a door used by hand, so echo and hearing see mechanism doors too.
+            if (Application.isPlaying)
+                SoundBus.Emit(transform.position, acousticRadius, .8f, SoundType.Interaction, gameObject);
             return true;
         }
 

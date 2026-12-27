@@ -23,7 +23,6 @@ namespace EchoSound.UI
         private readonly Label talkKey, error;
         private VisualElement activeState;
         private PushToTalkVoice.CaptureState? lastState;
-        private RoomRecord previous;
         private InteractionAction? action;
 
         public PlayerPrompts(VisualElement root, GameObject owner)
@@ -76,14 +75,11 @@ namespace EchoSound.UI
             }
 
             record.EnableInClassList("hidden", captured || note == null);
-            if (note != previous)
+            // Refreshed while open, so a record screen that gains or loses power updates in place.
+            if (note != null)
             {
-                previous = note;
-                if (note != null)
-                {
-                    title.text = note.State;
-                    entry.text = note.Entry;
-                }
+                title.text = note.State;
+                entry.text = note.Entry;
             }
 
             bool canAim = !captured && note == null && Cursor.lockState == CursorLockMode.Locked;

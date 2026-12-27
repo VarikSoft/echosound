@@ -29,7 +29,7 @@ EchoSound — университетский проект на Unity и C#. Эт
 | Есть ли голос | Микрофон даёт игровые импульсы, мимик умеет повторять короткий фрагмент, LAN передаёт голос, CompanionTest распознаёт речь. Ответы напарника отображаются текстом. |
 | Сколько человек в сети | Steam и LAN принимают до шести участников, включая хоста. У дока десять физических мест. |
 | Какой рендеринг | Unity **6000.6.7f1**, **Built-in Render Pipeline**, собственные шейдеры, UI Toolkit. Ввод использует классический `UnityEngine.Input`. |
-| На какой текст опираться | Для игрового поведения смотрите сцену и связанные префабы, затем C# и проверки. В [README](README.md) и [гайде по UI](docs/UI.md) остались ранние формулировки про URP, отсутствие сети и некоторые позиции roadmap, которые уже реализованы в рабочей копии. |
+| На какой текст опираться | Для игрового поведения смотрите сцену и связанные префабы, затем C# и проверки. [README](README.md) и [гайд по UI](docs/UI.md) описывают и текущее состояние, и задуманную игру. Пункты roadmap без отметки ещё не сделаны. |
 
 Версия редактора записана в [ProjectVersion.txt](ProjectSettings/ProjectVersion.txt). Подключение рендер-пайплайна видно в [GraphicsSettings.asset](ProjectSettings/GraphicsSettings.asset), зависимости в [Packages/manifest.json](Packages/manifest.json), состав обычной сборки в [EditorBuildSettings.asset](ProjectSettings/EditorBuildSettings.asset).
 
@@ -466,11 +466,11 @@ blender --background --factory-startup --python-exit-code 1 --python Art/Interio
 
 ### Нативный комплект
 
-У редактора путь к комплекту — `Runtime/AI`, у Windows player — `EchoSound_Data/StreamingAssets/AI`. Содержимое хранится локально и восстанавливается по скриптам проекта. Во время игры установленный Python, Ollama, аккаунт, скачивание моделей или отдельная видеокарта не нужны.
+У редактора путь к комплекту — `Runtime/AI`, у Windows player — `EchoSound_Data/StreamingAssets/AI`. Содержимое хранится локально и восстанавливается по скриптам проекта. Во время игры установленный Python, Ollama, аккаунт или скачивание моделей не нужны. Видеокарта ускоряет LLM, без неё модель работает на CPU.
 
 | Компонент | Файл или движок |
 | --- | --- |
-| LLM | `Qwen_Qwen3-1.7B-Q4_K_M.gguf` под `llama.cpp`. |
+| LLM | `Qwen_Qwen3.5-4B-Q4_K_M.gguf` под `llama.cpp` (Vulkan-сборка: GPU, при неудаче запуск на CPU). |
 | STT | `ggml-base-q5_1.bin`, многоязычная модель Whisper base под `whisper.cpp`. |
 | VAD | `ggml-silero-v5.1.2.bin`. Используется движком STT вместе с локальной обработкой входных кадров. |
 | Зависимости и лицензии | `windows-x64/llama`, `windows-x64/whisper`, DLL Visual C++ рядом с исполняемыми движками, `licenses/` и `bundle-manifest.json` со списком файлов. |

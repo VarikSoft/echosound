@@ -14,6 +14,10 @@ namespace EchoSound.Editor
         private readonly List<(int vertex, Vector3 normal)> smooth = new();
         private int bone;
 
+        // Scales the round sections of every part. 1 is the original showcase density.
+        internal static float Detail = 1f;
+        private static int Scaled(int count, int minimum) => Mathf.Max(minimum, Mathf.RoundToInt(count * Detail));
+
         // Alpha selects the finish in Explorer.shader. The white tape takes the diver's crew colour.
         private static readonly Color32 Cloth = new(43, 82, 88, 0), Seam = new(27, 49, 56, 0),
             Rubber = new(24, 33, 40, 35), Black = new(9, 16, 23, 35), Shell = new(60, 92, 100, 92),
@@ -106,6 +110,7 @@ namespace EchoSound.Editor
             int start = points.Count;
             int subdivisions = bone == 3 ? 1 : 2;
             if (subdivisions > 1) sides = Mathf.Max(sides,24);
+            sides = Scaled(sides, 8);
             for (int k = 0; k <= (rows.Length-1)*subdivisions; k++)
             {
                 int rowIndex = k/subdivisions;
@@ -153,8 +158,8 @@ namespace EchoSound.Editor
             float rx = circular ? r.x : corner, rz = circular ? r.z : corner;
             float bevel = Mathf.Min(rx,rz,r.y) * (round == 1 ? .57f : .82f);
             // Spend the extra arcs on the silhouette, not on dial ticks and fasteners.
-            int steps = bevel < .0035f ? 1 : bevel < .017f ? 2 : 3;
-            int quarter = Mathf.Max((sides+3)/4, extent < .009f ? 2 : extent < .029f ? 3 : extent < .047f ? 4 : 5);
+            int steps = Scaled(bevel < .0035f ? 1 : bevel < .017f ? 2 : 3, 1);
+            int quarter = Scaled(Mathf.Max((sides+3)/4, extent < .009f ? 2 : extent < .029f ? 3 : extent < .047f ? 4 : 5), 2);
             int count = quarter * 4;
             var edges = new Vector3[count];
             var normals = new Vector3[count];
@@ -225,7 +230,7 @@ namespace EchoSound.Editor
             }
         }
 
-        private const int LensSegments = 64;
+        private static int LensSegments => Scaled(64, 24);
         private void Rim(float scale, float offset, Color32 colour, bool first = false)
         {
             int start = points.Count;

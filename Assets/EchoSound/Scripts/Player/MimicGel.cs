@@ -158,6 +158,10 @@ namespace EchoSound
             }
             Mesh.RecalculateNormals();
             Mesh.RecalculateBounds();
+            // Shapes skipped off screen are stale; a margin keeps culling from missing the next pose.
+            var bounds = Mesh.bounds;
+            bounds.Expand(1f);
+            Mesh.bounds = bounds;
         }
 
         private Vector3 RingCenter(int row)

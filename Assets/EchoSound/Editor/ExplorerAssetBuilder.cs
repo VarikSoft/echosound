@@ -30,26 +30,12 @@ namespace EchoSound.Editor
             var root = new GameObject("Explorer");
             try
             {
-                bones = new Transform[BoneNames.Length];
-                Bone(0, root.transform, new Vector3(0,.935f,0));
-                Bone(1, bones[0], new Vector3(0,1.05f,0));
-                Bone(2, bones[1], new Vector3(0,1.26f,0));
-                Bone(3, bones[2], new Vector3(0,1.535f,.026f));
-                for (int side = 0; side < 2; side++)
-                {
-                    float sign = side == 0 ? -1 : 1;
-                    int arm = 4 + side * 3, leg = 10 + side * 3;
-                    Bone(arm, bones[2], new Vector3(sign*.245f,1.395f,0));
-                    Bone(arm+1, bones[arm], new Vector3(sign*.245f,1.088f,0));
-                    Bone(arm+2, bones[arm+1], new Vector3(sign*.245f,.818f,0));
-                    Bone(leg, bones[0], new Vector3(sign*.116f,.91f,0));
-                    Bone(leg+1, bones[leg], new Vector3(sign*.116f,.5f,0));
-                    Bone(leg+2, bones[leg+1], new Vector3(sign*.116f,.105f,0));
-                }
+                BuildRig(root.transform);
                 var body = new ExplorerMesh();
                 var helmet = new ExplorerMesh();
-                body.Suit();
-                helmet.Helmet();
+                ExplorerMesh.Detail = GameDetail;
+                try { body.Suit(); helmet.Helmet(); }
+                finally { ExplorerMesh.Detail = 1f; }
                 var bodyRenderer = Skin(root, "Suit", body);
                 var headRenderer = Skin(root, "Helmet", helmet);
                 var animator = root.AddComponent<Animator>();
@@ -75,6 +61,50 @@ namespace EchoSound.Editor
             finally { UnityEngine.Object.DestroyImmediate(root); }
         }
 
+        // Game density of the round sections; the in-game suit is drawn by up to six divers at once.
+        internal const float GameDetail = .55f;
+
+        /// <summary>Rewrites only Suit.asset and Helmet.asset; rig, clips, controllers and prefabs stay as they are.</summary>
+        [MenuItem("EchoSound/Player/Rebuild explorer meshes only")]
+        public static void BuildMeshes()
+        {
+            var root = new GameObject("Explorer");
+            try
+            {
+                BuildRig(root.transform);
+                var body = new ExplorerMesh();
+                var helmet = new ExplorerMesh();
+                ExplorerMesh.Detail = GameDetail;
+                try { body.Suit(); helmet.Helmet(); }
+                finally { ExplorerMesh.Detail = 1f; }
+                var suit = BakeMesh(root.transform, "Suit", body);
+                var head = BakeMesh(root.transform, "Helmet", helmet);
+                AssetDatabase.SaveAssets();
+                Debug.Log($"Explorer meshes: suit {suit.triangles.Length / 3} triangles, helmet {head.triangles.Length / 3}.");
+            }
+            finally { UnityEngine.Object.DestroyImmediate(root); }
+        }
+
+        private static void BuildRig(Transform root)
+        {
+            bones = new Transform[BoneNames.Length];
+            Bone(0, root, new Vector3(0,.935f,0));
+            Bone(1, bones[0], new Vector3(0,1.05f,0));
+            Bone(2, bones[1], new Vector3(0,1.26f,0));
+            Bone(3, bones[2], new Vector3(0,1.535f,.026f));
+            for (int side = 0; side < 2; side++)
+            {
+                float sign = side == 0 ? -1 : 1;
+                int arm = 4 + side * 3, leg = 10 + side * 3;
+                Bone(arm, bones[2], new Vector3(sign*.245f,1.395f,0));
+                Bone(arm+1, bones[arm], new Vector3(sign*.245f,1.088f,0));
+                Bone(arm+2, bones[arm+1], new Vector3(sign*.245f,.818f,0));
+                Bone(leg, bones[0], new Vector3(sign*.116f,.91f,0));
+                Bone(leg+1, bones[leg], new Vector3(sign*.116f,.5f,0));
+                Bone(leg+2, bones[leg+1], new Vector3(sign*.116f,.105f,0));
+            }
+        }
+
         private static void Bone(int index, Transform parent, Vector3 position)
         {
             bones[index] = new GameObject(BoneNames[index]).transform;
@@ -92,6 +122,16 @@ namespace EchoSound.Editor
         private static SkinnedMeshRenderer Skin(GameObject root,string name,ExplorerMesh geometry)
         {
             var go=new GameObject(name); go.transform.SetParent(root.transform,false);
+            var mesh = BakeMesh(root.transform, name, geometry);
+            var renderer=go.AddComponent<SkinnedMeshRenderer>();
+            renderer.sharedMesh=mesh; renderer.sharedMaterial=suitMaterial; renderer.bones=bones; renderer.rootBone=bones[0];
+            renderer.localBounds=new Bounds(Vector3.zero, new Vector3(2,2.6f,2));
+            renderer.updateWhenOffscreen=false;
+            return renderer;
+        }
+
+        private static Mesh BakeMesh(Transform root, string name, ExplorerMesh geometry)
+        {
             // Rewrite the buffers in place. CopySerialized can leave a mesh's vertex data
             // at its previous size after changing topology in the editor.
             string path = Art + "/" + name + ".asset";
@@ -104,11 +144,7 @@ namespace EchoSound.Editor
             mesh.bindposes=poses;
             if (create) AssetDatabase.CreateAsset(mesh, path);
             else EditorUtility.SetDirty(mesh);
-            var renderer=go.AddComponent<SkinnedMeshRenderer>();
-            renderer.sharedMesh=mesh; renderer.sharedMaterial=suitMaterial; renderer.bones=bones; renderer.rootBone=bones[0];
-            renderer.localBounds=new Bounds(Vector3.zero, new Vector3(2,2.6f,2));
-            renderer.updateWhenOffscreen=false;
-            return renderer;
+            return mesh;
         }
 
         private static AnimatorController BuildController(AnimationClip[] clips, bool preview)

@@ -133,6 +133,9 @@ namespace EchoSound
             if (phase == Phase.Swallow) feed = progress;
             else if (phase != Phase.Recover) feed = 0f;
             gel.Morph(dt, phase == Phase.Reveal ? 1f : Mathf.Max(windup, reach));
+            // The gel is only a visual: off screen, skip the wall queries and the mesh rebuild.
+            // A strike or hold keeps it updating, because the diver reads Mouth and Throat.
+            if (!skin.isVisible && !lunging && !held && phase != Phase.Windup) return;
             int contacts = brain.GetContactPlanes(walls, reach > .01f ? (anchored ? 6.6f : 3.6f) : 2.65f);
             RenderPose(Time.time, contacts);
         }

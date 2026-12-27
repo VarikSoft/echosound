@@ -126,9 +126,12 @@ namespace EchoSound.Editor.Tests
                         CheckGrounding(room, scene.GetPhysicsScene());
                     var movers = instance.GetComponentsInChildren<SignalMover>();
                     var locks = instance.GetComponentsInChildren<DoorLock>();
+                    // Some mechanisms close a passage when switched on, such as the mutual gate's barrier,
+                    // so a door or marker reached with the mechanisms at rest counts as reachable.
+                    var reachedAtRest = new HashSet<Component>();
                     if (movers.Length > 0 || locks.Length > 0)
                     {
-                        CheckWalkways(room, scene.GetPhysicsScene(), beforeUnlock: true);
+                        CheckWalkways(room, scene.GetPhysicsScene(), beforeUnlock: true, reachedHere: reachedAtRest);
                         // Pose the preview clone at the end of the mechanisms' travel.
                         // Edit mode doesn't run the animation or the signal graph.
                         foreach (var mover in movers)
@@ -147,7 +150,7 @@ namespace EchoSound.Editor.Tests
                         }
                         Physics.SyncTransforms();
                     }
-                    CheckWalkways(room, scene.GetPhysicsScene());
+                    CheckWalkways(room, scene.GetPhysicsScene(), alreadyReached: reachedAtRest);
                 }
                 finally
                 {
@@ -200,7 +203,8 @@ namespace EchoSound.Editor.Tests
             }
         }
 
-        private static void CheckWalkways(RoomTemplate room, PhysicsScene physics, bool beforeUnlock = false)
+        private static void CheckWalkways(RoomTemplate room, PhysicsScene physics, bool beforeUnlock = false,
+            ISet<Component> reachedHere = null, ISet<Component> alreadyReached = null)
         {
             if (room.displayName == "Bridge" || room.displayName == "PitWalkways" || room.displayName == "Zigzag" ||
                 room.displayName == "BrokenWalkways" || room.displayName == "ObservationGallery")
@@ -238,7 +242,8 @@ namespace EchoSound.Editor.Tests
                     // Interaction triggers neither block the player nor support them over a pit.
                     bool hasFloor = physics.Raycast(point + Vector3.up * 0.3f, Vector3.down, out _, 0.6f,
                         Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
-                    int obstacles = physics.OverlapCapsule(point + Vector3.up * 0.4f,
+                    // The capsule starts at the player's step height (0.25 m): low plates are climbed, not walls.
+                    int obstacles = physics.OverlapCapsule(point + Vector3.up * 0.55f,
                         point + Vector3.up * 1.45f, 0.3f, overlaps, Physics.AllLayers, QueryTriggerInteraction.Ignore);
                     walkable[x, z] = hasFloor && obstacles == 0;
                 }
@@ -268,20 +273,24 @@ namespace EchoSound.Editor.Tests
 
             foreach (RoomDoor door in room.GetComponentsInChildren<RoomDoor>())
             {
-                if (beforeUnlock && room.hasEntrance && door.side != room.entrance) continue;
                 Vector3 insideDoor = DoorLayout.Position(door.side, room.footprint - 1);
                 Vector2Int cell = ToGrid(insideDoor);
-                Require(reached[cell.x, cell.y], room.name + ": unreachable door " + door.side);
+                if (reached[cell.x, cell.y]) reachedHere?.Add(door);
+                if (beforeUnlock && room.hasEntrance && door.side != room.entrance) continue;
+                Require(reached[cell.x, cell.y] || alreadyReached != null && alreadyReached.Contains(door),
+                    room.name + ": unreachable door " + door.side);
             }
 
             // Planned interaction and encounter locations must also be accessible on foot.
             foreach (RoomMarker marker in room.GetComponentsInChildren<RoomMarker>())
             {
-                if (beforeUnlock && marker.kind == RoomMarkerKind.Reward) continue;
                 Vector2Int cell = ToGrid(marker.transform.position);
                 Require(cell.x >= 0 && cell.y >= 0 && cell.x < size && cell.y < size,
                     room.name + ": marker outside the room: " + marker.name);
-                Require(reached[cell.x, cell.y], room.name + ": unreachable marker: " + marker.name);
+                if (reached[cell.x, cell.y]) reachedHere?.Add(marker);
+                if (beforeUnlock && marker.kind == RoomMarkerKind.Reward) continue;
+                Require(reached[cell.x, cell.y] || alreadyReached != null && alreadyReached.Contains(marker),
+                    room.name + ": unreachable marker: " + marker.name);
             }
         }
 

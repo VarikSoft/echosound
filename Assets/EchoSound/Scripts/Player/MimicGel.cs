@@ -8,8 +8,10 @@ namespace EchoSound
     internal sealed class MimicGel
     {
         private const float Tau = 2f * PI;
-        private const int Sides = 96, Throat = 26, Back = 32, Pool = 14;
-        private const int Arms = 10, Segments = 32, ArmSides = 14;
+        // Rebuilt on the CPU every visible frame: keep the rings coarse. Rows stay as they are,
+        // because drips and contacts sample the mantle by row index.
+        private const int Sides = 64, Throat = 26, Back = 32, Pool = 14;
+        private const int Arms = 10, Segments = 24, ArmSides = 10;
         private const int Teeth = 38, ToothSegments = 7, Threads = 7, ThreadSegments = 14;
         private const int Drips = 11, DripSegments = 18;
         private const int EyeRows = 14, EyeSides = 48;

@@ -1,0 +1,46 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+  <Style src="HudConcept.uss" />
+  <ui:VisualElement name="screen" class="screen" picking-mode="Ignore">
+    <ui:VisualElement name="gauge" class="a" style="left: 40px; top: 30px; width: 380px; height: 380px;" />
+    <ui:VisualElement name="suit" class="a" style="left: 130px; top: 95px; width: 200px; height: 200px;">
+      <ui:VisualElement name="damage" class="a" style="left: 0; bottom: 0; width: 200px; height: 0; overflow: hidden;">
+        <ui:VisualElement class="a icon" style="left: 0; bottom: 0; width: 200px; height: 200px; background-image: url('Icons/person.png'); -unity-background-image-tint-color: rgba(210, 65, 47, 0.85);" />
+      </ui:VisualElement>
+      <ui:VisualElement class="a icon" style="left: 3px; top: 2px; width: 200px; height: 200px; background-image: url('Icons/person-outline.png'); -unity-background-image-tint-color: rgba(233, 238, 240, 0.45); rotate: 1deg;" />
+      <ui:VisualElement class="a icon" style="left: 0; top: 0; width: 200px; height: 200px; background-image: url('Icons/person-outline.png');" />
+    </ui:VisualElement>
+    <ui:Label name="noise-text" text="quiet" class="a echo" style="left: 150px; top: 372px; font-size: 22px;" />
+    <ui:Label name="weight" text="0 kg" class="a amber" style="left: 290px; top: 340px; font-size: 20px;" />
+    <ui:Label text="0" class="a echo" style="left: 80px; top: 345px; font-size: 15px; letter-spacing: 1px;" />
+    <ui:Label text="max" class="a echo" style="left: 340px; top: 320px; font-size: 15px; letter-spacing: 1px;" />
+
+    <ui:VisualElement class="a plate stripes" style="right: 110px; top: 60px; width: 470px; height: 92px; flex-direction: row; align-items: flex-end; padding: 14px 22px;">
+      <ui:Label text="груз:" style="font-size: 24px; margin-bottom: 8px;" />
+      <ui:Label name="cargo" text="40" style="font-size: 54px; margin-left: 16px; letter-spacing: 2px;" />
+      <ui:Label name="cargo-goal" text=" / 100" style="font-size: 24px; margin-bottom: 8px;" />
+    </ui:VisualElement>
+    <ui:Label name="deposit" text="+ 12" class="a plate value hide" style="right: 110px; top: 160px; font-size: 22px;" />
+    <ui:Label text="Карта : [M]&#10;Импульс : [ПКМ]" class="a" style="right: 110px; top: 210px; font-size: 22px; -unity-text-align: upper-right;" />
+
+    <ui:VisualElement name="ascent" class="a amber hide" style="left: 860px; top: 40px; width: 200px; border-width: 2px; border-color: rgb(232, 137, 43); padding: 6px 0; align-items: center;">
+      <ui:Label name="timer" text="01:15" style="font-size: 34px;" />
+      <ui:Label text="подъём" style="font-size: 15px;" />
+    </ui:VisualElement>
+
+    <ui:VisualElement name="aim" class="a" style="left: 955px; top: 535px; width: 10px; height: 10px; border-width: 1.5px; border-radius: 5px; border-color: rgb(233, 238, 240);" />
+    <ui:Label name="prompt" text="Открыть : [ЛКМ]" class="a hide" style="left: 0; width: 1920px; top: 585px; font-size: 26px; -unity-text-align: upper-center;" />
+    <ui:VisualElement name="finds" class="a" style="left: 0; top: 0; width: 1920px; height: 1080px;" picking-mode="Ignore" />
+
+    <ui:VisualElement name="crew-frame" class="a" style="left: 70px; top: 820px; width: 460px; height: 150px;" />
+    <ui:Label text="Alex вышел на связь." class="a blue" style="left: 100px; top: 845px; font-size: 24px;" />
+    <ui:Label text="Нажми [T] чтобы говорить." class="a blue" style="left: 100px; top: 882px; font-size: 24px; opacity: 0.7;" />
+    <ui:Label name="objective" text="цель : сдать груз в BIN 01" class="a" style="left: 100px; top: 1000px; font-size: 22px; opacity: 0.85;" />
+
+    <ui:VisualElement name="slots" class="a" style="left: 830px; top: 930px; width: 230px; height: 104px;">
+      <ui:VisualElement name="slot-hand" class="a icon hide" style="left: 18px; top: 18px; width: 66px; height: 66px; background-image: url('Icons/buoy.png'); -unity-background-image-tint-color: rgb(232, 137, 43);" />
+      <ui:VisualElement class="a icon" style="left: 152px; top: 30px; width: 40px; height: 40px; background-image: url('Icons/backpack.png'); -unity-background-image-tint-color: rgba(96, 104, 230, 0.35);" />
+    </ui:VisualElement>
+    <ui:VisualElement class="a icon" style="left: 1072px; top: 962px; width: 34px; height: 34px; background-image: url('Icons/radar-sweep.png'); -unity-background-image-tint-color: rgb(63, 199, 166);" />
+    <ui:Label name="decoys" text="приманки  3" class="a echo" style="left: 1116px; top: 965px; font-size: 24px;" />
+  </ui:VisualElement>
+</ui:UXML>

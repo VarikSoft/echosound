@@ -1,0 +1,241 @@
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.UIElements;
+
+namespace EchoSound.Prototype
+{
+    // Prototype only, not wired into the game. Renders a HUD layout into a texture and shows
+    // it on a curved visor in front of the camera, drawn by an overlay camera after the echo
+    // composite, so the HUD sits inside the helmet instead of on top of the screen.
+    public sealed class HudConcept : MonoBehaviour
+    {
+        public const int Layer = 31;
+        private const int Width = 1920, Height = 1080;
+
+        [Range(0, 1)] public float noise = .06f, stamina = 1, damage;
+        public int cargo = 40, cargoGoal = 100, deposit, decoys = 3;
+        public float weight;
+        public bool carrying, ascent, prompt;
+        public string timer = "01:15";
+        public readonly List<(Vector3 position, string name, int price)> finds = new();
+
+        private Camera eye, overlay;
+        private RenderTexture texture;
+        private VisualElement root, gauge, damageFill, findLayer;
+        private Transform visor;
+        private Quaternion lagged;
+
+        public void Attach(Camera target)
+        {
+            eye = target;
+            eye.cullingMask &= ~(1 << Layer);
+            texture = new RenderTexture(Width, Height, 0, RenderTextureFormat.ARGB32) { name = "HUD concept" };
+
+            var settings = ScriptableObject.CreateInstance<PanelSettings>();
+            settings.themeStyleSheet = Resources.Load<ThemeStyleSheet>("HudConcept/Theme");
+            settings.targetTexture = texture;
+            settings.scaleMode = PanelScaleMode.ConstantPixelSize;
+            settings.clearColor = true;
+            settings.colorClearValue = Color.clear;
+            var document = gameObject.AddComponent<UIDocument>();
+            document.panelSettings = settings;
+            document.visualTreeAsset = Resources.Load<VisualTreeAsset>("HudConcept/HudConcept");
+            root = document.rootVisualElement;
+            gauge = root.Q("gauge");
+            gauge.generateVisualContent += DrawGauge;
+            root.Q("crew-frame").generateVisualContent += c => DashedCorners(c, new Color(.38f, .41f, .9f));
+            root.Q("slots").generateVisualContent += DrawSlots;
+            damageFill = root.Q("damage");
+            findLayer = root.Q("finds");
+
+            var holder = new GameObject("Visor camera");
+            holder.transform.SetParent(eye.transform, false);
+            overlay = holder.AddComponent<Camera>();
+            overlay.clearFlags = CameraClearFlags.Depth;
+            overlay.cullingMask = 1 << Layer;
+            overlay.fieldOfView = eye.fieldOfView;
+            overlay.nearClipPlane = .01f; overlay.farClipPlane = 4;
+            overlay.depth = eye.depth + 1;
+            overlay.targetTexture = eye.targetTexture;
+            overlay.enabled = eye.enabled;
+
+            visor = new GameObject("Visor glass").transform;
+            visor.gameObject.layer = Layer;
+            visor.SetParent(holder.transform, false);
+            visor.gameObject.AddComponent<MeshFilter>().sharedMesh = BuildGlass(eye.fieldOfView, eye.aspect);
+            var material = new Material(Shader.Find("Hidden/EchoSound/HudVisor")) { mainTexture = texture };
+            visor.gameObject.AddComponent<MeshRenderer>().sharedMaterial = material;
+            lagged = eye.transform.rotation;
+        }
+
+        // The layout fills the view at the centre; towards the rim the glass curves away from the
+        // eye, so the HUD shrinks and bends slightly there, like print on a helmet's visor.
+        private static Mesh BuildGlass(float fov, float aspect)
+        {
+            const int columns = 32, rows = 18;
+            const float distance = .6f, bend = .07f;
+            float halfH = Mathf.Tan(fov * .5f * Mathf.Deg2Rad) * distance, halfW = halfH * aspect;
+            var vertices = new List<Vector3>(); var uvs = new List<Vector2>(); var triangles = new List<int>();
+            for (int y = 0; y <= rows; y++)
+                for (int x = 0; x <= columns; x++)
+                {
+                    float u = x / (float)columns, v = y / (float)rows, px = u * 2 - 1, py = v * 2 - 1;
+                    vertices.Add(new Vector3(px * halfW, py * halfH, distance * (1 + bend * (px * px + .35f * py * py))));
+                    uvs.Add(new Vector2(u, v));
+                }
+            for (int y = 0; y < rows; y++)
+                for (int x = 0; x < columns; x++)
+                {
+                    int i = y * (columns + 1) + x;
+                    triangles.AddRange(new[] { i, i + columns + 1, i + 1, i + 1, i + columns + 1, i + columns + 2 });
+                }
+            var mesh = new Mesh { name = "Visor glass" };
+            mesh.SetVertices(vertices); mesh.SetUVs(0, uvs); mesh.SetTriangles(triangles, 0);
+            return mesh;
+        }
+
+        private void LateUpdate()
+        {
+            if (root == null) return;
+            // The visor trails the head by a few degrees when turning and settles back.
+            lagged = Quaternion.Slerp(lagged, eye.transform.rotation, 1 - Mathf.Exp(-Time.unscaledDeltaTime * 14));
+            visor.localRotation = Quaternion.Inverse(eye.transform.rotation) * lagged * Quaternion.Euler(0, 0, -1.2f);
+            Refresh();
+        }
+
+        public void Refresh()
+        {
+            gauge.MarkDirtyRepaint();
+            bool loud = noise > .7f;
+            var noiseText = root.Q<Label>("noise-text");
+            noiseText.text = loud ? "loud" : noise > .15f ? "active" : "quiet";
+            noiseText.style.color = loud ? new Color(.91f, .93f, .94f) : new Color(.25f, .78f, .65f);
+            root.Q<Label>("weight").text = $"{weight:0} kg";
+            damageFill.style.height = Length.Percent(damage * 100);
+            root.Q<Label>("cargo").text = cargo.ToString();
+            root.Q<Label>("cargo-goal").text = $" / {cargoGoal}";
+            Show("deposit", deposit > 0); root.Q<Label>("deposit").text = $"+ {deposit}";
+            Show("ascent", ascent); root.Q<Label>("timer").text = timer;
+            Show("prompt", prompt);
+            Show("slot-hand", carrying);
+            root.Q<Label>("decoys").text = $"приманки  {decoys}";
+            PlaceFinds();
+        }
+
+        private void Show(string name, bool visible) => root.Q(name).EnableInClassList("hide", !visible);
+
+        private void PlaceFinds()
+        {
+            findLayer.Clear();
+            foreach (var (position, name, price) in finds)
+            {
+                Vector3 p = eye.WorldToViewportPoint(position);
+                if (p.z <= 0) continue;
+                float x = p.x * Width, y = (1 - p.y) * Height;
+                float scale = Mathf.Clamp(6f / p.z, .55f, 1.2f);
+                var rings = new VisualElement { pickingMode = PickingMode.Ignore };
+                rings.AddToClassList("a");
+                rings.style.left = x - 100; rings.style.top = y - 100; rings.style.width = 200; rings.style.height = 200;
+                rings.generateVisualContent += c => Rings(c, scale);
+                findLayer.Add(rings);
+                findLayer.Add(Plate(name, x + 42 * scale + 8, y - 30, 330, false));
+                findLayer.Add(Plate("цена: " + price, x + 42 * scale + 8, y + 8, 240, true));
+            }
+        }
+
+        private static Label Plate(string text, float left, float top, float width, bool value)
+        {
+            var label = new Label(text);
+            label.AddToClassList("a"); label.AddToClassList("plate");
+            if (value) label.AddToClassList("value"); else label.style.fontSize = 26;
+            label.style.left = left; label.style.top = top; label.style.width = width;
+            return label;
+        }
+
+        private static readonly Color Echo = new(.25f, .78f, .65f), Amber = new(.91f, .54f, .17f), Paper = new(.91f, .93f, .94f);
+
+        private void DrawGauge(MeshGenerationContext context)
+        {
+            var paint = context.painter2D;
+            var centre = new Vector2(190, 190);
+            Arc(paint, centre, 168, noise, noise > .7f ? Paper : new Color(Echo.r, Echo.g, Echo.b, .85f), 2.5f, 24, 5);
+            Arc(paint, centre, 146, stamina, Amber, 5, 8, 9);
+        }
+
+        // Gap at the bottom: the arc runs clockwise from lower left, over the top, to lower right.
+        private static void Arc(Painter2D paint, Vector2 centre, float radius, float fill, Color color, float width, int ticks, float tick)
+        {
+            const float start = 135, span = 270;
+            float end = start + span * Mathf.Max(fill, .001f);
+            paint.strokeColor = color; paint.lineWidth = width; paint.lineCap = LineCap.Butt;
+            paint.BeginPath(); paint.Arc(centre, radius, start, end); paint.Stroke();
+            paint.lineWidth = 2;
+            for (int i = 0; i <= ticks; i++)
+            {
+                float angle = start + span * i / ticks;
+                if (angle > end + .1f) break;
+                var dir = new Vector2(Mathf.Cos(angle * Mathf.Deg2Rad), Mathf.Sin(angle * Mathf.Deg2Rad));
+                paint.BeginPath(); paint.MoveTo(centre + dir * (radius - tick)); paint.LineTo(centre + dir * (radius + tick)); paint.Stroke();
+            }
+        }
+
+        private static void Rings(MeshGenerationContext context, float scale)
+        {
+            var paint = context.painter2D;
+            var centre = new Vector2(100, 100);
+            float[] radii = { 40, 62, 86 }, widths = { 2, 1.5f, 1 }, alphas = { 1, .6f, .35f };
+            for (int i = 0; i < 3; i++)
+            {
+                paint.strokeColor = new Color(Echo.r, Echo.g, Echo.b, alphas[i]); paint.lineWidth = widths[i];
+                paint.BeginPath(); paint.Arc(centre, radii[i] * scale, 0, 360); paint.Stroke();
+            }
+        }
+
+        private void DrawSlots(MeshGenerationContext context)
+        {
+            var blue = new Color(.38f, .41f, .9f);
+            DashedRect(context.painter2D, new Rect(3, 3, 96, 96), blue);
+            DashedRect(context.painter2D, new Rect(123, 3, 96, 96), blue);
+        }
+
+        // Dash, gap, dot, gap: the broken line of a cheap display.
+        private static void DashedLine(Painter2D paint, Vector2 a, Vector2 b)
+        {
+            float length = Vector2.Distance(a, b), t = 0;
+            Vector2 dir = (b - a) / length;
+            float[] pattern = { 12, 6, 3, 6 };
+            for (int i = 0; t < length; i++)
+            {
+                float step = pattern[i % 4];
+                if (i % 2 == 0) { paint.BeginPath(); paint.MoveTo(a + dir * t); paint.LineTo(a + dir * Mathf.Min(t + step, length)); paint.Stroke(); }
+                t += step;
+            }
+        }
+
+        private static void DashedRect(Painter2D paint, Rect r, Color color)
+        {
+            paint.strokeColor = color; paint.lineWidth = 3;
+            DashedLine(paint, new Vector2(r.xMin, r.yMin), new Vector2(r.xMax, r.yMin));
+            DashedLine(paint, new Vector2(r.xMax, r.yMin), new Vector2(r.xMax, r.yMax));
+            DashedLine(paint, new Vector2(r.xMax, r.yMax), new Vector2(r.xMin, r.yMax));
+            DashedLine(paint, new Vector2(r.xMin, r.yMax), new Vector2(r.xMin, r.yMin));
+        }
+
+        private static void DashedCorners(MeshGenerationContext context, Color color)
+        {
+            var paint = context.painter2D; var r = context.visualElement.contentRect;
+            paint.strokeColor = color; paint.lineWidth = 3;
+            const float arm = 40, drop = 28;
+            DashedLine(paint, new Vector2(2, drop), new Vector2(2, 2)); DashedLine(paint, new Vector2(2, 2), new Vector2(arm, 2));
+            DashedLine(paint, new Vector2(r.width - arm, 2), new Vector2(r.width - 2, 2)); DashedLine(paint, new Vector2(r.width - 2, 2), new Vector2(r.width - 2, drop));
+            DashedLine(paint, new Vector2(2, r.height - drop), new Vector2(2, r.height - 2)); DashedLine(paint, new Vector2(2, r.height - 2), new Vector2(arm, r.height - 2));
+            DashedLine(paint, new Vector2(r.width - arm, r.height - 2), new Vector2(r.width - 2, r.height - 2)); DashedLine(paint, new Vector2(r.width - 2, r.height - 2), new Vector2(r.width - 2, r.height - drop));
+        }
+
+        private void OnDestroy()
+        {
+            if (texture != null) texture.Release();
+            if (overlay != null) Destroy(overlay.gameObject);
+        }
+    }
+}

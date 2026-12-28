@@ -36,6 +36,11 @@ namespace EchoSound.UI
         private float flash, deathTimer;
         private bool dead;
         private int lastCount = -1, lastLimit = -1;
+        private VisorHUD visor;
+        private float noisePeak;
+
+        /// <summary>The in-helmet instruments, created with the HUD for the local diver.</summary>
+        public VisorHUD Visor => visor;
 
         private void OnEnable()
         {
@@ -66,6 +71,9 @@ namespace EchoSound.UI
                 decoys.Q("right-click").EnableInClassList("hidden", !decoyThrower.allowRightClick);
             }
             prompts = new PlayerPrompts(root, gameObject);
+            var view = GetComponent<FirstPersonPlayer>() is { view: { } camera } ? camera : GetComponentInChildren<Camera>();
+            if (!visor && view) visor = VisorHUD.Create(view, transform);
+            if (visor && decoyThrower != null) visor.SetDecoyKeys(decoyThrower.throwKey, decoyThrower.allowRightClick);
             suit = GetComponentInChildren<ExplorerAvatar>();
             var scope = hud.Q("sound-monitor");
             scope.EnableInClassList("hidden", !suit);
@@ -93,6 +101,7 @@ namespace EchoSound.UI
             SoundBus.OnSoundEmitted -= TrackSound;
             live?.AddToClassList("hidden");
             death?.AddToClassList("hidden");
+            if (visor) visor.Show(false);
         }
 
         // A short history of outgoing suit noise. Reflections, other crew and decoys
@@ -126,6 +135,7 @@ namespace EchoSound.UI
                 trace[i].style.backgroundColor = Color.Lerp(new Color(.37f,.48f,.47f), tint, Mathf.Clamp01(value * 3));
                 if (i >= trace.Length - 8) peak = Mathf.Max(peak, value);
             }
+            noisePeak = peak;
             traceIcon.style.unityBackgroundImageTintColor = tint;
             soundLevel.text = peak > .7f ? "LOUD" : peak > .01f ? "ACTIVE" : "QUIET";
             soundLevel.style.color = peak > .7f ? new Color(1f, .68f, .29f) : Color.Lerp(Color.gray, Color.white, .4f);
@@ -136,6 +146,7 @@ namespace EchoSound.UI
         private void LateUpdate()
         {
             bool died = !MissionOwnsDefeat && health != null && !health.IsAlive;
+            if (visor) visor.Show(showHUD && !died && Time.timeScale > 0f);
             live.EnableInClassList("hidden", died || Time.timeScale <= 0f);
             death.EnableInClassList("hidden", !died);
             if (died)
@@ -164,6 +175,14 @@ namespace EchoSound.UI
             if (!showHUD) return;
 
             RefreshTrace();
+            if (visor)
+            {
+                visor.noise = noisePeak;
+                visor.damage = health != null ? 1f - health.HealthPercent : 0f;
+                visor.stamina = stamina != null ? stamina.StaminaPercent : 1f;
+                visor.decoys = decoyThrower != null ? decoyThrower.CurrentDecoys : 0;
+                RefreshVoice();
+            }
             if (health != null)
                 hp.Set(health.CurrentHealth, health.MaxHealth, health.HealthPercent, health.HealthPercent <= .25f);
             if (stamina != null)
@@ -178,6 +197,29 @@ namespace EchoSound.UI
                 lastLimit = decoyThrower.MaxDecoys;
                 count.text = $"{lastCount} / {lastLimit}";
             }
+        }
+
+        private PushToTalkVoice voice;
+
+        private void RefreshVoice()
+        {
+            if (voice == null) TryGetComponent(out voice);
+            bool visible = voice != null && voice.isActiveAndEnabled && voice.showIndicator;
+            if (!visible) { visor.SetVoice("", KeyCode.V, false); return; }
+            string state = voice.State switch
+            {
+                PushToTalkVoice.CaptureState.Starting => "Связь: подключение",
+                PushToTalkVoice.CaptureState.Listening => "Связь: слушаю",
+                PushToTalkVoice.CaptureState.Speaking => "Связь: в эфире",
+                PushToTalkVoice.CaptureState.Unavailable => "Микрофон недоступен",
+                _ => "Связь: тишина"
+            };
+            visor.SetVoice(state, voice.talkKey, true);
+        }
+
+        private void OnDestroy()
+        {
+            if (visor) Destroy(visor.gameObject);
         }
 
         private sealed class Gauge

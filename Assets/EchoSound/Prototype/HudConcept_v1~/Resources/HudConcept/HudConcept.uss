@@ -1,0 +1,12 @@
+/* Prototype visor HUD: flat translucent plates, thin lines, wide letter spacing. */
+.screen { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px;
+    -unity-font: url("Jura.ttf"); color: rgb(233, 238, 240); letter-spacing: 4px; }
+.a { position: absolute; }
+.hide { display: none; }
+.echo { color: rgb(63, 199, 166); }
+.amber { color: rgb(232, 137, 43); }
+.blue { color: rgb(96, 104, 230); }
+.plate { background-color: rgba(38, 150, 122, 0.72); color: rgba(190, 255, 235, 0.8); padding: 4px 12px; }
+.plate.value { background-color: rgba(30, 120, 98, 0.62); font-size: 17px; }
+.stripes { background-image: url("stripes.png"); background-repeat: repeat; background-size: 4px 6px; }
+.icon { -unity-background-scale-mode: scale-to-fit; }

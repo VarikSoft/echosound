@@ -14,6 +14,7 @@ namespace EchoSound.Testing
         private float hideToastAt;
         private int lastRevision, lastSecond;
         private bool hasLift;
+        private EchoSound.UI.VisorHUD Visor => player.TryGetComponent<EchoSound.UI.PlayerStatsHUD>(out var stats) ? stats.Visor : null;
 
         public ExtractionView(FirstPersonPlayer player, System.Action again, System.Action menu)
         {
@@ -115,6 +116,13 @@ namespace EchoSound.Testing
                 mapStatus.text = $"BIN 01   {amount.text}" + (carrying ? $"    +{run.Carried} cr carried" : "") +
                     (returning ? $"    {clock.text}" : "");
                 mapStatus.EnableInClassList("urgent", critical);
+                var visor = Visor;
+                if (visor)
+                    visor.SetRun(run.Cargo, run.Quota, run.LoadKg, run.Hand >= 0, run.Back >= 0, run.HasPack,
+                        returning ? clock.text : null,
+                        carrying ? "сдать груз в BIN 01" :
+                        run.QuotaMet ? (hasLift ? "сесть в лифт в 01" : "вернуться в 01") :
+                        returning ? "найти груз и сдать в 01" : "найти груз по звону");
                 if (run.ContractRoom >= 0)
                 {
                     contractTitle.text = $"DEEP RECOVERY   /   +{run.ContractBonus} cr";
@@ -166,6 +174,7 @@ namespace EchoSound.Testing
         public void Finish(ExtractionRun run, bool training = false, int unlockedSector = 0, bool expeditionCompleted = false)
         {
             bool success = run.Status == Phase.Extracted;
+            if (Visor) Visor.EndRun();
             summary.EnableInClassList("failure", !success);
             summary.Q<Label>("report-title").text = run.Status switch
             {

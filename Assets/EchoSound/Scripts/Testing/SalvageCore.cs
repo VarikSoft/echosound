@@ -5,7 +5,7 @@ using UnityEngine;
 
 namespace EchoSound.Testing
 {
-    public sealed class SalvageCore : Interactable
+    public sealed class SalvageCore : Interactable, EchoSound.UI.IVisorFind
     {
         public SalvageCatalog catalog;
         private static readonly InteractionAction[] actions = { InteractionAction.Take };
@@ -23,6 +23,11 @@ namespace EchoSound.Testing
         public override string State => mission && mission.Run.IsLocked(room) ? lockedDescription :
             mission && mission.Run.Full ? fullDescription : price;
         public override IReadOnlyList<InteractionAction> Actions => actions;
+        public int Value => mission ? mission.Run.ValueOf(room) : 0;
+        public Transform Root => transform;
+
+        protected override void OnEnable() { base.OnEnable(); EchoSound.UI.VisorHUD.Finds.Add(this); }
+        protected override void OnDisable() { base.OnDisable(); EchoSound.UI.VisorHUD.Finds.Remove(this); }
         public float HalfHeight { get; private set; }
         public Vector3 Centre => transform.position + Vector3.up * HalfHeight;
 

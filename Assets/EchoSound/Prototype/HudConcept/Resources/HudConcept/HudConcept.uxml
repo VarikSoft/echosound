@@ -1,0 +1,55 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+  <Style src="HudConcept.uss" />
+  <ui:VisualElement name="screen" class="screen" picking-mode="Ignore">
+    <!-- Upper left: suit and stamina as large numbers, sonar under them. -->
+    <ui:VisualElement class="a" style="left: 70px; top: 40px; rotate: -2deg;">
+      <ui:VisualElement style="flex-direction: row; align-items: flex-end;">
+        <ui:Label text="+" class="red" style="font-size: 78px; margin-right: 6px;" />
+        <ui:Label name="hp" text="100" class="red" style="font-size: 92px;" />
+        <ui:Label name="hp-max" text="/100" class="red" style="font-size: 34px; margin-bottom: 52px; opacity: .8;" />
+      </ui:VisualElement>
+      <ui:VisualElement style="flex-direction: row; align-items: flex-end; margin-top: -26px;">
+        <ui:VisualElement name="bolt" style="width: 52px; height: 74px; margin-right: 12px; margin-bottom: 14px;" />
+        <ui:Label name="stamina" text="40" class="amber" style="font-size: 82px;" />
+        <ui:Label name="stamina-max" text="/40" class="amber" style="font-size: 32px; margin-bottom: 44px; opacity: .8;" />
+      </ui:VisualElement>
+    </ui:VisualElement>
+    <ui:VisualElement name="sonar" class="a" style="left: 70px; top: 300px; width: 220px; height: 220px; rotate: -2deg;" />
+    <ui:Label name="noise-text" text="quiet" class="a echo" style="left: 300px; top: 470px; font-size: 24px;" />
+
+    <!-- Upper right: cargo against the quota, bins filled under it. -->
+    <ui:VisualElement class="a" style="right: 80px; top: 50px; flex-direction: row; align-items: flex-end; rotate: 1.5deg;">
+      <ui:Label name="cargo" text="40" class="echo" style="font-size: 76px;" />
+      <ui:Label text="cr" class="echo" style="font-size: 30px; margin-bottom: 14px; margin-right: 18px;" />
+      <ui:Label text="/" class="echo" style="font-size: 92px; opacity: .55; margin-right: 18px;" />
+      <ui:VisualElement>
+        <ui:Label name="cargo-goal" text="100" class="echo" style="font-size: 76px;" />
+        <ui:VisualElement style="height: 4px; background-color: rgb(80, 235, 196); margin-top: -10px;" />
+      </ui:VisualElement>
+    </ui:VisualElement>
+    <ui:Label name="deposit" text="+12" class="a echo hide" style="right: 300px; top: 150px; font-size: 40px;" />
+    <ui:Label name="bins" text="0 / 1" class="a amber" style="right: 80px; top: 170px; font-size: 76px; rotate: 1.5deg;" />
+    <ui:Label text="Карта : [M]&#10;Импульс : [ПКМ]" class="a" style="right: 84px; top: 290px; font-size: 22px; -unity-text-align: upper-right; opacity: .75;" />
+
+    <ui:VisualElement name="ascent" class="a amber hide" style="left: 0; width: 1920px; top: 40px; align-items: center;">
+      <ui:Label name="timer" text="01:15" style="font-size: 80px;" />
+      <ui:Label text="подъём" style="font-size: 26px; margin-top: -10px;" />
+    </ui:VisualElement>
+
+    <ui:VisualElement name="aim" class="a" style="left: 955px; top: 535px; width: 10px; height: 10px; border-width: 1.5px; border-radius: 5px; border-color: rgb(233, 238, 240);" />
+    <ui:Label name="prompt" text="Открыть : [ЛКМ]" class="a hide" style="left: 0; width: 1920px; top: 580px; font-size: 32px; -unity-text-align: upper-center;" />
+    <ui:VisualElement name="finds" class="a" style="left: 0; top: 0; width: 1920px; height: 1080px;" picking-mode="Ignore" />
+
+    <!-- Lower left: crew and objective. -->
+    <ui:Label text="Alex вышел на связь." class="a blue" style="left: 70px; top: 900px; font-size: 24px; opacity: .8;" />
+    <ui:Label name="objective" text="ЦЕЛЬ &gt; сдать груз в BIN 01" class="a" style="left: 70px; top: 960px; font-size: 34px; rotate: -1deg;" />
+
+    <!-- Bottom centre: numbered slots, weight and decoys beside them. -->
+    <ui:VisualElement class="a" style="left: 820px; top: 960px; flex-direction: row;">
+      <ui:VisualElement class="slot"><ui:VisualElement name="slot-hand" class="slot-icon hide" style="background-image: url('Icons/buoy.png');" /><ui:Label text="1" class="slot-number" /></ui:VisualElement>
+      <ui:VisualElement class="slot"><ui:Label text="2" class="slot-number" /></ui:VisualElement>
+    </ui:VisualElement>
+    <ui:Label name="weight" text="0 kg" class="a amber" style="left: 1060px; top: 990px; font-size: 26px;" />
+    <ui:Label name="decoys" text="приманки 3" class="a echo" style="left: 1060px; top: 952px; font-size: 26px;" />
+  </ui:VisualElement>
+</ui:UXML>

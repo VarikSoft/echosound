@@ -3,86 +3,103 @@
     <ui:Template name="Settings" src="Settings.uxml" />
     <ui:Template name="Confirm" src="Confirm.uxml" />
     <Style src="Common.uss" />
+    <Style src="Stations.uss" />
     <Style src="MainMenu.uss" />
-    <ui:VisualElement class="echo screen menu">
-        <ui:VisualElement name="home" class="layer">
-            <ui:VisualElement class="mast row">
-                <ui:VisualElement class="hatch" />
-                <ui:Label text="DEEP SEA SALVAGE" class="mono" />
-                <ui:VisualElement class="baseline" />
-                <ui:VisualElement class="core-symbol" />
-                <ui:Label text="SALVAGE BANK" class="mono" />
-                <ui:Label name="balance" text="0 cr" class="mono" />
-            </ui:VisualElement>
-            <ui:VisualElement class="menu-body">
-                <ui:VisualElement class="wordmark" />
-                <ui:VisualElement class="row destination">
-                    <ui:Label name="sector-code" text="B1" class="mono badge" />
-                    <ui:Label name="sector-name" text="Surface Access" />
-                    <ui:VisualElement class="divider" />
-                    <ui:Label name="sector-depth" text="-10 m" class="mono" />
-                    <ui:Label name="sector-risk" text="Easy" class="mono risk" />
-                </ui:VisualElement>
-                <ui:Button name="play" class="primary">
-                    <ui:Label text="ENTER DRY DOCK" />
-                    <ui:VisualElement class="icon arrow" />
-                </ui:Button>
-                <ui:Button name="lan" class="action">
-                    <ui:Label text="Co-op" />
-                </ui:Button>
-                <ui:Button name="map" class="action">
-                    <ui:VisualElement class="icon icon-map" />
-                    <ui:Label text="Sector chart" />
-                </ui:Button>
-                <ui:Button name="lab" class="action">
-                    <ui:VisualElement class="icon icon-lab" />
-                    <ui:Label text="Monster lab" />
-                </ui:Button>
-                <ui:Button name="settings" class="action">
-                    <ui:VisualElement class="icon icon-settings" />
-                    <ui:Label text="Settings" />
-                </ui:Button>
-                <ui:Button name="quit" class="action">
-                    <ui:VisualElement class="icon icon-exit" />
-                    <ui:Label text="Quit game" />
-                </ui:Button>
-            </ui:VisualElement>
-            <ui:VisualElement class="row headphones">
-                <ui:VisualElement class="icon icon-headphones" />
-                <ui:Label text="Headphones recommended" />
-            </ui:VisualElement>
-        </ui:VisualElement>
-        <ui:Instance template="BunkerMap" name="sectors" class="layer hidden" />
-        <ui:Instance template="Settings" name="options" class="layer hidden" />
-        <ui:Instance template="Confirm" name="confirm" class="layer hidden" />
-        <ui:VisualElement name="lan-page" class="layer shade centered hidden">
-            <ui:VisualElement class="sheet lan-sheet">
-                <ui:Label text="CREW CONNECTION" class="mono eyebrow" />
-                <ui:Label text="Co-op" class="display" />
-                <ui:VisualElement class="row lan-actions">
-                    <ui:Button name="steam-mode" class="secondary" text="Steam" />
-                    <ui:Button name="lan-mode" class="secondary" text="Local network" />
-                </ui:VisualElement>
-                <ui:TextField name="lan-name" label="Diver name" max-length="24" />
-                <ui:VisualElement name="lan-fields" class="hidden">
-                    <ui:TextField name="lan-address" label="Host address" text="127.0.0.1" max-length="128" />
-                    <ui:TextField name="lan-port" label="Port" text="7777" max-length="5" />
-                </ui:VisualElement>
-                <ui:VisualElement name="steam-fields">
-                    <ui:TextField name="steam-code" label="Steam lobby code" max-length="20" />
-                </ui:VisualElement>
-                <ui:Label name="lan-status" class="context lan-status" />
-                <ui:VisualElement class="row lan-actions">
-                    <ui:Button name="lan-host" class="primary" text="Host crew" />
-                    <ui:Button name="lan-join" class="secondary" text="Join crew" />
-                </ui:VisualElement>
-                <ui:Button name="lan-back" class="secondary" text="Back" />
-            </ui:VisualElement>
-        </ui:VisualElement>
-        <ui:VisualElement name="loading" class="layer shade centered hidden">
-            <ui:VisualElement class="signal" />
-            <ui:Label name="loading-title" text="Loading" class="display" />
-            <ui:VisualElement class="progress"><ui:VisualElement name="load-progress" class="fill" /></ui:VisualElement>
-        </ui:VisualElement>
-    </ui:VisualElement>
+<ui:VisualElement class="echo screen menu">
+<ui:VisualElement name="home" class="layer"><ui:VisualElement class="st"><ui:VisualElement class="a st-metal" style="left: 150px; top: 110px; width: 640px; height: 860px;"></ui:VisualElement>
+<ui:VisualElement class="a st-plate center" style="left: 200px; top: 150px; width: 540px; height: 150px;"><ui:Label text="ECHO SOUND" class="engraved" style="font-size: 64px; letter-spacing: 8px;" />
+<ui:Label text="deep sea salvage" class="engraved" style="font-size: 18px; opacity: 0.7;" />
+</ui:VisualElement>
+<ui:VisualElement class="a st-glass row" style="left: 200px; top: 330px; width: 540px; height: 84px; padding: 0 30px;"><ui:Label name="sector-code" text="B1" class="glow" style="font-size: 22px; margin-right: 14px;" />
+<ui:Label name="sector-name" text="Surface Access" class="glow" style="font-size: 20px; flex-grow: 1;" />
+<ui:Label name="sector-risk" text="Easy" class="glow-amber" style="font-size: 16px; margin-right: 14px;" />
+<ui:Label name="sector-depth" text="-10 m" class="glow-amber" style="font-size: 30px;" />
+</ui:VisualElement>
+<ui:Button name="play" text="ENTER DRY DOCK" class="a st-launch" style="left: 200px; top: 440px; width: 540px; height: 110px; font-size: 34px;" />
+<ui:Button name="lan" text="CO-OP" class="a st-key" style="left: 200px; top: 580px; width: 260px; padding: 0;" />
+<ui:Button name="map" text="SECTOR CHART" class="a st-key" style="left: 480px; top: 580px; width: 260px; padding: 0;" />
+<ui:Button name="lab" text="MONSTER LAB" class="a st-key" style="left: 200px; top: 664px; width: 260px; padding: 0;" />
+<ui:Button name="settings" text="SETTINGS" class="a st-key" style="left: 480px; top: 664px; width: 260px; padding: 0;" />
+<ui:Button name="quit" text="QUIT" class="a st-push amber" style="left: 200px; top: 760px;" />
+<ui:VisualElement class="a st-tag" style="left: 470px; top: 800px; width: 250px; height: 110px; rotate: 4deg; padding: 22px 20px;"><ui:Label text="headphones" class="ink" style="font-size: 22px;" />
+<ui:Label text="recommended" class="ink" style="font-size: 16px; opacity: 0.7;" />
+<ui:VisualElement class="a st-tape" style="left: 70px; top: -16px; width: 100px; height: 32px; rotate: -4deg;"></ui:VisualElement>
+</ui:VisualElement>
+<ui:VisualElement class="a st-glass row" style="left: 1450px; top: 110px; width: 330px; height: 84px; padding: 0 26px; justify-content: space-between;"><ui:Label text="BANK" class="glow" style="font-size: 20px;" />
+<ui:Label name="balance" text="0 cr" class="glow-amber" style="font-size: 34px;" />
+</ui:VisualElement>
+</ui:VisualElement>
+</ui:VisualElement>
+<ui:Instance template="BunkerMap" name="sectors" class="layer hidden" />
+<ui:Instance template="Settings" name="options" class="layer hidden" />
+<ui:Instance template="Confirm" name="confirm" class="layer hidden" />
+<ui:VisualElement name="lan-page" class="layer hidden"><ui:VisualElement class="full st-dim" picking-mode="Ignore"></ui:VisualElement>
+<ui:VisualElement class="st"><ui:VisualElement class="a st-metal" style="left: 420px; top: 90px; width: 1080px; height: 900px;"></ui:VisualElement>
+<ui:VisualElement class="a st-plate center" style="left: 480px; top: 136px; width: 520px; height: 92px;"><ui:Label text="CREW RADIO" class="engraved" style="font-size: 44px;" />
+</ui:VisualElement>
+<ui:VisualElement class="a row" style="left: 490px; top: 270px;"><ui:Button name="steam-mode" text="STEAM" class="switch" style="width: 260px;" />
+<ui:Button name="lan-mode" text="LOCAL NETWORK" class="switch" style="width: 320px;" />
+</ui:VisualElement>
+<ui:VisualElement class="a" style="left: 490px; top: 400px; width: 950px;"><ui:TextField style="margin-bottom: 14px;" name="lan-name" label="DIVER NAME" max-length="24" />
+<ui:VisualElement name="lan-fields" class="hidden"><ui:TextField name="lan-address" label="HOST ADDRESS" text="127.0.0.1" max-length="128" />
+<ui:TextField name="lan-port" label="PORT" text="7777" max-length="5" style="margin-top: 14px;" />
+</ui:VisualElement>
+<ui:VisualElement name="steam-fields" class=""><ui:TextField name="steam-code" label="LOBBY CODE" max-length="20" />
+</ui:VisualElement>
+</ui:VisualElement>
+<ui:Label name="lan-status" text="" class="a glow" style="left: 490px; top: 660px; width: 950px; font-size: 18px; white-space: normal;" />
+<ui:Button name="lan-host" text="HOST CREW" class="a st-push amber" style="left: 490px; top: 720px; width: 380px;" />
+<ui:Button name="lan-join" text="JOIN CREW" class="a st-push" style="left: 900px; top: 720px; width: 380px;" />
+<ui:Button name="lan-back" text="BACK" class="a st-key" style="left: 490px; top: 880px;" />
+</ui:VisualElement>
+</ui:VisualElement>
+<ui:VisualElement name="loading" class="layer hidden"><ui:VisualElement class="full st-black" picking-mode="Ignore"></ui:VisualElement>
+<ui:VisualElement class="st"><ui:VisualElement class="a st-glass center" style="left: 610px; top: 330px; width: 700px; height: 420px;"><ui:VisualElement class="row" style="height: 90px; align-items: center;"><ui:VisualElement class="bar" style="height: 4px;"></ui:VisualElement>
+<ui:VisualElement class="bar" style="height: 5px;"></ui:VisualElement>
+<ui:VisualElement class="bar" style="height: 4px;"></ui:VisualElement>
+<ui:VisualElement class="bar" style="height: 4px;"></ui:VisualElement>
+<ui:VisualElement class="bar" style="height: 6px;"></ui:VisualElement>
+<ui:VisualElement class="bar" style="height: 7px;"></ui:VisualElement>
+<ui:VisualElement class="bar" style="height: 5px;"></ui:VisualElement>
+<ui:VisualElement class="bar" style="height: 6px;"></ui:VisualElement>
+<ui:VisualElement class="bar" style="height: 10px;"></ui:VisualElement>
+<ui:VisualElement class="bar" style="height: 11px;"></ui:VisualElement>
+<ui:VisualElement class="bar" style="height: 6px;"></ui:VisualElement>
+<ui:VisualElement class="bar" style="height: 10px;"></ui:VisualElement>
+<ui:VisualElement class="bar" style="height: 18px;"></ui:VisualElement>
+<ui:VisualElement class="bar" style="height: 18px;"></ui:VisualElement>
+<ui:VisualElement class="bar" style="height: 6px;"></ui:VisualElement>
+<ui:VisualElement class="bar" style="height: 20px;"></ui:VisualElement>
+<ui:VisualElement class="bar" style="height: 36px;"></ui:VisualElement>
+<ui:VisualElement class="bar" style="height: 33px;"></ui:VisualElement>
+<ui:VisualElement class="bar" style="height: 5px;"></ui:VisualElement>
+<ui:VisualElement class="bar" style="height: 43px;"></ui:VisualElement>
+<ui:VisualElement class="bar" style="height: 73px;"></ui:VisualElement>
+<ui:VisualElement class="bar" style="height: 43px;"></ui:VisualElement>
+<ui:VisualElement class="bar" style="height: 5px;"></ui:VisualElement>
+<ui:VisualElement class="bar" style="height: 33px;"></ui:VisualElement>
+<ui:VisualElement class="bar" style="height: 36px;"></ui:VisualElement>
+<ui:VisualElement class="bar" style="height: 20px;"></ui:VisualElement>
+<ui:VisualElement class="bar" style="height: 6px;"></ui:VisualElement>
+<ui:VisualElement class="bar" style="height: 18px;"></ui:VisualElement>
+<ui:VisualElement class="bar" style="height: 18px;"></ui:VisualElement>
+<ui:VisualElement class="bar" style="height: 10px;"></ui:VisualElement>
+<ui:VisualElement class="bar" style="height: 6px;"></ui:VisualElement>
+<ui:VisualElement class="bar" style="height: 11px;"></ui:VisualElement>
+<ui:VisualElement class="bar" style="height: 10px;"></ui:VisualElement>
+<ui:VisualElement class="bar" style="height: 6px;"></ui:VisualElement>
+<ui:VisualElement class="bar" style="height: 5px;"></ui:VisualElement>
+<ui:VisualElement class="bar" style="height: 7px;"></ui:VisualElement>
+<ui:VisualElement class="bar" style="height: 6px;"></ui:VisualElement>
+<ui:VisualElement class="bar" style="height: 4px;"></ui:VisualElement>
+<ui:VisualElement class="bar" style="height: 4px;"></ui:VisualElement>
+<ui:VisualElement class="bar" style="height: 5px;"></ui:VisualElement>
+</ui:VisualElement>
+<ui:Label name="loading-title" text="Loading" class="glow" style="font-size: 44px; margin-top: 20px; letter-spacing: 10px;" />
+<ui:VisualElement class="slot" style="width: 520px; height: 18px; margin-top: 26px;"><ui:VisualElement name="load-progress" class="" style="width: 0%;"></ui:VisualElement>
+</ui:VisualElement>
+</ui:VisualElement>
+</ui:VisualElement>
+</ui:VisualElement>
+</ui:VisualElement>
 </ui:UXML>

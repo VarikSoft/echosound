@@ -1,12 +1,14 @@
 <ui:UXML xmlns:ui="UnityEngine.UIElements" editor-extension-mode="False">
     <Style src="Common.uss" />
+    <Style src="Stations.uss" />
     <Style src="HUD.uss" />
-    <ui:VisualElement class="echo screen record">
-        <ui:VisualElement class="sheet">
-            <ui:Label text="FIELD RECORD" class="mono eyebrow" />
-            <ui:Label name="record-title" text="Maintenance log" />
-            <ui:Label name="entry" text="Record text" />
-            <ui:Label text="Interact again or step away to close" class="context" />
-        </ui:VisualElement>
-    </ui:VisualElement>
+<ui:VisualElement class="echo screen">
+<ui:VisualElement class="st"><ui:VisualElement class="a st-tag" style="left: 1180px; top: 300px; width: 560px; height: 480px; rotate: 2.5deg; padding: 50px 46px;"><ui:Label text="FIELD RECORD" class="stamp" style="font-size: 18px; align-self: flex-start; rotate: -4deg;" />
+<ui:Label name="record-title" text="Maintenance log" class="ink" style="font-size: 36px; margin-top: 26px; white-space: normal;" />
+<ui:Label name="entry" text="Record text" class="ink" style="font-size: 22px; margin-top: 18px; white-space: normal;" />
+<ui:VisualElement class="a st-tape" style="left: 200px; top: -16px; width: 140px; height: 32px; rotate: -3deg;"></ui:VisualElement>
+</ui:VisualElement>
+<ui:Label text="interact again or step away" class="a painted" style="left: 1230px; top: 820px; font-size: 18px; opacity: 0.8;" />
+</ui:VisualElement>
+</ui:VisualElement>
 </ui:UXML>

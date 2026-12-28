@@ -1,37 +1,32 @@
 <ui:UXML xmlns:ui="UnityEngine.UIElements" editor-extension-mode="False">
     <Style src="Common.uss" />
+    <Style src="Stations.uss" />
     <Style src="Settings.uss" />
-    <ui:VisualElement class="echo screen submenu">
-        <ui:VisualElement class="sheet">
-            <ui:VisualElement class="row"><ui:VisualElement class="hatch" /><ui:Label text="PREFERENCES" class="mono eyebrow" /><ui:VisualElement class="baseline" /></ui:VisualElement>
-            <ui:Label text="Settings" class="display" />
-            <ui:VisualElement class="row setting">
-                <ui:Slider fill="true" name="master" label="Master volume" low-value="0" high-value="1" value="1" page-size="0.05" />
-                <ui:Label name="master-value" text="100%" class="mono value" />
-            </ui:VisualElement>
-            <ui:VisualElement class="row setting">
-                <ui:Slider fill="true" name="effects" label="Sound effects" low-value="0" high-value="1" value="1" page-size="0.05" />
-                <ui:Label name="effects-value" text="100%" class="mono value" />
-            </ui:VisualElement>
-            <ui:VisualElement class="row setting">
-                <ui:Slider fill="true" name="voice" label="Voice" low-value="0" high-value="1" value="1" page-size="0.05" />
-                <ui:Label name="voice-value" text="100%" class="mono value" />
-            </ui:VisualElement>
-            <ui:VisualElement class="row setting">
-                <ui:DropdownField name="microphone" label="Microphone input" />
-            </ui:VisualElement>
-            <ui:VisualElement class="row setting">
-                <ui:Slider fill="true" name="ambience" label="Ambience" low-value="0" high-value="1" value="1" page-size="0.05" />
-                <ui:Label name="ambience-value" text="100%" class="mono value" />
-            </ui:VisualElement>
-            <ui:VisualElement class="row setting mouse">
-                <ui:Slider fill="true" name="sensitivity" label="Mouse sensitivity" low-value="0.2" high-value="10" value="2" page-size="0.1" />
-                <ui:Label name="sensitivity-value" text="2.0" class="mono value" />
-            </ui:VisualElement>
-            <ui:VisualElement class="row footer">
-                <ui:Button name="defaults" class="secondary" text="Restore defaults" />
-                <ui:Button name="back" class="primary" text="Done" />
-            </ui:VisualElement>
-        </ui:VisualElement>
-    </ui:VisualElement>
+<ui:VisualElement class="echo screen submenu">
+<ui:VisualElement class="full st-dim" picking-mode="Ignore"></ui:VisualElement>
+<ui:VisualElement class="st"><ui:VisualElement class="a st-metal" style="left: 420px; top: 110px; width: 1080px; height: 860px;"></ui:VisualElement>
+<ui:VisualElement class="a st-plate center" style="left: 480px; top: 156px; width: 560px; height: 92px;"><ui:Label text="PREFERENCES" class="engraved" style="font-size: 44px;" />
+</ui:VisualElement>
+<ui:VisualElement class="a row" style="left: 490px; top: 290px; width: 940px; height: 64px;"><ui:Slider fill="true" name="master" label="MASTER" low-value="0" high-value="1" value="1" page-size="0.05" />
+<ui:Label name="master-value" text="100%" class="glow" style="font-size: 26px; width: 130px; -unity-text-align: middle-right;" />
+</ui:VisualElement>
+<ui:VisualElement class="a row" style="left: 490px; top: 374px; width: 940px; height: 64px;"><ui:Slider fill="true" name="effects" label="EFFECTS" low-value="0" high-value="1" value="1" page-size="0.05" />
+<ui:Label name="effects-value" text="100%" class="glow" style="font-size: 26px; width: 130px; -unity-text-align: middle-right;" />
+</ui:VisualElement>
+<ui:VisualElement class="a row" style="left: 490px; top: 458px; width: 940px; height: 64px;"><ui:Slider fill="true" name="voice" label="VOICE" low-value="0" high-value="1" value="1" page-size="0.05" />
+<ui:Label name="voice-value" text="100%" class="glow" style="font-size: 26px; width: 130px; -unity-text-align: middle-right;" />
+</ui:VisualElement>
+<ui:VisualElement class="a row" style="left: 490px; top: 542px; width: 940px; height: 64px;"><ui:Slider fill="true" name="ambience" label="AMBIENCE" low-value="0" high-value="1" value="1" page-size="0.05" />
+<ui:Label name="ambience-value" text="100%" class="glow" style="font-size: 26px; width: 130px; -unity-text-align: middle-right;" />
+</ui:VisualElement>
+<ui:VisualElement class="a row" style="left: 490px; top: 626px; width: 940px; height: 64px;"><ui:Slider fill="true" name="sensitivity" label="MOUSE" low-value="0.2" high-value="10" value="2" page-size="0.1" />
+<ui:Label name="sensitivity-value" text="2.0" class="glow" style="font-size: 26px; width: 130px; -unity-text-align: middle-right;" />
+</ui:VisualElement>
+<ui:VisualElement class="a" style="left: 490px; top: 720px; width: 940px;"><ui:DropdownField name="microphone" label="MIC INPUT" />
+</ui:VisualElement>
+<ui:VisualElement class="a st-hazard" style="left: 450px; top: 820px; width: 1020px; height: 22px; opacity: 0.85;"></ui:VisualElement>
+<ui:Button name="defaults" text="RESTORE" class="a st-key" style="left: 490px; top: 870px;" />
+<ui:Button name="back" text="DONE" class="a st-launch" style="left: 1130px; top: 862px; width: 300px; height: 84px; font-size: 32px;" />
+</ui:VisualElement>
+</ui:VisualElement>
 </ui:UXML>

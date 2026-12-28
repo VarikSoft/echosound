@@ -38,7 +38,6 @@ namespace EchoSound.UI
         private Transform visor;
         private MeshFilter glass;
         private float fitFov, fitAspect;
-        private Quaternion lagged;
         private bool shown = true;
         private int lastCargo = -1;
         private float depositUntil, nextSweep;
@@ -93,7 +92,6 @@ namespace EchoSound.UI
             Fit();
             var material = new Material(Shader.Find("Hidden/EchoSound/Visor")) { mainTexture = texture };
             visor.gameObject.AddComponent<MeshRenderer>().sharedMaterial = material;
-            lagged = eye.transform.rotation;
         }
 
         // The document clones a fresh tree whenever it is re-enabled, so elements are looked up
@@ -230,9 +228,8 @@ namespace EchoSound.UI
             overlay.fieldOfView = eye.fieldOfView;
             if (!shown) return;
             if (!Mathf.Approximately(fitFov, eye.fieldOfView) || !Mathf.Approximately(fitAspect, eye.aspect)) Fit();
-            // The visor trails the head by a few degrees when turning and settles back.
-            lagged = Quaternion.Slerp(lagged, eye.transform.rotation, 1 - Mathf.Exp(-Time.unscaledDeltaTime * 14));
-            visor.localRotation = Quaternion.Inverse(eye.transform.rotation) * lagged * Quaternion.Euler(0, 0, -1.2f);
+            // The visor is fixed to the view.
+            visor.localRotation = Quaternion.Euler(0, 0, -1.2f);
 
             if (Time.unscaledTime >= nextSweep) Sweep();
             gauge.MarkDirtyRepaint();

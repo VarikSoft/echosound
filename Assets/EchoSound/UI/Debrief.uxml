@@ -1,34 +1,33 @@
 <ui:UXML xmlns:ui="UnityEngine.UIElements" editor-extension-mode="False">
     <Style src="Common.uss" />
+    <Style src="Stations.uss" />
     <Style src="HUD.uss" />
-    <ui:VisualElement class="echo screen centered shade report">
-        <ui:VisualElement class="sheet">
-            <ui:VisualElement class="row">
-                <ui:VisualElement class="small-signal" />
-                <ui:Label name="report-status" text="CARGO SECURED" class="mono eyebrow" />
-            </ui:VisualElement>
-            <ui:Label name="report-title" text="Extraction complete" class="display" />
-            <ui:Label name="report-credit" text="+105 cr banked" />
-            <ui:Label name="report-contract" class="context hidden" />
-            <ui:Label name="report-progression" class="context hidden" />
-            <ui:VisualElement class="row receipt">
-                <ui:VisualElement>
-                    <ui:Label text="ITEMS DELIVERED" class="mono" />
-                    <ui:Label name="report-count" text="03" />
-                </ui:VisualElement>
-                <ui:VisualElement>
-                    <ui:Label text="RUN TIME" class="mono" />
-                    <ui:Label name="report-time" text="03:52" />
-                </ui:VisualElement>
-                <ui:VisualElement>
-                    <ui:Label text="SALVAGE BANK" class="mono" />
-                    <ui:Label name="report-bank" text="315 cr" />
-                </ui:VisualElement>
-            </ui:VisualElement>
-            <ui:VisualElement class="row footer">
-                <ui:Button name="replay" class="primary" text="Return to dock" />
-                <ui:Button name="return-menu" class="secondary" text="Main menu" />
-            </ui:VisualElement>
-        </ui:VisualElement>
-    </ui:VisualElement>
+<ui:VisualElement class="echo screen">
+<ui:VisualElement class="full st-dim" picking-mode="Ignore"></ui:VisualElement>
+<ui:VisualElement class="st"><ui:VisualElement class="a st-metal" style="left: 420px; top: 90px; width: 1080px; height: 900px;"></ui:VisualElement>
+<ui:VisualElement class="a st-plate center" style="left: 480px; top: 136px; width: 500px; height: 92px;"><ui:Label text="DIVE REPORT" class="engraved" style="font-size: 44px;" />
+</ui:VisualElement>
+<ui:VisualElement class="a st-paper" style="left: 520px; top: 260px; width: 520px; height: 660px; rotate: -1.5deg; padding: 128px 46px 0 46px;"><ui:VisualElement class="row" style="height: 40px; align-items: flex-end; padding-bottom: 6px; justify-content: space-between;"><ui:Label name="report-title" text="Extraction complete" class="ink" style="font-size: 26px;" />
+</ui:VisualElement>
+<ui:VisualElement class="row" style="height: 40px; align-items: flex-end; padding-bottom: 6px; justify-content: space-between;"><ui:Label name="report-status" text="CARGO SECURED" class="stamp" style="font-size: 16px; padding: 0 8px; rotate: -3deg;" />
+</ui:VisualElement>
+<ui:VisualElement class="row" style="height: 40px; align-items: flex-end; padding-bottom: 6px; justify-content: space-between;"><ui:Label text="items" class="ink" style="font-size: 20px;" />
+<ui:Label name="report-count" text="03" class="ink" style="font-size: 26px;" />
+</ui:VisualElement>
+<ui:VisualElement class="row" style="height: 40px; align-items: flex-end; padding-bottom: 6px; justify-content: space-between;"><ui:Label text="run time" class="ink" style="font-size: 20px;" />
+<ui:Label name="report-time" text="03:52" class="ink" style="font-size: 26px;" />
+</ui:VisualElement>
+<ui:VisualElement class="row" style="height: 40px; align-items: flex-end; padding-bottom: 6px; justify-content: space-between;"><ui:Label text="bank" class="ink" style="font-size: 20px;" />
+<ui:Label name="report-bank" text="315 cr" class="ink" style="font-size: 26px;" />
+</ui:VisualElement>
+<ui:Label name="report-contract" text="" class="ink hidden" style="font-size: 16px; white-space: normal; margin-top: 12px;" />
+<ui:Label name="report-progression" text="" class="ink hidden" style="font-size: 16px; white-space: normal; margin-top: 8px;" />
+</ui:VisualElement>
+<ui:VisualElement class="a st-glass center" style="left: 1100px; top: 270px; width: 340px; height: 200px; padding: 0 20px;"><ui:Label text="BANKED" class="glow" style="font-size: 18px; opacity: 0.7;" />
+<ui:Label name="report-credit" text="+105 cr banked" class="glow-amber" style="font-size: 30px; margin-top: 8px; white-space: normal; -unity-text-align: middle-center;" />
+</ui:VisualElement>
+<ui:Button name="replay" text="RETURN TO DOCK" class="a st-launch" style="left: 1100px; top: 520px; width: 340px; height: 110px; font-size: 26px;" />
+<ui:Button name="return-menu" text="MAIN MENU" class="a st-key" style="left: 1100px; top: 670px; width: 340px; padding: 0;" />
+</ui:VisualElement>
+</ui:VisualElement>
 </ui:UXML>

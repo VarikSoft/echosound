@@ -2,30 +2,22 @@
     <ui:Template name="Settings" src="Settings.uxml" />
     <ui:Template name="Confirm" src="Confirm.uxml" />
     <Style src="Common.uss" />
-    <ui:VisualElement class="echo screen shade">
-        <ui:VisualElement name="paused" class="page">
-            <ui:VisualElement class="row">
-                <ui:VisualElement class="small-signal" />
-                <ui:Label text="ECHOSOUND" class="mono eyebrow" />
-            </ui:VisualElement>
-            <ui:Label text="Paused" class="display" />
-            <ui:Button name="resume" class="primary">
-                <ui:Label text="Resume" />
-                <ui:VisualElement class="icon arrow" />
-            </ui:Button>
-            <ui:Button name="settings" class="action">
-                <ui:VisualElement class="icon icon-settings" />
-                <ui:Label text="Settings" />
-            </ui:Button>
-            <ui:Button name="leave" class="action">
-                <ui:VisualElement class="icon icon-exit" />
-                <ui:Label text="Return to main menu" />
-            </ui:Button>
-        </ui:VisualElement>
-        <ui:Instance template="Settings" name="options" class="layer hidden" />
-        <ui:Instance template="Confirm" name="confirm" class="layer hidden">
-            <AttributeOverrides element-name="question" text="Leave this run?" />
-            <AttributeOverrides element-name="accept" text="Leave run" />
-        </ui:Instance>
-    </ui:VisualElement>
+    <Style src="Stations.uss" />
+<ui:VisualElement class="echo screen">
+<ui:VisualElement name="paused" class="layer"><ui:VisualElement class="full st-dim" picking-mode="Ignore"></ui:VisualElement>
+<ui:VisualElement class="st"><ui:VisualElement class="a st-metal" style="left: 660px; top: 200px; width: 600px; height: 680px;"></ui:VisualElement>
+<ui:VisualElement class="a st-plate center" style="left: 720px; top: 246px; width: 480px; height: 92px;"><ui:Label text="PAUSED" class="engraved" style="font-size: 52px;" />
+</ui:VisualElement>
+<ui:Button name="resume" text="RESUME" class="a st-push" style="left: 760px; top: 400px; width: 400px; font-size: 28px;" />
+<ui:Button name="settings" text="SETTINGS" class="a st-push dark" style="left: 760px; top: 520px; width: 400px; font-size: 28px;" />
+<ui:Button name="leave" text="MAIN MENU" class="a st-push amber" style="left: 760px; top: 640px; width: 400px; font-size: 28px;" />
+<ui:VisualElement class="a st-hazard" style="left: 690px; top: 790px; width: 540px; height: 22px; opacity: 0.85;"></ui:VisualElement>
+</ui:VisualElement>
+</ui:VisualElement>
+<ui:Instance template="Settings" name="options" class="layer hidden" />
+<ui:Instance template="Confirm" name="confirm" class="layer hidden">
+    <AttributeOverrides element-name="question" text="Leave this run?" />
+    <AttributeOverrides element-name="accept" text="Leave run" />
+</ui:Instance>
+</ui:VisualElement>
 </ui:UXML>

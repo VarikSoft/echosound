@@ -1,13 +1,16 @@
 <ui:UXML xmlns:ui="UnityEngine.UIElements" editor-extension-mode="False">
     <Style src="Common.uss" />
-    <ui:VisualElement class="echo screen submenu">
-        <ui:VisualElement class="sheet dialog">
-            <ui:Label text="CONFIRM EXIT" class="mono eyebrow" />
-            <ui:Label name="question" text="Quit the game?" class="display" />
-            <ui:VisualElement class="row footer">
-                <ui:Button name="cancel" class="primary" text="Cancel" />
-                <ui:Button name="accept" class="secondary danger" text="Quit game" />
-            </ui:VisualElement>
-        </ui:VisualElement>
-    </ui:VisualElement>
+    <Style src="Stations.uss" />
+<ui:VisualElement class="echo screen submenu">
+<ui:VisualElement class="full st-dim" picking-mode="Ignore"></ui:VisualElement>
+<ui:VisualElement class="st"><ui:VisualElement class="a st-hazard center" style="left: 560px; top: 330px; width: 800px; height: 420px;"><ui:VisualElement class="st-metal" style="width: 750px; height: 370px; align-items: center; padding-top: 40px;"><ui:Label text="CONFIRM" class="painted" style="font-size: 20px; opacity: 0.7;" />
+<ui:VisualElement class="st-plate center" style="width: 620px; height: 96px; margin-top: 16px;"><ui:Label name="question" text="Quit the game?" class="engraved" style="font-size: 38px;" />
+</ui:VisualElement>
+<ui:VisualElement class="row" style="margin-top: 48px; width: 620px; justify-content: space-between;"><ui:Button name="cancel" text="CANCEL" class="st-key" />
+<ui:Button name="accept" text="Quit game" class="st-push amber" style="width: 300px;" />
+</ui:VisualElement>
+</ui:VisualElement>
+</ui:VisualElement>
+</ui:VisualElement>
+</ui:VisualElement>
 </ui:UXML>

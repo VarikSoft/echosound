@@ -1,0 +1,168 @@
+/* Dock windows in the visor style: pixel type, wide spacing, rough teal and amber plates on black. */
+.echo.vs {
+    --vs-teal: rgb(80, 235, 196);
+    --vs-plate: rgba(44, 190, 150, 0.9);
+    --vs-amber: rgb(255, 150, 40);
+    --vs-blue: rgb(120, 130, 255);
+    --vs-ink: rgb(6, 22, 20);
+    --vs-text: rgb(233, 238, 240);
+    --vs-dim: rgba(233, 238, 240, 0.55);
+    --vs-line: rgba(80, 235, 196, 0.22);
+    --signal: rgb(80, 235, 196);
+    --warm: rgb(255, 150, 40);
+    --muted: rgba(233, 238, 240, 0.55);
+    --line: rgba(80, 235, 196, 0.22);
+    -unity-font-definition: url("../Resources/Visor/PixelifySans.ttf");
+    letter-spacing: 3px;
+    color: var(--vs-text);
+}
+.echo.vs Label, .echo.vs Button, .echo.vs .mono, .echo.vs .condensed, .echo.vs .display,
+.echo.vs .tier .code, .echo.vs #enter #enter-text, .echo.vs TextElement {
+    -unity-font-definition: url("../Resources/Visor/PixelifySans.ttf");
+}
+.echo.vs .mono { letter-spacing: 3px; }
+.echo.vs .condensed { letter-spacing: 2px; }
+.echo.vs .context { color: var(--vs-dim); letter-spacing: 2px; }
+.echo.vs .eyebrow { color: var(--vs-teal); letter-spacing: 6px; }
+
+/* Windows: black glass, no frame, a slight tilt like the visor plates. */
+.echo.vs .shade { background-color: rgba(0, 0, 0, 0.82); }
+.echo.vs .sheet {
+    background-color: rgba(0, 4, 4, 0.94);
+    border-width: 0;
+    border-top-width: 0;
+    rotate: -0.6deg;
+}
+.echo.vs .bunker { background-color: rgba(0, 3, 3, 0.96); }
+
+/* Headings become teal plates with dark text, as the cargo plate in the dive. */
+.echo.vs .display {
+    align-self: flex-start;
+    background-image: url("../Resources/Visor/plate.png");
+    -unity-background-scale-mode: stretch-to-fill;
+    -unity-background-image-tint-color: var(--vs-plate);
+    color: var(--vs-ink);
+    padding: 4px 34px 2px 22px;
+    letter-spacing: 4px;
+    rotate: -1.2deg;
+}
+.echo.vs .counter .display { font-size: 50px; }
+.echo.vs .bunker .display { font-size: 48px; }
+
+/* Plain buttons: blue-violet frames like the crew panel. */
+.echo.vs .secondary {
+    background-color: rgba(0, 0, 0, 0.35);
+    border-width: 2px;
+    border-color: rgba(120, 130, 255, 0.55);
+    color: var(--vs-blue);
+    letter-spacing: 3px;
+}
+.echo.vs .secondary:hover, .echo.vs .secondary:focus {
+    border-color: var(--vs-teal);
+    color: var(--vs-teal);
+    background-color: rgba(44, 190, 150, 0.12);
+}
+.echo.vs Button:active { background-color: rgba(255, 150, 40, 0.3); color: var(--vs-text); }
+
+/* The main actions (descend, equip, buy): amber plates. */
+.echo.vs .primary, .echo.vs #enter, .echo.vs .dock .stock .buy, .echo.vs .stock .buy {
+    background-color: transparent;
+    background-image: url("../Resources/Visor/plate.png");
+    -unity-background-scale-mode: stretch-to-fill;
+    -unity-background-image-tint-color: rgba(255, 150, 40, 0.92);
+    border-width: 0;
+    color: rgb(30, 14, 0);
+    letter-spacing: 4px;
+}
+.echo.vs .primary:hover, .echo.vs .primary:focus, .echo.vs #enter:hover, .echo.vs #enter:focus,
+.echo.vs .stock .buy:hover, .echo.vs .stock .buy:focus {
+    -unity-background-image-tint-color: rgb(255, 196, 110);
+    background-color: transparent;
+    color: rgb(30, 14, 0);
+}
+.echo.vs #enter { height: 84px; rotate: -1deg; }
+.echo.vs #enter #enter-text { font-size: 36px; letter-spacing: 5px; color: rgb(30, 14, 0); }
+.echo.vs .arrow { -unity-background-image-tint-color: rgb(30, 14, 0); }
+.echo.vs .stock .buy:disabled {
+    -unity-background-image-tint-color: rgba(255, 150, 40, 0.18);
+    color: var(--vs-amber);
+    opacity: 1;
+}
+.echo.vs .stock .buy.owned {
+    -unity-background-image-tint-color: rgba(44, 190, 150, 0.25);
+    color: var(--vs-teal);
+}
+.echo.vs #apply-suit:disabled { -unity-background-image-tint-color: rgba(255, 150, 40, 0.3); color: var(--vs-amber); opacity: 1; }
+
+/* Supply counter. */
+.echo.vs .inventory { border-color: var(--vs-line); }
+.echo.vs .item-drawing { background-color: rgba(44, 190, 150, 0.05); -unity-background-image-tint-color: rgba(80, 235, 196, 0.35); }
+.echo.vs .drawing { -unity-background-image-tint-color: var(--vs-teal); }
+.echo.vs .stock .condensed { font-size: 28px; color: var(--vs-teal); }
+.echo.vs .stock .item-stat { color: var(--vs-amber); font-size: 15px; }
+.echo.vs .stock .context { font-size: 15px; }
+.echo.vs .hatch { -unity-background-image-tint-color: var(--vs-amber); }
+.echo.vs .core-symbol { -unity-background-image-tint-color: var(--vs-amber); }
+.echo.vs #dock-bank, .echo.vs #shop-bank, .echo.vs #crew-bank { color: var(--vs-amber); }
+
+/* Locker. */
+.echo.vs .brackets { -unity-background-image-tint-color: var(--vs-blue); }
+.echo.vs .manifest-list { border-left-color: var(--vs-line); }
+.echo.vs .counter .berth { color: var(--vs-dim); border-bottom-color: var(--vs-line); font-size: 14px; }
+.echo.vs .counter .assigned { color: var(--vs-teal); }
+.echo.vs #echo-preview { border-color: var(--vs-line); }
+.echo.vs #palette .chosen, .echo.vs #palette .chosen:focus { border-color: var(--vs-teal); background-color: rgba(44, 190, 150, 0.2); }
+.echo.vs .locker-foot { border-top-color: var(--vs-line); }
+.echo.vs #dye-name { color: var(--vs-teal); font-size: 22px; }
+.echo.vs #dye-price { color: var(--vs-amber); }
+
+/* Dive lift sectors: dark rows, the chosen one is a teal plate. */
+.echo.vs .tier { background-color: rgba(0, 0, 0, 0.55); border-color: rgba(80, 235, 196, 0.16); color: var(--vs-text); }
+.echo.vs .tier:hover, .echo.vs .tier:focus { background-color: rgba(44, 190, 150, 0.1); border-color: rgba(80, 235, 196, 0.5); }
+.echo.vs .tier.selected {
+    background-color: transparent;
+    background-image: url("../Resources/Visor/plate.png");
+    -unity-background-scale-mode: stretch-to-fill;
+    -unity-background-image-tint-color: var(--vs-plate);
+    border-width: 0;
+    border-left-width: 0;
+    padding-left: 23px;
+    color: var(--vs-ink);
+}
+.echo.vs .tier.selected .code, .echo.vs .tier.selected .detail, .echo.vs .tier.selected .threat, .echo.vs .tier.selected .depth { color: var(--vs-ink); }
+.echo.vs .tier.selected .check { -unity-background-image-tint-color: var(--vs-ink); }
+.echo.vs .tier .code { font-size: 28px; color: var(--vs-dim); }
+.echo.vs .tier .sector-title { font-size: 21px; }
+.echo.vs .tier .detail { color: var(--vs-dim); font-size: 14px; }
+.echo.vs .tier .size { border-right-color: var(--vs-line); }
+.echo.vs .lift-icon { -unity-background-image-tint-color: var(--vs-amber); }
+.echo.vs .floor-art { -unity-background-image-tint-color: rgba(120, 130, 255, 0.5); }
+.echo.vs .deck.selected .floor-art { -unity-background-image-tint-color: var(--vs-teal); }
+.echo.vs .deck .deck-label { color: rgba(120, 130, 255, 0.7); }
+.echo.vs .deck.selected .deck-label { color: var(--vs-teal); border-bottom-color: var(--vs-teal); }
+.echo.vs .plot-heading #plot-depth { color: var(--vs-amber); }
+.echo.vs .bunker #back { color: var(--vs-blue); }
+.echo.vs #contract-option.accepted { color: var(--vs-teal); border-color: var(--vs-teal); background-color: rgba(44, 190, 150, 0.15); }
+
+/* Deck HUD and lift meter. */
+.echo.vs #deck-hud { text-shadow: 0 0 0 transparent; }
+.echo.vs .dock-location .condensed { color: var(--vs-teal); letter-spacing: 6px; }
+.echo.vs #roster-count { border-left-color: var(--vs-line); color: var(--vs-dim); }
+.echo.vs #station-prompt {
+    background-color: transparent;
+    background-image: url("../Resources/Visor/plate.png");
+    -unity-background-scale-mode: stretch-to-fill;
+    -unity-background-image-tint-color: var(--vs-plate);
+    border-left-width: 0;
+    color: var(--vs-ink);
+    rotate: -1deg;
+}
+.echo.vs #station-action { color: var(--vs-ink); }
+.echo.vs #station-prompt .keycap { background-color: var(--vs-ink); color: var(--vs-teal); border-color: var(--vs-ink); }
+.echo.vs .keycap { border-color: var(--vs-teal); color: var(--vs-teal); }
+.echo.vs .voyage #sector-code { color: var(--vs-teal); }
+.echo.vs .voyage #sector-risk { color: var(--vs-amber); }
+.echo.vs #lift-bearing { -unity-background-image-tint-color: var(--vs-teal); background-color: rgba(0, 0, 0, 0.6); }
+.echo.vs .glass { background-color: rgba(0, 4, 4, 0.85); }
+.echo.vs .shaft-meter { border-bottom-color: var(--vs-amber); }
+.echo.vs .fill { background-color: var(--vs-teal); }

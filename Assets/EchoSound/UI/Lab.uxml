@@ -1,39 +1,44 @@
 <ui:UXML xmlns:ui="UnityEngine.UIElements" editor-extension-mode="False">
     <Style src="Common.uss" />
+    <Style src="Stations.uss" />
     <Style src="HUD.uss" />
-    <ui:VisualElement class="echo screen">
-        <ui:VisualElement class="glass lab">
-            <ui:VisualElement class="row trial-heading">
-                <ui:Label text="MONSTER LAB" class="mono eyebrow" />
-                <ui:Label name="trial" text="Both monsters" />
-            </ui:VisualElement>
-            <ui:VisualElement class="row trials">
-                <ui:Label text="1" class="keycap mono" /><ui:Label text="Stalker" name="trial-1" />
-                <ui:Label text="2" class="keycap mono" /><ui:Label text="Floor" name="trial-2" />
-                <ui:Label text="3" class="keycap mono" /><ui:Label text="Ceiling" name="trial-3" />
-                <ui:Label text="4" class="keycap mono" /><ui:Label text="Both" name="trial-4" />
-                <ui:Label text="5" class="keycap mono" /><ui:Label text="Dark hunt" name="trial-5" />
-                <ui:Label text="6" class="keycap mono" /><ui:Label text="Wall" name="trial-6" />
-            </ui:VisualElement>
-            <ui:VisualElement class="row">
-                <ui:Label text="F" class="keycap mono" />
-                <ui:Label name="inspection" text="Inspection on" />
-                <ui:Label text="T" class="keycap mono" /><ui:Label text="Reset" />
-                <ui:VisualElement name="attention" class="row">
-                    <ui:Label text="H" class="keycap mono" /><ui:Label text="Draw attention" />
-                </ui:VisualElement>
-            </ui:VisualElement>
-            <ui:VisualElement name="stalker-actions" class="row">
-                <ui:Label text="C" class="keycap mono" /><ui:Label text="Finisher" />
-                <ui:Label name="finisher" text="Face bite" class="context" />
-                <ui:Label text="X" class="keycap mono" /><ui:Label text="Grab" />
-                <ui:Label name="grab" text="Claw" class="context" />
-            </ui:VisualElement>
-            <ui:VisualElement name="mimic-actions" class="row hidden">
-                <ui:Label text="V" class="keycap mono" />
-                <ui:Label text="Hold to speak, then release" />
-                <ui:Label name="attack" class="context" />
-            </ui:VisualElement>
-        </ui:VisualElement>
-    </ui:VisualElement>
+<ui:VisualElement class="echo screen">
+<ui:VisualElement class="st"><ui:VisualElement class="a st-dark" style="left: 40px; top: 40px; width: 860px; height: 330px; padding: 26px 30px;"><ui:VisualElement class="row" style="justify-content: space-between; margin-bottom: 18px;"><ui:Label text="MONSTER LAB" class="painted" style="font-size: 26px;" />
+<ui:Label name="trial" text="Both monsters" class="glow-amber" style="font-size: 20px;" />
+</ui:VisualElement>
+<ui:VisualElement class="row trials" style="flex-wrap: wrap; margin-bottom: 12px;"><ui:Label text="1" class="cap" />
+<ui:Label name="trial-1" text="Stalker" class="glow" style="font-size: 18px; margin-right: 22px;" />
+<ui:Label text="2" class="cap" />
+<ui:Label name="trial-2" text="Floor" class="glow" style="font-size: 18px; margin-right: 22px;" />
+<ui:Label text="3" class="cap" />
+<ui:Label name="trial-3" text="Ceiling" class="glow" style="font-size: 18px; margin-right: 22px;" />
+<ui:Label text="4" class="cap" />
+<ui:Label name="trial-4" text="Both" class="glow" style="font-size: 18px; margin-right: 22px;" />
+<ui:Label text="5" class="cap" />
+<ui:Label name="trial-5" text="Dark hunt" class="glow" style="font-size: 18px; margin-right: 22px;" />
+<ui:Label text="6" class="cap" />
+<ui:Label name="trial-6" text="Wall" class="glow" style="font-size: 18px; margin-right: 22px;" />
+</ui:VisualElement>
+<ui:VisualElement class="row" style="margin-bottom: 12px;"><ui:Label text="F" class="cap" />
+<ui:Label name="inspection" text="Inspection on" class="glow" style="font-size: 18px; margin-right: 22px;" />
+<ui:Label text="T" class="cap" />
+<ui:Label text="Reset" class="glow" style="font-size: 18px; margin-right: 22px;" />
+<ui:VisualElement name="attention" class="row"><ui:Label text="H" class="cap" />
+<ui:Label text="Draw attention" class="glow" style="font-size: 18px; margin-right: 22px;" />
+</ui:VisualElement>
+</ui:VisualElement>
+<ui:VisualElement name="stalker-actions" class="row" style="margin-bottom: 12px;"><ui:Label text="C" class="cap" />
+<ui:Label text="Finisher" class="glow" style="font-size: 18px; margin-right: 22px;" />
+<ui:Label name="finisher" text="Face bite" class="glow-amber" style="font-size: 18px; margin-right: 22px;" />
+<ui:Label text="X" class="cap" />
+<ui:Label text="Grab" class="glow" style="font-size: 18px; margin-right: 22px;" />
+<ui:Label name="grab" text="Claw" class="glow-amber" style="font-size: 18px;" />
+</ui:VisualElement>
+<ui:VisualElement name="mimic-actions" class="row hidden"><ui:Label text="V" class="cap" />
+<ui:Label text="Hold to speak, then release" class="glow" style="font-size: 18px; margin-right: 22px;" />
+<ui:Label name="attack" text="" class="glow-amber" style="font-size: 18px;" />
+</ui:VisualElement>
+</ui:VisualElement>
+</ui:VisualElement>
+</ui:VisualElement>
 </ui:UXML>

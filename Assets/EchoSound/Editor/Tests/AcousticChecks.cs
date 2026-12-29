@@ -203,9 +203,15 @@ namespace EchoSound.Editor.Tests
             capture.ReadPixels(new Rect(0, 0, 1280, 720), 0, 0);
             capture.Apply();
             File.WriteAllBytes("Logs/AcousticChecks/generated-preview.png", capture.EncodeToPNG());
-            float pulseStart = Shader.GetGlobalVectorArray("_EchoPulseParams")[0].x;
-            float[] ages = { 0f, 0.18f, 0.35f, 0.65f, 1.4f, 5f };
-            float initialBrightness = 0f, revealedBrightness = 0f;
+            var pulse = Shader.GetGlobalVectorArray("_EchoPulseParams")[0];
+            float pulseStart = pulse.x;
+            // Sample around the front's arrival at the doorway; the front slows as it spreads.
+            float radius = Shader.GetGlobalVectorArray("_EchoPulseOrigins")[0].w;
+            float doorway = Vector3.Distance(spawn + Vector3.up * 0.1f, door.transform.position + Vector3.up * 1.2f);
+            float arrival = EcholocationManager.Arrival(doorway, radius, pulse.y);
+            float gone = EcholocationManager.Arrival(radius, radius, pulse.y) + pulse.w + 0.3f;
+            float[] ages = { 0f, 0.18f, Mathf.Max(0.05f, arrival - 0.3f), arrival + 0.12f, arrival + 1f, gone };
+            float initialBrightness = 0f, revealedBrightness = 0f, peakAt = arrival;
             for (int frameIndex = 0; frameIndex < ages.Length; frameIndex++)
             {
                 Shader.SetGlobalFloat("_EchoTime", pulseStart + ages[frameIndex]);
@@ -216,10 +222,26 @@ namespace EchoSound.Editor.Tests
                 File.WriteAllBytes($"Logs/AcousticChecks/arrival-{frameIndex}.png", capture.EncodeToPNG());
                 if (frameIndex == 2)
                     Require(capture.GetPixel(470, 330).maxColorComponent < 0.03f,
-                        "The far doorway must stay dark before the sphere arrives (350ms).");
+                        "The far doorway must stay dark before the sphere arrives.");
                 if (frameIndex == 3)
-                    Require(capture.GetPixel(470, 330).maxColorComponent > 0.1f,
-                        "The far doorway must be revealed after the sphere arrives (650ms).");
+                {
+                    // The sampled wall sits a little off the doorway, so look for its peak around the arrival.
+                    float peak = 0;
+                    for (float t = arrival - 0.1f; t < arrival + 1f; t += 0.05f)
+                    {
+                        Shader.SetGlobalFloat("_EchoTime", pulseStart + t);
+                        camera.Render();
+                        capture.ReadPixels(new Rect(0, 0, 1280, 720), 0, 0);
+                        capture.Apply();
+                        float value = capture.GetPixel(470, 330).maxColorComponent;
+                        if (value > peak) { peak = value; peakAt = t; }
+                    }
+                    Require(peak > 0.1f, "The far doorway must be revealed after the sphere arrives.");
+                    Shader.SetGlobalFloat("_EchoTime", pulseStart + ages[frameIndex]);
+                    camera.Render();
+                    capture.ReadPixels(new Rect(0, 0, 1280, 720), 0, 0);
+                    capture.Apply();
+                }
                 Color32[] pixels = capture.GetPixels32();
                 double sum = 0;
                 int coloredPixels = 0;
@@ -230,17 +252,20 @@ namespace EchoSound.Editor.Tests
                 }
                 float brightness = (float)(sum / pixels.Length);
                 if (frameIndex == 0) initialBrightness = brightness;
-                if (frameIndex == 3) revealedBrightness = brightness;
+                // The slower front lights the room over time: take the brightest moment after arrival.
+                if (frameIndex == 3 || frameIndex == 4) revealedBrightness = Mathf.Max(revealedBrightness, brightness);
                 if (frameIndex == 3) Require(coloredPixels > 1000, "Source colors must appear in the rendered scan.");
                 if (frameIndex == 5)
                 {
-                    Require(revealedBrightness > initialBrightness + 0.05f, "Arriving sound must visibly reveal original scene materials.");
+                    // One 18m walking step lights less of the frame than the old 32m sphere did.
+                    Require(revealedBrightness > initialBrightness + 0.015f, "Arriving sound must visibly reveal original scene materials.");
                     Require(brightness < initialBrightness + 0.01f, "Surface memory must fade back into darkness.");
                 }
             }
             // Floor suppression must reduce the foreground without dimming the doorway.
             Vector4 contactStyle = Shader.GetGlobalVector("_EchoContactStyle");
-            Shader.SetGlobalFloat("_EchoTime", pulseStart + 0.9f);
+            // After the front has passed the doorway, so both surfaces hold memory and no contact flash.
+            Shader.SetGlobalFloat("_EchoTime", pulseStart + arrival + 0.6f);
             Shader.SetGlobalVector("_EchoContactStyle", new Vector4(1,1,contactStyle.z,contactStyle.w));
             Color FloorSample(out Color wall)
             {
@@ -249,7 +274,8 @@ namespace EchoSound.Editor.Tests
                 capture.ReadPixels(new Rect(0,0,1280,720),0,0);
                 capture.Apply();
                 wall = capture.GetPixel(470,330);
-                return capture.GetPixel(640,90);
+                // Off the centre seam: the trim strip there is not upward-facing floor.
+                return capture.GetPixel(400,120);
             }
             Color fullFloor = FloorSample(out Color fullWall);
             Shader.SetGlobalVector("_EchoContactStyle", contactStyle);
@@ -263,7 +289,8 @@ namespace EchoSound.Editor.Tests
             var mixOrigins = Shader.GetGlobalVectorArray("_EchoPulseOrigins");
             var mixParams = Shader.GetGlobalVectorArray("_EchoPulseParams");
             var mixColors = Shader.GetGlobalVectorArray("_EchoPulseColors");
-            Shader.SetGlobalFloat("_EchoTime", pulseStart + 0.65f);
+            // When the wall answers brightest, so each colour is clearly present.
+            Shader.SetGlobalFloat("_EchoTime", pulseStart + peakAt);
             Color SampleScan()
             {
                 Shader.SetGlobalVectorArray("_EchoPulseColors", mixColors);

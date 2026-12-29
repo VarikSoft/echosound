@@ -14,7 +14,7 @@ namespace EchoSound.VFX
     [AddComponentMenu("EchoSound/VFX/Echolocation Manager")]
     public class EcholocationManager : MonoBehaviour
     {
-        public const int MaxPulses = 16;
+        public const int MaxPulses = 32;
         public static EcholocationManager Instance { get; private set; }
         /// <summary>Scales the visual reach of new pulses; night vision raises it. Hearing is unchanged.</summary>
         public static float RangeScale = 1f;
@@ -26,12 +26,32 @@ namespace EchoSound.VFX
             public float Start, Radius, Speed, Intensity, Decay, Width;
             public Color Color;
             public bool Active;
+            public int Owner; // emitting object's key; 0 for none
+            public bool Linear; // constant-speed front (night vision and camera waves)
         }
+        // Glow blips (camera lights) share one owner, so they never crowd out sounds.
+        private const int GlowOwner = int.MinValue;
+        private readonly System.Collections.Generic.Dictionary<int, float> lastStep = new();
+
+        /// <summary>Seconds after its start that a front reaches dist; it slows to a stop at radius.</summary>
+        public static float Arrival(float dist, float radius, float speed)
+        {
+            float travel = 2 * radius / (1.7f * Mathf.Max(1, speed));
+            return travel * (1 - Mathf.Sqrt(Mathf.Clamp01(1 - dist / Mathf.Max(.01f, radius))));
+        }
+        private static float ArriveAt(in Pulse p, float dist) => p.Linear ? dist / p.Speed : Arrival(dist, p.Radius, p.Speed);
+        private static float Travel(in Pulse p) => ArriveAt(p, p.Radius);
+        // Night vision and room cameras keep the original waves: every step, far reach, fast front.
+        // They read their own arrays, so the main view can stay calm.
+        public const int WidePulses = 32;
+        private readonly Pulse[] wide = new Pulse[WidePulses];
+        private readonly Vector4[] wideOrigins = new Vector4[WidePulses];
+        private readonly Vector4[] wideParameters = new Vector4[WidePulses];
+        private readonly Vector4[] wideColors = new Vector4[WidePulses];
         private readonly Pulse[] pulses = new Pulse[MaxPulses];
         private readonly Vector4[] origins = new Vector4[MaxPulses];
         private readonly Vector4[] parameters = new Vector4[MaxPulses];
         private readonly Vector4[] colors = new Vector4[MaxPulses];
-        private int next;
         private EcholocationConfig ownedConfig;
         private static float Now => Application.isPlaying ? Time.time : Time.realtimeSinceStartup;
 
@@ -63,25 +83,10 @@ namespace EchoSound.VFX
         private void Update()
         {
             EnsureConfig();
-            int count = 0;
             float now = Now;
-            for (int i = 0; i < MaxPulses; i++)
-            {
-                var p = pulses[i];
-                if (!p.Active) continue;
-                float elapsed = now - p.Start;
-                if (elapsed < 0 || elapsed > p.Radius / p.Speed + p.Decay)
-                { pulses[i].Active = false; continue; }
-                origins[count] = new Vector4(p.Origin.x, p.Origin.y, p.Origin.z, p.Radius);
-                parameters[count] = new Vector4(p.Start, p.Speed, p.Intensity, p.Decay);
-                colors[count] = new Vector4(p.Color.r, p.Color.g, p.Color.b, p.Width);
-                count++;
-            }
             Shader.SetGlobalFloat("_EchoTime", now);
-            Shader.SetGlobalInt("_EchoPulseCount", count);
-            Shader.SetGlobalVectorArray("_EchoPulseOrigins", origins);
-            Shader.SetGlobalVectorArray("_EchoPulseParams", parameters);
-            Shader.SetGlobalVectorArray("_EchoPulseColors", colors);
+            Publish(pulses, origins, parameters, colors, now, "_EchoPulse");
+            Publish(wide, wideOrigins, wideParameters, wideColors, now, "_EchoWidePulse");
             Shader.SetGlobalFloat("_EchoGridScale", config.gridScale);
             Shader.SetGlobalFloat("_EchoGridIntensity", config.gridIntensity);
             Shader.SetGlobalFloat("_EchoEdgeIntensity", config.edgeHighlightIntensity);
@@ -90,6 +95,31 @@ namespace EchoSound.VFX
             Shader.SetGlobalFloat("_EchoCeilingVisibility", config.ceilingVisibility);
             Shader.SetGlobalVector("_EchoContactStyle", new Vector4(config.floorVisibility,config.nearFloorVisibility,
                 config.contactIntensity,config.contactVariation));
+        }
+        private static void Publish(Pulse[] set, Vector4[] o, Vector4[] pa, Vector4[] c, float now, string name)
+        {
+            int count = 0;
+            for (int i = 0; i < set.Length; i++)
+            {
+                var p = set[i];
+                if (!p.Active) continue;
+                float elapsed = now - p.Start;
+                if (elapsed < 0 || elapsed > Travel(p) + p.Decay)
+                { set[i].Active = false; continue; }
+                o[count] = new Vector4(p.Origin.x, p.Origin.y, p.Origin.z, p.Radius);
+                pa[count] = new Vector4(p.Start, p.Speed, p.Intensity, p.Decay);
+                c[count] = new Vector4(p.Color.r, p.Color.g, p.Color.b, p.Width);
+                count++;
+            }
+            Shader.SetGlobalInt(name + "Count", count);
+            Shader.SetGlobalVectorArray(name + "Origins", o);
+            Shader.SetGlobalVectorArray(name + "Params", pa);
+            Shader.SetGlobalVectorArray(name + "Colors", c);
+        }
+        private void AddWide(Pulse pulse)
+        {
+            pulse.Linear = true;
+            Place(wide, pulse);
         }
         private static Color PulseColor(SoundEvent sound, Color fallback)
         {
@@ -112,12 +142,43 @@ namespace EchoSound.VFX
             bool isCrouchStep = sound.Tag is string tag && tag == "Crouch";
             float radius = VisualRadius(sound.Radius, sound.Intensity) * (profile.rangeMultiplier > 0 ? profile.rangeMultiplier : 1f);
             float intensity = sound.Intensity * profile.intensityMultiplier;
+            // Unity objects hash by identity: one key per emitting object.
+            int owner = sound.Source ? sound.Source.GetHashCode() | 1 : 0;
+            bool landing = sound.Type is SoundType.Jump or SoundType.Land;
+            Color color = PulseColor(sound, profile.waveColor);
+            bool step = footstep && !isCrouchStep;
+            AddWide(new Pulse
+            {
+                Origin = sound.Position, Start = Now,
+                Radius = (step ? Mathf.Max(radius, config.wideFootstepRadius) : radius) * Mathf.Max(.1f, RangeScale),
+                Speed = Mathf.Max(1, config.wideWaveSpeed),
+                Intensity = step ? Mathf.Max(intensity, config.minimumFootstepVisualIntensity) : intensity,
+                Decay = Mathf.Max(0.1f, config.wideTrailDecayDuration * profile.decayMultiplier),
+                Width = Mathf.Max(0.05f, config.waveFrontWidth),
+                Color = color, Active = true, Owner = owner
+            });
             if (footstep && !isCrouchStep)
             {
-                radius = Mathf.Max(radius, config.minimumFootstepVisualRadius);
+                // Each gait has its own reach, so running reads louder than walking.
+                bool run = sound.Type == SoundType.FootstepRun;
+                radius = run ? config.runVisualRadius : config.walkVisualRadius;
                 intensity = Mathf.Max(intensity, config.minimumFootstepVisualIntensity);
             }
-            pulses[next] = new Pulse
+            if (landing) radius = Mathf.Max(radius, config.landVisualRadius);
+            if (owner != 0 && (footstep || landing))
+            {
+                // Walking draws about every other step; a step after standing still reaches further.
+                float now = Now;
+                bool known = lastStep.TryGetValue(owner, out float last);
+                if (known && sound.Type == SoundType.FootstepWalk && !isCrouchStep && now - last < config.walkVisualInterval) return;
+                if (!known || now - last >= config.restBonusAfter)
+                {
+                    radius *= config.restBonusRadius;
+                    intensity *= config.restBonusIntensity;
+                }
+                lastStep[owner] = now;
+            }
+            Add(new Pulse
             {
                 Origin = sound.Position, Start = Now,
                 Radius = radius * Mathf.Max(.1f, RangeScale),
@@ -125,22 +186,47 @@ namespace EchoSound.VFX
                 Intensity = intensity,
                 Decay = Mathf.Max(0.1f, config.trailDecayDuration * profile.decayMultiplier),
                 Width = Mathf.Max(0.05f, config.waveFrontWidth),
-                Color = PulseColor(sound, profile.waveColor), Active = true
-            };
-            next = (next + 1) % MaxPulses;
+                Color = color, Active = true, Owner = owner
+            });
             if (logPulses) Debug.Log($"Echo sphere: {sound.Type}, radius {VisualRadius(sound.Radius, sound.Intensity):F1}m", this);
         }
         /// <summary>A visual-only blip, such as an indicator light. Nothing hears it.</summary>
         public void EmitGlow(Vector3 position, float radius, float intensity, Color color, float decay = .45f)
         {
             EnsureConfig();
-            pulses[next] = new Pulse
+            var glow = new Pulse
             {
                 Origin = position, Start = Now, Radius = radius, Speed = Mathf.Max(1, config.waveSpeed),
                 Intensity = intensity, Decay = decay, Width = Mathf.Max(.05f, config.waveFrontWidth),
-                Color = color, Active = true
+                Color = color, Active = true, Owner = GlowOwner
             };
-            next = (next + 1) % MaxPulses;
+            Add(glow);
+            glow.Speed = Mathf.Max(1, config.wideWaveSpeed);
+            AddWide(glow);
+        }
+
+        // A source with too many live spheres replaces its oldest; otherwise a free slot is used,
+        // and only when none is free the oldest sphere overall gives way.
+        private void Add(Pulse pulse) => Place(pulses, pulse);
+        private void Place(Pulse[] set, Pulse pulse)
+        {
+            float now = Now;
+            int slot = -1, oldestOwn = -1, oldest = -1, own = 0;
+            for (int i = 0; i < set.Length; i++)
+            {
+                var p = set[i];
+                bool live = p.Active && now - p.Start <= Travel(p) + p.Decay;
+                if (!live) { if (slot < 0) slot = i; continue; }
+                if (oldest < 0 || p.Start < set[oldest].Start) oldest = i;
+                if (pulse.Owner == 0 || p.Owner != pulse.Owner) continue;
+                own++;
+                if (oldestOwn < 0 || p.Start < set[oldestOwn].Start) oldestOwn = i;
+            }
+            // The far views keep every step of a walking diver: about five live at once.
+            int cap = pulse.Owner == GlowOwner ? 4 : pulse.Linear ? config.widePulsesPerSource : Mathf.Max(1, config.pulsesPerSource);
+            if (pulse.Owner != 0 && own >= cap) slot = oldestOwn;
+            else if (slot < 0) slot = oldest;
+            set[slot] = pulse;
         }
 
         public static float VisualRadius(float sourceRange, float loudness)
@@ -150,19 +236,19 @@ namespace EchoSound.VFX
         /// True while a pulse front has reached the bounds, or will within lead seconds,
         /// and its trail has not yet passed them. Unlit geometry is black in the echo composite.
         /// </summary>
-        public bool Lights(Bounds bounds, float lead = .05f)
+        public bool Lights(Bounds bounds, float lead = .05f) => Lights(pulses, bounds, lead) || Lights(wide, bounds, lead);
+        private static bool Lights(Pulse[] set, Bounds bounds, float lead)
         {
             float now = Now;
-            for (int i = 0; i < MaxPulses; i++)
+            for (int i = 0; i < set.Length; i++)
             {
-                var p = pulses[i];
+                var p = set[i];
                 if (!p.Active) continue;
                 float elapsed = now - p.Start;
-                float tail = (elapsed - p.Decay) * p.Speed;
-                if (tail >= p.Radius) continue;
                 float near = Mathf.Sqrt(bounds.SqrDistance(p.Origin));
-                if (near >= p.Radius || near > (elapsed + lead) * p.Speed) continue;
-                if (Vector3.Distance(bounds.center, p.Origin) + bounds.extents.magnitude >= tail) return true;
+                if (near >= p.Radius || elapsed + lead < ArriveAt(p, near)) continue;
+                float far = Mathf.Min(p.Radius, Vector3.Distance(bounds.center, p.Origin) + bounds.extents.magnitude);
+                if (elapsed < ArriveAt(p, far) + p.Decay) return true;
             }
             return false;
         }
@@ -171,12 +257,12 @@ namespace EchoSound.VFX
         public float Reach(Vector3 from)
         {
             float reach = 0, now = Now;
-            for (int i = 0; i < MaxPulses; i++)
-            {
-                var p = pulses[i];
-                if (p.Active && now - p.Start <= p.Radius / p.Speed + p.Decay)
+            foreach (var p in pulses)
+                if (p.Active && now - p.Start <= Travel(p) + p.Decay)
                     reach = Mathf.Max(reach, Vector3.Distance(from, p.Origin) + p.Radius);
-            }
+            foreach (var p in wide)
+                if (p.Active && now - p.Start <= Travel(p) + p.Decay)
+                    reach = Mathf.Max(reach, Vector3.Distance(from, p.Origin) + p.Radius);
             return reach;
         }
 
@@ -191,15 +277,15 @@ namespace EchoSound.VFX
                 if (!pulse.Active) continue;
                 float distance = Vector3.Distance(position, pulse.Origin);
                 if (distance >= pulse.Radius) continue;
-                float age = now - pulse.Start - distance / pulse.Speed;
+                float age = now - pulse.Start - Arrival(distance, pulse.Radius, pulse.Speed);
                 float duration = pulse.Decay * Mathf.Clamp(material.echoPersistence, 0.35f, 1);
                 if (age <= 0 || age >= duration) continue;
                 float progress = age / duration;
                 float onset = Mathf.SmoothStep(0, 1, Mathf.Clamp01(age * pulse.Speed / (pulse.Width * 0.16f)));
-                float edge = 1 - Mathf.SmoothStep(0, 1, Mathf.InverseLerp(pulse.Radius * 0.8f, pulse.Radius, distance));
+                float edge = 1 - Mathf.SmoothStep(0, 1, Mathf.InverseLerp(pulse.Radius * 0.6f, pulse.Radius, distance));
                 float visualReflection = material.reflection <= 0 ? 0 : Mathf.Lerp(0.25f, 1, Mathf.Clamp01(material.reflection));
-                visible += pulse.Intensity * visualReflection * (1-progress) * (1-progress)
-                    * Mathf.Exp(-progress * 1.5f) * onset * edge;
+                visible = Mathf.Max(visible, pulse.Intensity * visualReflection * (1-progress) * (1-progress)
+                    * Mathf.Exp(-progress * 1.5f) * onset * edge);
             }
             return visible;
         }
@@ -211,13 +297,17 @@ namespace EchoSound.VFX
             if (Time.timeScale > 0) return;
             for (int i = 0; i < MaxPulses; i++)
                 if (pulses[i].Active) pulses[i].Start -= delta;
+            for (int i = 0; i < WidePulses; i++)
+                if (wide[i].Active) wide[i].Start -= delta;
         }
 
         public void ClearAllPulses()
         {
             for (int i = 0; i < MaxPulses; i++) pulses[i].Active = false;
-            next = 0;
+            for (int i = 0; i < WidePulses; i++) wide[i].Active = false;
+            lastStep.Clear();
             Shader.SetGlobalInt("_EchoPulseCount", 0);
+            Shader.SetGlobalInt("_EchoWidePulseCount", 0);
         }
         [ContextMenu("Emit Test Pulse (Center)")]
         public void EmitTestPulse() => SoundBus.Emit(transform.position, 20, 1.2f, SoundType.CameraPing);

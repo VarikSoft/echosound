@@ -13,8 +13,8 @@ namespace EchoSound.VFX
     public class EcholocationConfig : ScriptableObject
     {
         [Header("Wave Dynamics")]
-        [Tooltip("Visual sphere speed in meters per second. Gameplay hearing uses its own acoustic timing.")]
-        [Range(5f, 60f)] public float waveSpeed = 12f;
+        [Tooltip("Average visual sphere speed in meters per second; the front starts faster and slows to a stop at its edge. Gameplay hearing uses its own acoustic timing.")]
+        [Range(3f, 60f)] public float waveSpeed = 6.5f;
 
         [Tooltip("World-space width of the bright spherical wavefront in meters.")]
         [Range(0.1f, 3f)]
@@ -22,10 +22,31 @@ namespace EchoSound.VFX
 
         [Tooltip("How long (in seconds) geometry remains dimly revealed behind the passing wave.")]
         [Range(0.2f, 4f)]
-        public float trailDecayDuration = 1.35f;
+        public float trailDecayDuration = 1.9f;
 
-        [Tooltip("Minimum visual reach of a footstep, enough to scan a 12m room from its entrance. Does not change hearing.")]
-        [Range(0f, 50f)] public float minimumFootstepVisualRadius = 32f;
+        [Header("Footsteps (visual only; hearing is unchanged)")]
+        [Tooltip("Visual reach of a walking step, enough to scan a 12m room from its entrance.")]
+        [Range(0f, 50f)] public float walkVisualRadius = 18f;
+        [Tooltip("Visual reach of a running step.")]
+        [Range(0f, 50f)] public float runVisualRadius = 28f;
+        [Tooltip("Minimum visual reach of a jump or a landing.")]
+        [Range(0f, 50f)] public float landVisualRadius = 30f;
+        [Tooltip("Walking draws a sphere at most this often per diver, about every other step. Running shows every step.")]
+        [Range(0f, 2f)] public float walkVisualInterval = .8f;
+        [Tooltip("After standing still this long, the next step reaches further and shines brighter.")]
+        [Range(0f, 5f)] public float restBonusAfter = 2f;
+        [Range(1f, 2f)] public float restBonusRadius = 1.15f;
+        [Range(1f, 2f)] public float restBonusIntensity = 1.3f;
+        [Tooltip("At most this many spheres from one source at once; a new one replaces its oldest.")]
+        [Range(1, 8)] public int pulsesPerSource = 3;
+
+        [Header("Night vision and room cameras: the original far, fast waves")]
+        [Range(3f, 60f)] public float wideWaveSpeed = 12f;
+        [Range(0.1f, 5f)] public float wideTrailDecayDuration = 1.35f;
+        [Tooltip("Minimum reach of a footstep in these views; every step is shown.")]
+        [Range(0f, 50f)] public float wideFootstepRadius = 32f;
+        [Tooltip("At most this many spheres from one source at once in these views.")]
+        [Range(1, 16)] public int widePulsesPerSource = 6;
         [Tooltip("Minimum visual strength of a non-silent footstep. Contact acoustics and enemy hearing remain unchanged.")]
         [Range(0f, 1f)] public float minimumFootstepVisualIntensity = 0.85f;
 

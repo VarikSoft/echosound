@@ -654,7 +654,7 @@ namespace EchoSound.Combat
             if (IsNetworkReplica) return;
             if (!stats.IsAlive || IsStriking || held != null || IsListening) return;
             if (stepCue != null) AudioManager.Instance.Play(stepCue, position);
-            SoundBus.Emit(position, stepWaveRadius * .72f, .69f, SoundType.Enemy, gameObject);
+            if (StepWaveDue()) SoundBus.Emit(position, stepWaveRadius * .72f, .69f, SoundType.Enemy, gameObject);
         }
 
         public void SetNextCapture(CreatureFinisher finisher, bool slamGrab)
@@ -671,7 +671,17 @@ namespace EchoSound.Combat
             {
                 AudioManager.Instance.Play(stepCue, position);
             }
-            SoundBus.Emit(position, stepWaveRadius, 1.0f, SoundType.Enemy, gameObject);
+            if (StepWaveDue()) SoundBus.Emit(position, stepWaveRadius, 1.0f, SoundType.Enemy, gameObject);
+        }
+
+        // Every planted foot and hand is audible, but only one contact per wave interval
+        // becomes a sound pulse: four limbs planting would otherwise send about four a second.
+        private float nextPlantWaveTime;
+        private bool StepWaveDue()
+        {
+            if (Time.time < nextPlantWaveTime) return false;
+            nextPlantWaveTime = Time.time + (currentState == State.Hunt ? huntWaveInterval : patrolWaveInterval);
+            return true;
         }
 
         private void PickNewPatrolPoint()

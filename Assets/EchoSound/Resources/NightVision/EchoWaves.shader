@@ -56,6 +56,9 @@ Shader "Hidden/EchoSound/EchoWaves"
             }
             // ---- Prototype wave variants (selected by the global _EchoWaveVariant) ----
             float _EchoWaveVariant;
+            // Night vision and room cameras read the original far, fast waves (EcholocationManager.wide).
+            int _EchoWidePulseCount;
+            float4 _EchoWidePulseOrigins[32], _EchoWidePulseParams[32], _EchoWidePulseColors[32];
             float Dots(float3 world, float3 normal, float density, float size)
             {
                 float3 n = abs(normal);
@@ -76,11 +79,11 @@ Shader "Hidden/EchoSound/EchoWaves"
             {
                 fill = 0; ring = 0;
                 float ownW = 0;
-                if (_EchoPulseCount <= 0) return;
+                if (_EchoWidePulseCount <= 0) return;
                 float variation = EchoNoise(pos * 3.5);
-                [loop] for (int p = 0; p < min(_EchoPulseCount,16); p++)
+                [loop] for (int p = 0; p < min(_EchoWidePulseCount,32); p++)
                 {
-                    float4 origin = _EchoPulseOrigins[p], param = _EchoPulseParams[p], tint = _EchoPulseColors[p];
+                    float4 origin = _EchoWidePulseOrigins[p], param = _EchoWidePulseParams[p], tint = _EchoWidePulseColors[p];
                     float dist = distance(pos, origin.xyz);
                     if (dist >= origin.w) continue;
                     float age = _EchoTime - param.x - dist / max(1, param.y);

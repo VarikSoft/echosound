@@ -17,6 +17,9 @@ namespace EchoSound.Prototype
         private static float startAt = -1, nextStep;
         private static bool descended, frozen, turned;
         private static GameObject monster;
+        // NV_TURN: how far the diver turns before the shots (degrees); NV_TAG prefixes the file names.
+        private static float Turn => float.TryParse(System.Environment.GetEnvironmentVariable("NV_TURN"), out float v) ? v : 150;
+        private static string Tag => System.Environment.GetEnvironmentVariable("NV_TAG") ?? "";
 
         static NightVisionShots()
         {
@@ -55,7 +58,7 @@ namespace EchoSound.Prototype
                 if (!stats || !stats.showHUD) return;
                 var player = stats.GetComponent<FirstPersonPlayer>();
                 if (startAt < 0) { startAt = Time.realtimeSinceStartup; nextStep = startAt + 18; return; }
-                if (!turned && Time.realtimeSinceStartup > startAt + 14) { turned = true; player.transform.Rotate(0, 150, 0); }
+                if (!turned && Time.realtimeSinceStartup > startAt + 14) { turned = true; player.transform.Rotate(0, Turn, 0); }
                 var body = player.transform;
                 if (!body.TryGetComponent<EchoSound.Testing.NightVision>(out var vision))
                 {
@@ -118,7 +121,7 @@ namespace EchoSound.Prototype
             RenderTexture.active = null;
             target.Release();
             string dir = System.Environment.GetEnvironmentVariable("HUD_SHOTS_OUT");
-            File.WriteAllBytes(Path.Combine(dir, $"nv{scene}.png"), image.EncodeToPNG());
+            File.WriteAllBytes(Path.Combine(dir, $"{Tag}nv{scene}.png"), image.EncodeToPNG());
             Debug.Log($"NV saved {scene}");
         }
 

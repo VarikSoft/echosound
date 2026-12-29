@@ -13,10 +13,18 @@ float GripContact(float3 world)
     return _EchoGrip.w * (1 - smoothstep(.62, 1.76, distance(world, _EchoGrip.xyz)));
 }
 int _EchoPulseCount;
-float4 _EchoPulseOrigins[16];
-float4 _EchoPulseParams[16]; // start, visual speed, loudness, decay
-float4 _EchoPulseColors[16]; // emissive RGB, front width
+#define ECHO_MAX_PULSES 32
+float4 _EchoPulseOrigins[ECHO_MAX_PULSES];
+float4 _EchoPulseParams[ECHO_MAX_PULSES]; // start, visual speed, loudness, decay
+float4 _EchoPulseColors[ECHO_MAX_PULSES]; // emissive RGB, front width
 float _EchoTime;
+// The front leaves fast and slows to a stop at the sphere's edge, as if it lost energy on the way.
+// Starts at 1.7x the configured speed. Keep in step with EcholocationManager.Arrival.
+float EchoArrival(float dist, float radius, float speed)
+{
+    float travel = 2 * radius / (1.7 * max(1, speed));
+    return travel * (1 - sqrt(saturate(1 - dist / max(0.01, radius))));
+}
 float _EchoGridScale, _EchoGridIntensity, _EchoEdgeIntensity;
 float _EchoSurfaceTint, _EchoFresnelIntensity;
 float _EchoCeilingVisibility;
@@ -73,13 +81,13 @@ void EvaluateEchoResponse(float3 position, float3 normal, float2 response, out f
     if (_EchoPulseCount <= 0) return;
     // Stable world-space variation belongs to the surface, not to the screen or the sphere.
     float variation = EchoNoise(position*3.5);
-    [loop] for (int p = 0; p < min(_EchoPulseCount,16); p++)
+    [loop] for (int p = 0; p < min(_EchoPulseCount,ECHO_MAX_PULSES); p++)
     {
         float4 origin = _EchoPulseOrigins[p], param = _EchoPulseParams[p], tint = _EchoPulseColors[p];
         float dist = distance(position,origin.xyz);
         if (dist >= origin.w) continue;
         // A true world-space sphere: surfaces respond when the outgoing front reaches them.
-        float age = _EchoTime - param.x - dist / max(1,param.y);
+        float age = _EchoTime - param.x - EchoArrival(dist, origin.w, param.y);
         // A quiet/absorbing surface still needs enough visual memory to read its shape.
         float duration = param.w * clamp(response.y,0.35,1);
         if (age < 0 || age > duration) continue;
@@ -88,16 +96,18 @@ void EvaluateEchoResponse(float3 position, float3 normal, float2 response, out f
         float onset = smoothstep(0,width * 0.16,behind);
         float progress = saturate(age / duration);
         float trail = pow(1-progress,2) * exp(-progress * 1.5) * onset;
-        float attenuation = (0.5 + 0.5 / (1 + dist * 0.08)) * (1-smoothstep(origin.w*0.8,origin.w,dist));
+        // A soft outer edge instead of a hard rim.
+        float attenuation = (0.5 + 0.5 / (1 + dist * 0.08)) * (1-smoothstep(origin.w*0.6,origin.w,dist));
         float visualReflection = response.x <= 0 ? 0 : lerp(0.25,1,saturate(response.x));
         float3 radiance = tint.rgb * param.z * attenuation * visualReflection;
-        memory += radiance * trail * 0.65;
+        // Overlapping spheres do not add up: the brightest one shows, so busy rooms do not wash out.
+        memory = max(memory, radiance * trail);
         // A short surface response replaces the broad, uniformly filled spherical shell.
         float hitDuration = max(0.07,width / max(1,param.y)*2) * clamp(response.y,0.05,1);
         float responseAge = age / hitDuration;
         float hit = (1-exp(-responseAge*12))*exp(-responseAge*2.3);
         float surfaceResponse = lerp(1,0.25+variation*1.5,_EchoContactStyle.w);
-        contact += radiance * hit * surfaceResponse * _EchoContactStyle.z * 2.5;
+        contact = max(contact, radiance * hit * surfaceResponse * _EchoContactStyle.z * 2.5);
     }
 }
 void EvaluateEcho(float3 position, float3 normal, out float3 memory, out float3 contact)

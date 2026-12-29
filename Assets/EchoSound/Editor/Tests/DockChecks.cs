@@ -92,7 +92,7 @@ namespace EchoSound.Editor.Tests
                     Require(Vector3.Distance(dock.transform.Find($"Crew {i}").position, dock.transform.Find($"Crew {j}").position) > .7f, "Overlapping seats");
             }
             foreach (string name in new[] { "lift-progress", "lift-depth", "lift-destination", "lift-direction",
-                "buy-pouch", "buy-hydrophone", "buy-cell", "buy-salvage-pack", "apply-suit", "palette", "portrait", "echo-trace", "ready", "turn-suit",
+                "buy-pouch", "buy-hydrophone", "buy-cell", "buy-salvage-pack", "buy-night-vision", "buy-camera-tablet", "apply-suit", "palette", "portrait", "echo-trace", "ready", "turn-suit",
                 "browse-supplies", "browse-suits", "crew-bank", "dye-name", "dye-price",
                 "station-action", "station-prompt", "iris", "close-store", "close-crew", "roster-count", "enter-text" })
                 Require(ui.Q(name) != null, name);

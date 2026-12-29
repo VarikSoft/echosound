@@ -16,6 +16,7 @@ namespace EchoSound.Testing
         private ExplorerAvatar local;
         private readonly Dictionary<int, ExplorerAvatar> avatars = new();
         private readonly Dictionary<int, int> emotes = new();
+        private readonly Dictionary<int, GameObject> tablets = new();
         private float nextPose;
 
         internal void Initialize(LanSession link, DiveHub owner, FirstPersonPlayer diver)
@@ -97,7 +98,8 @@ namespace EchoSound.Testing
                     crouched = player.IsCrouching,
                     fabric = local.UniformFabric,
                     trim = local.crewColor,
-                    emote = (int)local.Emotes.Active
+                    emote = (int)local.Emotes.Active,
+                    tablet = CameraTablet.LocalHeld
                 });
             }
             foreach (var pair in avatars)
@@ -137,6 +139,11 @@ namespace EchoSound.Testing
                     emotes[pair.Key] = member.emote;
                     avatar.Emotes.Play((ExplorerEmote)member.emote);
                 }
+                // A teammate's camera tablet: the same prop in their hands, with a blank screen.
+                tablets.TryGetValue(pair.Key, out var prop);
+                bool holding = prop && prop.activeSelf && avatar.Carry.Held == prop;
+                if (member.tablet && !holding && !avatar.Carry.Holding) tablets[pair.Key] = TabletProp.Raise(avatar, null, prop);
+                else if (!member.tablet && holding) TabletProp.Lower(avatar, prop);
             }
         }
 
@@ -147,7 +154,9 @@ namespace EchoSound.Testing
                 projectile.Owner == player.gameObject;
             bool local = sound.Source.transform.IsChildOf(player.transform) &&
                 sound.Type is SoundType.FootstepWalk or SoundType.FootstepRun or SoundType.Jump or SoundType.Land or SoundType.Voice;
-            if (local || decoy)
+            // A ping from this diver's camera tablet. Replays carry no tag, so they are not sent back.
+            bool tablet = sound.Type == SoundType.CameraPing && Equals(sound.Tag, CameraTablet.PingTag);
+            if (local || decoy || tablet)
                 session.PublishPulse((int)sound.Type, sound.Radius, sound.Intensity, Equals(sound.Tag, "Crouch"), sound.Position);
         }
 

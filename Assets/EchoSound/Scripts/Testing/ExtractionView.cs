@@ -38,8 +38,7 @@ namespace EchoSound.Testing
             binMarker = root.Q("bin-marker");
             toast = root.Q<Label>("cargo-notice");
             gate = root.Q("lift-lock");
-            gate.Q<Label>("lift-requirement").text = Application.systemLanguage == SystemLanguage.Russian
-                ? "Сдай груз в контейнер справа от лифта" : "Unload at the bin to the right of the lift";
+            gate.Q<Label>("lift-requirement").text = "Unload at the bin to the right of the lift";
             mapStatus = root.Q<Label>("map-cargo");
             summary = root.Q("debrief");
             replay = summary.Q<Button>("replay");
@@ -73,7 +72,7 @@ namespace EchoSound.Testing
             if (instruction != null && trainingInstruction.text != instruction)
                 trainingInstruction.text = instruction;
             var visor = Visor;
-            if (visor) visor.SetTraining(instruction, title == "TRAINING DIVE" ? "учебное погружение" : title);
+            if (visor) visor.SetTraining(instruction, title == "TRAINING DIVE" ? "training dive" : title);
         }
 
         public void SetCrewDebrief(bool host, bool practice, int share, int total)
@@ -122,9 +121,9 @@ namespace EchoSound.Testing
                 if (visor)
                     visor.SetRun(run.Cargo, run.Quota, run.LoadKg, run.Hand >= 0, run.Back >= 0, run.HasPack,
                         returning ? clock.text : null,
-                        carrying ? "Сдай груз в контейнер 01" :
-                        run.QuotaMet ? (hasLift ? "Садись в лифт в 01" : "Вернись в 01") :
-                        returning ? "Найди груз и сдай в 01" : "Найди груз по звону");
+                        carrying ? "Unload at bin 01" :
+                        run.QuotaMet ? (hasLift ? "Board the lift in 01" : "Return to 01") :
+                        returning ? "Find salvage and bring it to 01" : "Follow the chime to the salvage");
                 if (run.ContractRoom >= 0)
                 {
                     contractTitle.text = $"DEEP RECOVERY   /   +{run.ContractBonus} cr";

@@ -193,12 +193,8 @@ Shader "Hidden/EchoSound/EchoWaves"
                     float facing = saturate(dot(normal, normalize(_CameraWS.xyz - world)));
                     facing = max(facing, saturate(normal.y) * .85);
                     float falloff = (.35 + .65 * facing) / (1 + dist * .12);
-                    // Close surfaces break into large blots, as if the sensor is saturated.
-                    float close = 1 - smoothstep(1.2, 3.2, dist);
-                    float blot = max(Speckle(suv, 4, .46, .8), Speckle(suv * 1.37 + 7.1, 4, .4, .7));
-                    float3 blotHue = Hash21(floor(suv * 4)) > .8 ? float3(1, .35, .55) : hue;
-                    result = hue * bright * crumbs * 3.2 * falloff * (1 - close)
-                           + blotHue * bright * blot * close * 1.6;
+                    // Close surfaces keep the same fine points as far ones: no large saturated blots.
+                    result = hue * bright * crumbs * 3.2 * falloff;
                     // Silhouettes as dotted edges, plus the thin solid front of each wave.
                     result += hue * bright * outline * lerp(crumbs * 2.5 + .3 * falloff, 1.2, creature);
                     // Pickups glow green on their own, brighter when a sound reaches them.

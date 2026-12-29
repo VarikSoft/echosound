@@ -208,11 +208,11 @@ namespace EchoSound.UI
             if (!visible) { visor.SetVoice("", KeyCode.V, false); return; }
             string state = voice.State switch
             {
-                PushToTalkVoice.CaptureState.Starting => "Связь: подключение",
-                PushToTalkVoice.CaptureState.Listening => "Связь: слушаю",
-                PushToTalkVoice.CaptureState.Speaking => "Связь: в эфире",
-                PushToTalkVoice.CaptureState.Unavailable => "Микрофон недоступен",
-                _ => "Связь: тишина"
+                PushToTalkVoice.CaptureState.Starting => "Comms: connecting",
+                PushToTalkVoice.CaptureState.Listening => "Comms: listening",
+                PushToTalkVoice.CaptureState.Speaking => "Comms: on air",
+                PushToTalkVoice.CaptureState.Unavailable => "Microphone unavailable",
+                _ => "Comms: silent"
             };
             visor.SetVoice(state, voice.talkKey, true);
         }

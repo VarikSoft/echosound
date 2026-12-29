@@ -155,9 +155,9 @@
                 <ui:Label text="BALANCE" class="glow" style="font-size: 24px;" />
                 <ui:Label name="shop-bank" class="glow-amber" style="font-size: 44px;" />
             </ui:VisualElement>
-            <ui:VisualElement class="a row" style="left: 262px; top: 250px; align-items: flex-start;">
+            <ui:VisualElement class="a row compact" style="left: 255px; top: 250px; align-items: flex-start;">
                 <ui:VisualElement class="st-dark cell">
-                    <ui:VisualElement class="st-glass center" style="width: 294px; height: 230px;"><ui:VisualElement class="st-art" style="width: 230px; height: 150px; background-image: url('Art/Pouch.svg');" /></ui:VisualElement>
+                    <ui:VisualElement class="st-glass center" style="width: 200px; height: 180px;"><ui:VisualElement class="st-art" style="width: 170px; height: 112px; background-image: url('Art/Pouch.svg');" /></ui:VisualElement>
                     <ui:Label text="DECOYS" class="cell-name" />
                     <ui:Label text="3 → 4 decoys" class="cell-stat glow" />
                     <ui:VisualElement class="st-tag center" style="rotate: 4deg;">
@@ -167,7 +167,7 @@
                     <ui:Button name="buy-pouch" class="st-push" />
                 </ui:VisualElement>
                 <ui:VisualElement class="st-dark cell">
-                    <ui:VisualElement class="st-glass center" style="width: 294px; height: 230px;"><ui:VisualElement class="st-art" style="width: 230px; height: 150px; background-image: url('Art/Probe.svg');" /></ui:VisualElement>
+                    <ui:VisualElement class="st-glass center" style="width: 200px; height: 180px;"><ui:VisualElement class="st-art" style="width: 170px; height: 112px; background-image: url('Art/Probe.svg');" /></ui:VisualElement>
                     <ui:Label text="HYDROPHONE" class="cell-name" />
                     <ui:Label text="range 12 → 20 m" class="cell-stat glow" />
                     <ui:VisualElement class="st-tag center" style="rotate: -3deg;">
@@ -177,7 +177,7 @@
                     <ui:Button name="buy-hydrophone" class="st-push" />
                 </ui:VisualElement>
                 <ui:VisualElement class="st-dark cell">
-                    <ui:VisualElement class="st-glass center" style="width: 294px; height: 230px;"><ui:VisualElement class="st-art" style="width: 230px; height: 150px; background-image: url('Art/Cell.svg');" /></ui:VisualElement>
+                    <ui:VisualElement class="st-glass center" style="width: 200px; height: 180px;"><ui:VisualElement class="st-art" style="width: 170px; height: 112px; background-image: url('Art/Cell.svg');" /></ui:VisualElement>
                     <ui:Label text="RESERVE CELL" class="cell-name" />
                     <ui:Label text="stamina +25" class="cell-stat glow" />
                     <ui:VisualElement class="st-tag center" style="rotate: 2deg;">
@@ -186,8 +186,8 @@
                     </ui:VisualElement>
                     <ui:Button name="buy-cell" class="st-push" />
                 </ui:VisualElement>
-                <ui:VisualElement class="st-dark cell" style="margin-right: 0;">
-                    <ui:VisualElement class="st-glass center" style="width: 294px; height: 230px;"><ui:VisualElement class="st-art" style="width: 230px; height: 150px; background-image: url('Art/SalvagePack.svg');" /></ui:VisualElement>
+                <ui:VisualElement class="st-dark cell">
+                    <ui:VisualElement class="st-glass center" style="width: 200px; height: 180px;"><ui:VisualElement class="st-art" style="width: 170px; height: 112px; background-image: url('Art/SalvagePack.svg');" /></ui:VisualElement>
                     <ui:Label text="SALVAGE PACK" class="cell-name" />
                     <ui:Label text="cargo 1 → 2" class="cell-stat glow" />
                     <ui:VisualElement class="st-tag center" style="rotate: -2deg;">
@@ -195,6 +195,26 @@
                         <ui:VisualElement class="a st-tape" style="left: 56px; top: -16px; width: 90px; height: 30px; rotate: 2deg;" />
                     </ui:VisualElement>
                     <ui:Button name="buy-salvage-pack" class="st-push" />
+                </ui:VisualElement>
+                <ui:VisualElement class="st-dark cell">
+                    <ui:VisualElement class="st-glass center" style="width: 200px; height: 180px;"><ui:VisualElement class="st-art" style="width: 170px; height: 112px; background-image: url('Art/NightVision.svg');" /></ui:VisualElement>
+                    <ui:Label text="NIGHT VISION" class="cell-name" />
+                    <ui:Label text="far echo  ·  [N]" class="cell-stat glow" />
+                    <ui:VisualElement class="st-tag center" style="rotate: 3deg;">
+                        <ui:Label text="200 cr" />
+                        <ui:VisualElement class="a st-tape" style="left: 56px; top: -16px; width: 90px; height: 30px; rotate: -3deg;" />
+                    </ui:VisualElement>
+                    <ui:Button name="buy-night-vision" class="st-push" />
+                </ui:VisualElement>
+                <ui:VisualElement class="st-dark cell" style="margin-right: 0;">
+                    <ui:VisualElement class="st-glass center" style="width: 200px; height: 180px;"><ui:VisualElement class="st-art" style="width: 170px; height: 112px; background-image: url('Art/CamTablet.svg');" /></ui:VisualElement>
+                    <ui:Label text="CAM TABLET" class="cell-name" />
+                    <ui:Label text="room cams  ·  [Tab]" class="cell-stat glow" />
+                    <ui:VisualElement class="st-tag center" style="rotate: -3deg;">
+                        <ui:Label text="260 cr" />
+                        <ui:VisualElement class="a st-tape" style="left: 46px; top: -16px; width: 90px; height: 30px; rotate: 3deg;" />
+                    </ui:VisualElement>
+                    <ui:Button name="buy-camera-tablet" class="st-push" />
                 </ui:VisualElement>
             </ui:VisualElement>
             <ui:VisualElement class="a st-hazard" style="left: 230px; top: 880px; width: 1460px; height: 26px; opacity: 0.85;" />

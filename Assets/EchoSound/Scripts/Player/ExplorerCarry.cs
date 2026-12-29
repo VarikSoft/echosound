@@ -11,10 +11,21 @@ namespace EchoSound
         private Vector3 centre, grip;
         private Quaternion roll;
         private float weight, start, tilt;
+        private bool screen;
         public bool TwoHanded { get; private set; }
+        public bool Holding => held;
+        public GameObject Held => held ? held.gameObject : null;
+
+        /// <summary>A screen is raised in front of the face, square to the line of sight, instead of carried at the chest.</summary>
+        public void Hold(GameObject model, Camera owner, int kg, Vector3 contact, float angle, bool screen)
+        {
+            Hold(model, owner, kg, contact, angle);
+            this.screen = screen;
+        }
 
         public void Hold(GameObject model, Camera owner, int kg, Vector3 contact, float angle)
         {
+            screen = false;
             held = model.GetComponent<Renderer>();
             var bounds = model.GetComponent<MeshFilter>().sharedMesh.bounds;
             centre = bounds.center;
@@ -35,6 +46,7 @@ namespace EchoSound
         {
             if (echo && echo.HeldItem == held) echo.HeldItem = null;
             held = null;
+            screen = false;
             TwoHanded = false;
         }
 
@@ -63,6 +75,14 @@ namespace EchoSound
             var position = root.TransformPoint(pivot);
             var face = root.rotation * Quaternion.Euler(Mathf.Lerp(tilt + dip, 18, aside) - 14 * low,
                 TwoHanded ? 0 : 20, (TwoHanded ? 0 : -6) + sway * 65);
+            if (screen)
+            {
+                // Held up to the eyes along the line of sight, rising from the chest as it is lifted.
+                var look = root.rotation * Quaternion.Euler(Mathf.Clamp(pitch, -30, 60), 0, 0);
+                position = root.TransformPoint(new Vector3(0, 1.62f - drop + breath, .06f)) + look * new Vector3(0, -.03f, .155f)
+                    - root.up * (.32f * low);
+                face = look * Quaternion.Euler(-28 * low, 0, 0);
+            }
             var rotation = face * roll;
 
             // Both contacts share one translation. If the animated shoulder moves back,

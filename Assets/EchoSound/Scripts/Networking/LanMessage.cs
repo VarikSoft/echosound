@@ -18,6 +18,7 @@ namespace EchoSound.Networking
         public Color fabric;
         public Color trim;
         public int emote;
+        public bool tablet;
     }
 
     [Serializable]

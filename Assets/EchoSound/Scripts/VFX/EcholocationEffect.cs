@@ -96,6 +96,17 @@ namespace EchoSound.VFX
             }
         }
 
+        /// <summary>Swaps the composite shader at runtime, e.g. for night vision. Null restores the default.</summary>
+        public void UseShader(Shader shader)
+        {
+            if (shader == null) shader = Shader.Find("EchoSound/Echolocation");
+            if (shader == echolocationShader && material != null) return;
+            echolocationShader = shader;
+            if (material != null) DestroyImmediate(material);
+            material = null;
+            EnsureMaterial();
+        }
+
         private void EnsureMaterial()
         {
             if (material == null)

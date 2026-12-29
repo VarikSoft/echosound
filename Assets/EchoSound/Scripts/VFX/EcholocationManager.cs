@@ -16,6 +16,8 @@ namespace EchoSound.VFX
     {
         public const int MaxPulses = 16;
         public static EcholocationManager Instance { get; private set; }
+        /// <summary>Scales the visual reach of new pulses; night vision raises it. Hearing is unchanged.</summary>
+        public static float RangeScale = 1f;
         public EcholocationConfig config;
         public bool logPulses;
         private struct Pulse
@@ -118,7 +120,7 @@ namespace EchoSound.VFX
             pulses[next] = new Pulse
             {
                 Origin = sound.Position, Start = Now,
-                Radius = radius,
+                Radius = radius * Mathf.Max(.1f, RangeScale),
                 Speed = Mathf.Max(1, config.waveSpeed),
                 Intensity = intensity,
                 Decay = Mathf.Max(0.1f, config.trailDecayDuration * profile.decayMultiplier),
@@ -128,6 +130,19 @@ namespace EchoSound.VFX
             next = (next + 1) % MaxPulses;
             if (logPulses) Debug.Log($"Echo sphere: {sound.Type}, radius {VisualRadius(sound.Radius, sound.Intensity):F1}m", this);
         }
+        /// <summary>A visual-only blip, such as an indicator light. Nothing hears it.</summary>
+        public void EmitGlow(Vector3 position, float radius, float intensity, Color color, float decay = .45f)
+        {
+            EnsureConfig();
+            pulses[next] = new Pulse
+            {
+                Origin = position, Start = Now, Radius = radius, Speed = Mathf.Max(1, config.waveSpeed),
+                Intensity = intensity, Decay = decay, Width = Mathf.Max(.05f, config.waveFrontWidth),
+                Color = color, Active = true
+            };
+            next = (next + 1) % MaxPulses;
+        }
+
         public static float VisualRadius(float sourceRange, float loudness)
             => loudness <= 0 ? 0 : Mathf.Max(0.1f, sourceRange) * Mathf.Sqrt(Mathf.Clamp(loudness, 0f, 4f));
 

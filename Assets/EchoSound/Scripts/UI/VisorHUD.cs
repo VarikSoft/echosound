@@ -138,6 +138,7 @@ namespace EchoSound.UI
             objective = root.Q<Label>("objective");
             decoyCount = root.Q<Label>("decoys");
             tips = root.Q<Label>("tips");
+            if (decoyTip.Length + visionTip.Length + tabletTip.Length > 0) tips.text = "Map  [M]" + decoyTip + visionTip + tabletTip;
             crewState = root.Q<Label>("crew-state");
             Slots(false, false, true);
             root.style.display = shown ? DisplayStyle.Flex : DisplayStyle.None;
@@ -153,9 +154,33 @@ namespace EchoSound.UI
             root.style.display = visible ? DisplayStyle.Flex : DisplayStyle.None;
         }
 
+        private string decoyTip = "", visionTip = "";
+
         public void SetDecoyKeys(KeyCode key, bool rightClick)
         {
-            if (Bind()) tips.text = "Карта  [M]\nПриманка  [" + key + (rightClick ? " / ПКМ]" : "]");
+            decoyTip = "\nDecoy  [" + key + (rightClick ? " / RMB]" : "]");
+            Tips();
+        }
+
+        /// <summary>Night vision line under the tips; key None hides it.</summary>
+        public void SetNightVision(KeyCode key, bool on)
+        {
+            visionTip = key == KeyCode.None ? "" : "\nNight vision " + (on ? "on" : "off") + "  [" + key + "]";
+            Tips();
+        }
+
+        /// <summary>Camera tablet line under the tips; key None hides it.</summary>
+        public void SetTablet(KeyCode key)
+        {
+            tabletTip = key == KeyCode.None ? "" : "\nCameras  [" + key + "]";
+            Tips();
+        }
+
+        private string tabletTip = "";
+
+        private void Tips()
+        {
+            if (Bind()) tips.text = "Map  [M]" + decoyTip + visionTip + tabletTip;
         }
 
         public void SetVoice(string state, KeyCode key, bool visible)
@@ -197,7 +222,7 @@ namespace EchoSound.UI
             lastCargo = amount;
             cargo.text = amount.ToString();
             cargoGoal.text = $"/ {quota}";
-            weight.text = $"{carriedKg} кг";
+            weight.text = $"{carriedKg} kg";
             Slots(hand, pack, hasPack);
             ascent.EnableInClassList("hide", clock == null);
             if (clock != null) timer.text = clock;
@@ -289,10 +314,10 @@ namespace EchoSound.UI
             gauge.MarkDirtyRepaint();
             if (!mission.ClassListContains("hide")) bars.MarkDirtyRepaint();
             bool loud = noise > .7f;
-            noiseText.text = loud ? "громко" : noise > .15f ? "шумно" : "тихо";
+            noiseText.text = loud ? "loud" : noise > .15f ? "noisy" : "quiet";
             noiseText.style.color = loud ? Paper : Echo;
             deposit.EnableInClassList("hide", Time.time >= depositUntil);
-            decoyCount.text = $"приманки  {decoys}";
+            decoyCount.text = $"decoys  {decoys}";
             PlaceFinds();
         }
 
@@ -327,7 +352,7 @@ namespace EchoSound.UI
                 rings.generateVisualContent += c => Rings(c, scale);
                 findLayer.Add(rings);
                 findLayer.Add(Plate(core.Kind, x + 14 * scale, y - 40 * scale, 400, false));
-                findLayer.Add(Plate($"цена: {core.Value}", x + 14 * scale, y + 10 * scale, 280, true));
+                findLayer.Add(Plate($"value: {core.Value}", x + 14 * scale, y + 10 * scale, 280, true));
             }
         }
 

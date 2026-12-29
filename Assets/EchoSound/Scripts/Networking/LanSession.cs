@@ -536,6 +536,7 @@ namespace EchoSound.Networking
             member.pitch = Mathf.Clamp(pose.pitch, -85, 85);
             member.crouched = pose.crouched;
             member.emote = Mathf.Clamp(pose.emote, 0, 7);
+            member.tablet = pose.tablet;
             member.fabric = SafeColor(pose.fabric);
             member.trim = SafeColor(pose.trim);
             return true;

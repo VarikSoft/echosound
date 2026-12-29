@@ -10,9 +10,9 @@ namespace EchoSound.Testing
     {
         private const string UniformKey = "EchoSound_Uniform";
         private const string Hydrophone = "hydrophone", Pouch = "pouch", Cell = "cell";
-        private const string Pack = "salvage-pack";
+        private const string Pack = "salvage-pack", Vision = "night-vision", Tablet = "camera-tablet";
         private static readonly (string id, int price)[] Supplies =
-            { (Pouch, 60), (Hydrophone, 90), (Cell, 120), (Pack, 150) };
+            { (Pouch, 60), (Hydrophone, 90), (Cell, 120), (Pack, 150), (Vision, 200), (Tablet, 260) };
         private static readonly (string name, Color32 cloth, Color32 tape, int price)[] Suits =
         {
             ("Pelagic", new(43,82,88,255), new(255,143,28,255), 0),
@@ -92,6 +92,16 @@ namespace EchoSound.Testing
                 var stamina = diver.GetComponent<StaminaComponent>();
                 stamina.maxStamina += 25f;
                 stamina.currentStamina += 25f;
+            }
+            if (SalvageAccount.Owns(Vision))
+            {
+                if (!diver.TryGetComponent<NightVision>(out var vision)) vision = diver.gameObject.AddComponent<NightVision>();
+                vision.Set(false);
+            }
+            if (SalvageAccount.Owns(Tablet))
+            {
+                if (!diver.TryGetComponent<CameraTablet>(out var tablet)) tablet = diver.gameObject.AddComponent<CameraTablet>();
+                tablet.Lower();
             }
         }
 

@@ -206,9 +206,13 @@ namespace EchoSound
                 return;
             }
 
+            if (HoldStill) return;
             UpdateCamera();
             UpdateMovement();
         }
+
+        /// <summary>Set while the diver holds a hand-held screen: no looking or walking.</summary>
+        public bool HoldStill { get; set; }
 
         private void UpdateCamera()
         {

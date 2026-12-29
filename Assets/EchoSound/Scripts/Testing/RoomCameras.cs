@@ -1,0 +1,213 @@
+using System.Collections.Generic;
+using EchoSound.Generation;
+using EchoSound.Rooms;
+using EchoSound.VFX;
+using UnityEngine;
+
+namespace EchoSound.Testing
+{
+    /// <summary>
+    /// Security cameras that are part of every generated level, owned tablet or not. One per room,
+    /// high in its most open corner, sweeping slowly left and right. A tiny red light on each blinks
+    /// a weak visual blip of about a metre; nothing hears it. The camera tablet looks through them.
+    /// </summary>
+    public sealed class RoomCameras : MonoBehaviour
+    {
+        public const int MaxCameras = 10;
+        private const float MinShare = .5f, MaxShare = .8f;
+        private const float Sweep = 32, SweepPeriod = 8;
+        private const float BlinkPeriod = 2.6f, BlinkRadius = .8f, BlinkRange = 30;
+        private static readonly Color LedColor = new(1, .12f, .08f);
+
+        public sealed class Rig
+        {
+            public Transform pivot, led, front;
+            public Vector3 lookAt;
+            public float yaw, pitch, phase, nextBlink;
+            public string room;
+        }
+
+        private static RoomCameras instance;
+        private static Material body, glass, light;
+        private readonly List<Rig> rigs = new();
+        private LevelGenerator generator;
+        private GeneratedLevel builtFor;
+        private float nextSearch;
+
+        /// <summary>The current level's cameras, placed when it was generated.</summary>
+        public static IReadOnlyList<Rig> Current
+        {
+            get
+            {
+                if (!instance) return System.Array.Empty<Rig>();
+                instance.Refresh();
+                return instance.rigs;
+            }
+        }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        private static void Boot()
+        {
+            if (instance) return;
+            var holder = new GameObject("Room cameras") { hideFlags = HideFlags.HideInHierarchy };
+            DontDestroyOnLoad(holder);
+            instance = holder.AddComponent<RoomCameras>();
+        }
+
+        private void Update()
+        {
+            Refresh();
+            float t = Time.time;
+            var eye = Camera.main;
+            var echo = EcholocationManager.Instance;
+            foreach (var rig in rigs)
+            {
+                if (!rig.pivot) continue;
+                float swing = Mathf.Sin(t * Mathf.PI * 2 / SweepPeriod + rig.phase);
+                // Ease at the ends, like a motor reversing.
+                swing = Mathf.Sign(swing) * Mathf.Pow(Mathf.Abs(swing), .7f);
+                rig.pivot.rotation = Quaternion.Euler(rig.pitch, rig.yaw + swing * Sweep, 0);
+                if (t < rig.nextBlink) continue;
+                rig.nextBlink = t + BlinkPeriod;
+                // Only nearby lights take one of the few pulse slots.
+                if (echo && eye && (eye.transform.position - rig.led.position).sqrMagnitude < BlinkRange * BlinkRange)
+                    echo.EmitGlow(rig.led.position, BlinkRadius, 2f, LedColor, .7f);
+            }
+        }
+
+        private void Refresh()
+        {
+            if (!generator && Time.unscaledTime >= nextSearch)
+            {
+                nextSearch = Time.unscaledTime + 1;
+                generator = FindAnyObjectByType<LevelGenerator>();
+            }
+            var level = generator ? generator.Current : null;
+            if (level == builtFor && !rigs.Exists(r => !r.pivot)) return;
+            foreach (var rig in rigs) if (rig.pivot) Destroy(rig.pivot.parent.gameObject);
+            rigs.Clear();
+            builtFor = level;
+            if (level == null) return;
+            foreach (int i in Pick(level, generator.seed))
+                Place(level.Rooms[i], i);
+        }
+
+        // Half to four fifths of the rooms get a camera, at most ten, spread over the floor: each next
+        // camera goes to the room farthest from those already chosen. Seeded by the level, so every
+        // diver in a crew sees the same cameras.
+        private static List<int> Pick(GeneratedLevel level, int seed)
+        {
+            var rooms = new List<int>();
+            for (int i = 0; i < level.Rooms.Count; i++) if (level.Rooms[i]) rooms.Add(i);
+            var random = new System.Random(seed * 7919 + 17);
+            float share = MinShare + (float)random.NextDouble() * (MaxShare - MinShare);
+            int count = Mathf.Clamp(Mathf.RoundToInt(rooms.Count * share), Mathf.Min(1, rooms.Count), MaxCameras);
+            var chosen = new List<int>();
+            if (count == 0) return chosen;
+            chosen.Add(rooms[random.Next(rooms.Count)]);
+            while (chosen.Count < count)
+            {
+                int best = -1;
+                float far = -1;
+                foreach (int candidate in rooms)
+                {
+                    if (chosen.Contains(candidate)) continue;
+                    var at = level.Rooms[candidate].transform.position;
+                    float near = float.MaxValue;
+                    foreach (int c in chosen) near = Mathf.Min(near, (level.Rooms[c].transform.position - at).sqrMagnitude);
+                    // A little jitter so equal gaps do not always resolve the same way.
+                    near *= 1 + (float)random.NextDouble() * .15f;
+                    if (near > far) { far = near; best = candidate; }
+                }
+                chosen.Add(best);
+            }
+            // Numbered from the lift outward.
+            chosen.Sort();
+            return chosen;
+        }
+
+        private void Place(RoomTemplate room, int index)
+        {
+            var renderers = room.GetComponentsInChildren<Renderer>();
+            if (renderers.Length == 0) return;
+            var bounds = renderers[0].bounds;
+            foreach (var r in renderers) bounds.Encapsulate(r.bounds);
+            float floor = bounds.min.y;
+            float ceiling = Mathf.Min(bounds.max.y, floor + room.roomHeight);
+            float top = ceiling - .45f;
+            var centre = new Vector3(bounds.center.x, top, bounds.center.z);
+
+            // The high corner with the most free line of sight to the centre, pulled back from the first wall.
+            // Cast at ceiling height, above props, so the camera ends up on a wall rather than on a crate.
+            var position = centre;
+            var direction = Vector3.forward;
+            float best = -1;
+            for (int c = 0; c < 4; c++)
+            {
+                var far = new Vector3(bounds.center.x + bounds.extents.x * (c % 2 == 0 ? -.85f : .85f), top,
+                                      bounds.center.z + bounds.extents.z * (c < 2 ? -.85f : .85f));
+                var toward = far - centre;
+                float free = Physics.Raycast(centre, toward.normalized, out var hit, toward.magnitude, ~0, QueryTriggerInteraction.Ignore)
+                    ? hit.distance : toward.magnitude;
+                // Prefer a different corner in each room when several are equally open.
+                free += ((c + index) % 4) * .01f;
+                if (free <= best) continue;
+                best = free;
+                direction = toward;
+                position = centre + toward.normalized * free;
+            }
+            position -= direction.normalized * .45f;
+
+            // The mount stays fixed under the ceiling; the head turns on it.
+            var mount = new GameObject($"Room camera {rigs.Count + 1:00}").transform;
+            mount.SetParent(room.transform, true);
+            mount.position = position;
+            // The rod reaches the first thing overhead: a beam or the ceiling.
+            float drop = Physics.Raycast(position, Vector3.up, out var above, ceiling - position.y + .5f, ~0, QueryTriggerInteraction.Ignore)
+                ? above.distance : ceiling - position.y;
+            drop = Mathf.Max(.08f, drop);
+            Part(PrimitiveType.Cylinder, mount, new Vector3(0, (drop + .05f) * .5f, 0), new Vector3(.03f, (drop - .05f) * .5f, .03f), Body);
+            Part(PrimitiveType.Cube, mount, new Vector3(0, drop, 0), new Vector3(.12f, .015f, .12f), Body);
+
+            var pivot = new GameObject("Head").transform;
+            pivot.SetParent(mount, false);
+            var lookAt = new Vector3(bounds.center.x, floor + .3f, bounds.center.z);
+            var look = Quaternion.LookRotation(lookAt - position).eulerAngles;
+            // The head turns about the rod. The tablet's lens sits at the front, at Head/Lens, so the
+            // body stays behind its near plane.
+            Part(PrimitiveType.Cube, pivot, new Vector3(0, 0, 0), new Vector3(.11f, .09f, .2f), Body);
+            Part(PrimitiveType.Cube, pivot, new Vector3(0, .052f, .025f), new Vector3(.13f, .012f, .25f), Body);
+            var lens = Part(PrimitiveType.Cylinder, pivot, new Vector3(0, 0, .1f), new Vector3(.065f, .012f, .065f), Glass);
+            lens.localRotation = Quaternion.Euler(90, 0, 0);
+            var led = Part(PrimitiveType.Sphere, pivot, new Vector3(.042f, .03f, .103f), Vector3.one * .016f, Light);
+            var front = new GameObject("Front").transform;
+            front.SetParent(pivot, false);
+            front.localPosition = new Vector3(0, 0, .115f);
+
+            rigs.Add(new Rig
+            {
+                pivot = pivot, led = led, front = front, lookAt = lookAt,
+                yaw = look.y, pitch = Mathf.Clamp(look.x > 180 ? look.x - 360 : look.x, 8, 40),
+                phase = rigs.Count * 1.7f, nextBlink = Time.time + rigs.Count * .37f,
+                room = string.IsNullOrEmpty(room.displayName) ? "Room" : room.displayName
+            });
+        }
+
+        private static Transform Part(PrimitiveType shape, Transform parent, Vector3 position, Vector3 scale, Material material)
+        {
+            var part = GameObject.CreatePrimitive(shape);
+            Destroy(part.GetComponent<Collider>());
+            part.transform.SetParent(parent, false);
+            part.transform.localPosition = position;
+            part.transform.localScale = scale;
+            var renderer = part.GetComponent<Renderer>();
+            renderer.sharedMaterial = material;
+            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            return part.transform;
+        }
+
+        private static Material Body => body ? body : body = new Material(Shader.Find("Standard")) { name = "Room camera", color = new Color(.55f, .58f, .58f) };
+        private static Material Glass => glass ? glass : glass = new Material(Shader.Find("Standard")) { name = "Room camera lens", color = new Color(.04f, .05f, .06f) };
+        private static Material Light => light ? light : light = new Material(Shader.Find("Unlit/Color")) { name = "Room camera light", color = LedColor };
+    }
+}

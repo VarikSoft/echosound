@@ -26,7 +26,11 @@ namespace EchoSound.Testing
         public int Value => mission ? mission.Run.ValueOf(room) : 0;
         public Transform Root => transform;
 
-        protected override void OnEnable() { base.OnEnable(); EchoSound.UI.VisorHUD.Finds.Add(this); }
+        // Night vision swaps the renderer's material; the carried copy and restore use this one.
+        private Material ownMaterial;
+        internal Material OwnMaterial => ownMaterial ? ownMaterial : ownMaterial = GetComponent<Renderer>().sharedMaterial;
+
+        protected override void OnEnable() { base.OnEnable(); _ = OwnMaterial; EchoSound.UI.VisorHUD.Finds.Add(this); }
         protected override void OnDisable() { base.OnDisable(); EchoSound.UI.VisorHUD.Finds.Remove(this); }
         public float HalfHeight { get; private set; }
         public Vector3 Centre => transform.position + Vector3.up * HalfHeight;
@@ -37,7 +41,7 @@ namespace EchoSound.Testing
             if (!model)
             {
                 model = new GameObject("Carried salvage", typeof(MeshFilter), typeof(MeshRenderer));
-                model.GetComponent<MeshRenderer>().sharedMaterial = GetComponent<Renderer>().sharedMaterial;
+                model.GetComponent<MeshRenderer>().sharedMaterial = OwnMaterial;
                 model.transform.SetParent(socket, false);
             }
             model.GetComponent<MeshFilter>().sharedMesh = item.mesh;

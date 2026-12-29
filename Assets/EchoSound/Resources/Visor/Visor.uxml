@@ -1,46 +1,53 @@
 <ui:UXML xmlns:ui="UnityEngine.UIElements">
   <Style src="Visor.uss" />
   <ui:VisualElement name="screen" class="screen" picking-mode="Ignore">
-    <ui:VisualElement name="cluster" class="a" style="left: 20px; top: 40px; width: 520px; height: 480px; transform-origin: 0 0; rotate: -14deg; scale: 1.2 0.88; translate: 0 60px;">
-      <ui:VisualElement name="gauge" class="a" style="left: 40px; top: 30px; width: 380px; height: 380px;" />
-      <ui:VisualElement name="sonar" class="a" style="left: 130px; top: 80px; width: 220px; height: 220px;" />
-      <ui:VisualElement class="a icon" style="left: 70px; top: 150px; width: 40px; height: 40px; background-image: url('Icons/sound-waves.png'); -unity-background-image-tint-color: rgb(80, 235, 196); rotate: -20deg;" />
-      <ui:Label text="0" class="a echo" style="left: 104px; top: 196px; font-size: 18px; letter-spacing: 1px;" />
-      <ui:Label text="max" class="a echo" style="left: 236px; top: 34px; font-size: 18px; letter-spacing: 1px;" />
-      <ui:Label name="noise-text" text="quiet" class="a echo" style="left: 70px; top: 70px; font-size: 22px; rotate: -40deg;" />
-      <ui:Label name="weight" text="0 kg" class="a amber" style="left: 352px; top: 300px; font-size: 22px;" />
+    <!-- Sonar disc with noise ticks, stamina arc and suit arc, squashed and tilted like a dial seen at an angle. -->
+    <ui:VisualElement name="cluster" class="a" style="left: 140px; top: -20px; width: 440px; height: 440px; scale: 1 0.82; rotate: -12deg;">
+      <ui:VisualElement name="gauge" class="a" style="left: 0; top: 0; width: 440px; height: 440px;" />
+      <ui:Label name="noise-text" text="тихо" class="a echo" style="left: 60px; top: 110px; font-size: 24px; letter-spacing: 1px;" />
+      <ui:Label name="weight" text="0 кг" class="a amber" style="left: 350px; top: 330px; font-size: 24px; letter-spacing: 1px;" />
     </ui:VisualElement>
-    <ui:VisualElement name="mission" class="a hide" style="left: 0; top: 0; width: 1920px; height: 1080px;" picking-mode="Ignore">
-    <ui:VisualElement class="a plate total" style="right: 150px; top: 56px; width: 560px; height: 116px; flex-direction: row; align-items: flex-end; padding: 16px 26px; rotate: 2.5deg;">
-      <ui:Label text="ГРУЗ:" style="font-size: 34px; margin-bottom: 12px;" />
-      <ui:Label name="cargo" text="40" style="font-size: 72px; margin-left: 18px; letter-spacing: 2px;" />
-      <ui:Label name="cargo-goal" text=" / 100" style="font-size: 30px; margin-bottom: 10px;" />
-    </ui:VisualElement>
-    <ui:VisualElement name="bars" class="a" style="right: 60px; top: 62px; width: 80px; height: 110px; rotate: 2.5deg;">
-    </ui:VisualElement>
-    <ui:Label name="deposit" text="+ 12" class="a plate value hide" style="right: 170px; top: 188px; font-size: 26px; rotate: 2deg;" />
-    </ui:VisualElement>
-    <ui:Label name="tips" text="Карта : [M]&#10;Импульс : [ПКМ]" class="a" style="right: 150px; top: 240px; font-size: 26px; -unity-text-align: upper-right; rotate: 1.5deg;" />
 
-    <ui:VisualElement name="ascent" class="a amber hide" style="left: 830px; top: 36px; width: 260px; rotate: -1deg; border-width: 2px; border-color: rgb(232, 137, 43); padding: 6px 0; align-items: center;">
-      <ui:Label name="timer" text="01:15" style="font-size: 46px;" />
-      <ui:Label text="подъём" style="font-size: 18px;" />
+    <ui:VisualElement name="mission" class="a hide" style="left: 0; top: 0; width: 1920px; height: 1080px;" picking-mode="Ignore">
+      <ui:VisualElement class="a tape" style="left: 1320px; top: 88px; width: 440px; height: 84px; rotate: -2deg; flex-direction: row; align-items: center; padding-left: 24px;">
+        <ui:Label text="СДАНО" class="ink" style="font-size: 30px; letter-spacing: 2px; width: 176px;" />
+        <ui:Label name="cargo" text="0" class="ink" style="font-size: 56px; letter-spacing: 2px;" />
+        <ui:Label name="cargo-goal" text="/ 25" class="ink" style="margin-left: 16px; font-size: 56px; letter-spacing: 2px;" />
+      </ui:VisualElement>
+      <ui:VisualElement name="bars" class="a" style="left: 1790px; top: 90px; width: 60px; height: 76px;" />
+      <ui:Label name="deposit" text="+ 12" class="a echo hide" style="left: 1340px; top: 186px; font-size: 26px; letter-spacing: 2px;" />
+    </ui:VisualElement>
+    <ui:Label name="tips" text="Карта  [M]&#10;Приманка  [G]" class="a echo" style="right: 160px; top: 205px; font-size: 26px; letter-spacing: 1px; -unity-text-align: upper-right; opacity: 0.85;" />
+
+    <ui:VisualElement name="ascent" class="a hide" style="left: 0; top: 40px; width: 1920px; align-items: center;">
+      <ui:Label name="timer" text="01:15" class="amber" style="font-size: 46px; letter-spacing: 2px;" />
+      <ui:Label text="подъём" class="amber" style="font-size: 20px; letter-spacing: 2px;" />
     </ui:VisualElement>
 
     <ui:VisualElement name="finds" class="a" style="left: 0; top: 0; width: 1920px; height: 1080px;" picking-mode="Ignore" />
 
-    <ui:VisualElement name="crew" class="a" style="left: 70px; top: 830px; width: 420px; height: 140px; rotate: 2deg;">
-      <ui:VisualElement name="crew-frame" class="a" style="left: 0; top: 0; width: 420px; height: 140px;" />
-      <ui:Label name="crew-state" text="Связь: тишина" class="a blue" style="left: 28px; top: 30px; font-size: 24px;" />
-      <ui:Label name="crew-key" text="Держи [V] чтобы говорить." class="a blue" style="left: 34px; top: 70px; font-size: 20px; opacity: 0.7; rotate: -1deg;" />
+    <ui:VisualElement name="training" class="a hide" style="left: 96px; top: 600px; width: 560px;">
+      <ui:Label name="training-title" text="учебное погружение" class="echo" style="font-size: 20px; letter-spacing: 2px; opacity: 0.7; margin-bottom: 8px;" />
+      <ui:Label name="training-text" text="" style="font-size: 24px; letter-spacing: 1px; white-space: normal; opacity: 0.85;" />
     </ui:VisualElement>
-    <ui:Label name="objective" text="" class="a" style="left: 96px; top: 1000px; font-size: 28px; opacity: 0.9; rotate: -1.5deg;" />
 
-    <ui:VisualElement name="slots" class="a" style="left: 800px; top: 910px; width: 230px; height: 104px; scale: 1.25 1.25; rotate: -1.5deg;">
-      <ui:VisualElement name="slot-hand" class="a icon hide" style="left: 18px; top: 18px; width: 66px; height: 66px; background-image: url('Icons/wire-coil.png'); -unity-background-image-tint-color: rgb(232, 137, 43);" />
-      <ui:VisualElement name="slot-pack" class="a icon" style="left: 152px; top: 30px; width: 40px; height: 40px; background-image: url('Icons/backpack.png'); -unity-background-image-tint-color: rgba(96, 104, 230, 0.35);" />
+    <ui:VisualElement name="lift" class="a hide" style="left: 0; top: 674px; width: 1920px; align-items: center;">
+      <ui:VisualElement class="tape amber-tape" style="padding: 14px 26px 16px 22px; rotate: 1deg;">
+        <ui:Label text="ЛИФТ 01 ЗАКРЫТ" class="amber" style="font-size: 28px; letter-spacing: 2px; margin-bottom: 6px;" />
+        <ui:Label name="lift-requirement" text="Сдай груз в контейнер справа от лифта" style="font-size: 20px; opacity: 0.82;" />
+      </ui:VisualElement>
     </ui:VisualElement>
-    <ui:VisualElement name="decoy-icon" class="a icon" style="left: 1100px; top: 952px; width: 44px; height: 44px; background-image: url('Icons/radar-sweep.png'); -unity-background-image-tint-color: rgb(63, 199, 166);" />
-    <ui:Label name="decoys" text="приманки  3" class="a echo" style="left: 1154px; top: 954px; font-size: 30px;" />
+
+    <ui:Label name="crew-state" text="Связь: тишина  [V]" class="a echo" style="left: 110px; top: 850px; font-size: 26px; letter-spacing: 1px;" />
+    <ui:Label name="objective" text="" class="a" style="left: 110px; top: 900px; font-size: 28px; letter-spacing: 1px; opacity: 0.9;" />
+
+    <!-- Hand, pack and decoys as one block centred under the view. -->
+    <ui:VisualElement name="items" class="a" style="left: 0; top: 896px; width: 1920px; flex-direction: row; justify-content: center; align-items: center;">
+      <ui:VisualElement name="slot-hand" class="icon" style="width: 44px; height: 44px; background-image: url('Icons/wire-coil.png');" />
+      <ui:VisualElement name="slot-split" style="width: 2px; height: 36px; margin-left: 38px; margin-right: 28px; background-color: rgba(80, 235, 196, 0.45);" />
+      <ui:VisualElement name="slot-pack" class="icon" style="width: 44px; height: 44px; background-image: url('Icons/backpack.png');" />
+      <ui:VisualElement name="decoy-icon" class="icon" style="width: 36px; height: 36px; margin-left: 46px; background-image: url('Icons/radar-sweep.png'); -unity-background-image-tint-color: rgba(80, 235, 196, 0.8);" />
+      <ui:Label name="decoys" text="приманки  3" class="echo" style="font-size: 26px; letter-spacing: 1px; margin-left: 8px; opacity: 0.85;" />
+    </ui:VisualElement>
   </ui:VisualElement>
 </ui:UXML>

@@ -1,0 +1,18 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" editor-extension-mode="False">
+    <Style src="Common.uss" />
+    <Style src="Stations.uss" />
+    <Style src="HUD.uss" />
+<ui:VisualElement class="echo screen">
+<ui:VisualElement class="st"><ui:VisualElement class="a st-hazard center" style="left: 700px; top: 700px; width: 520px; height: 250px;"><ui:VisualElement class="st-metal center" style="width: 480px; height: 210px;"><ui:VisualElement class="row"><ui:Label text="TAP" class="painted" style="font-size: 30px;" />
+<ui:Label name="escape-key" text="SPACE" class="cap" style="min-width: 160px; height: 60px; font-size: 26px; margin: 0 18px;" />
+<ui:Label text="BREAK FREE" class="painted" style="font-size: 30px;" />
+</ui:VisualElement>
+<ui:VisualElement class="slot" style="width: 400px; height: 18px; margin-top: 22px;"><ui:VisualElement name="grip-time" class="" style="width: 62%; background-color: rgb(255, 90, 80);"></ui:VisualElement>
+</ui:VisualElement>
+<ui:VisualElement class="slot" style="width: 400px; height: 18px; margin-top: 12px;"><ui:VisualElement name="effort" class="" style="width: 40%;"></ui:VisualElement>
+</ui:VisualElement>
+</ui:VisualElement>
+</ui:VisualElement>
+</ui:VisualElement>
+</ui:VisualElement>
+</ui:UXML>

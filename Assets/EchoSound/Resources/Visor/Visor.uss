@@ -1,13 +1,14 @@
-/* Prototype visor HUD: flat translucent plates, thin lines, wide letter spacing. */
+/* Visor HUD: pixel type, mint and amber on dark, torn tape for the two notices that matter.
+ */
 .screen { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px;
-    -unity-font: url("PixelifySans.ttf"); color: rgb(233, 238, 240); letter-spacing: 6px; }
+    -unity-font: url("Tiny5.ttf"); color: rgb(226, 236, 236); }
 .a { position: absolute; }
 .hide { display: none; }
 .echo { color: rgb(80, 235, 196); }
-.amber { color: rgb(255, 150, 40); }
-.blue { color: rgb(120, 130, 255); }
+.amber { color: rgb(240, 150, 50); }
+.ink { color: rgb(24, 30, 30); }
+.icon { -unity-background-scale-mode: scale-to-fit; }
+.tape { background-image: url("total.png"); -unity-background-scale-mode: stretch-to-fill; -unity-background-image-tint-color: rgba(62, 178, 150, 0.92); }
+.amber-tape { -unity-background-image-tint-color: rgba(120, 70, 24, 0.92); }
 .plate { background-image: url("plate.png"); -unity-background-scale-mode: stretch-to-fill; -unity-background-image-tint-color: rgba(44, 190, 150, 0.88); color: rgba(150, 245, 215, 0.7); padding: 6px 14px; }
 .plate.value { -unity-background-image-tint-color: rgba(34, 140, 112, 0.8); font-size: 21px; }
-
-.icon { -unity-background-scale-mode: scale-to-fit; }
-.total { background-image: url("total.png"); -unity-background-image-tint-color: rgba(44, 190, 150, 0.92); color: rgba(150, 255, 220, 0.95); }

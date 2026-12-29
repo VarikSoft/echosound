@@ -1,0 +1,181 @@
+/* Physical-console look shared by every screen: painted metal, glass screens, paper tags and lit push buttons. */
+/* The panel is 1440 units wide; consoles are laid out on a 1920x1080 stage scaled to fit and centred. */
+.echo .st-layer, .echo.vs #store.layer, .echo.vs #crew.layer, .echo.vs #charts.layer { background-color: rgba(0, 0, 0, 0.62); padding: 0; }
+.echo .st {
+    position: absolute; left: 50%; top: 50%; width: 1920px; height: 1080px;
+    margin-left: -960px; margin-top: -540px;
+    transform-origin: center; scale: 0.75 0.75;
+    -unity-font-definition: url("../Resources/Visor/PixelifySans.ttf");
+}
+.echo .st Label, .echo .st Button { -unity-font-definition: url("../Resources/Visor/PixelifySans.ttf"); letter-spacing: 3px; }
+.echo .st .a { position: absolute; }
+.echo .st .row { flex-direction: row; align-items: center; }
+.echo .st .center { align-items: center; justify-content: center; }
+
+/* Surfaces. */
+.echo .st .st-metal { background-image: url("Art/Stations/metal.png"); -unity-slice-left: 40; -unity-slice-right: 40; -unity-slice-top: 40; -unity-slice-bottom: 40; }
+.echo .st .st-dark { background-image: url("Art/Stations/metal_dark.png"); -unity-slice-left: 20; -unity-slice-right: 20; -unity-slice-top: 20; -unity-slice-bottom: 20; }
+.echo .st .st-plate { background-image: url("Art/Stations/nameplate.png"); -unity-slice-left: 30; -unity-slice-right: 30; -unity-slice-top: 30; -unity-slice-bottom: 30; }
+.echo .st .st-glass { background-image: url("Art/Stations/screen.png"); -unity-slice-left: 36; -unity-slice-right: 36; -unity-slice-top: 36; -unity-slice-bottom: 36; }
+.echo .st .st-tag { background-image: url("Art/Stations/tag.png"); -unity-background-scale-mode: stretch-to-fill; }
+.echo .st .st-tape { background-image: url("Art/Stations/tape.png"); -unity-background-scale-mode: stretch-to-fill; }
+.echo .st .st-hazard { background-image: url("Art/Stations/hazard.png"); background-repeat: repeat repeat; background-size: 128px 40px; }
+.echo .st .st-paper { background-image: url("Art/Stations/clipboard.png"); -unity-background-scale-mode: stretch-to-fill; }
+.echo .st .st-vents { background-image: url("Art/Stations/vents.png"); -unity-background-scale-mode: stretch-to-fill; }
+.echo .st .st-art { -unity-background-scale-mode: scale-to-fit; -unity-background-image-tint-color: rgb(80, 235, 196); }
+
+/* Type. */
+.echo .st .engraved { color: rgb(30, 26, 18); }
+.echo .st .painted { color: rgb(190, 200, 198); }
+.echo .st .glow { color: rgb(80, 235, 196); text-shadow: 0 0 6px rgba(80, 235, 196, 0.8); }
+.echo .st .glow-amber { color: rgb(255, 160, 60); text-shadow: 0 0 6px rgba(255, 150, 40, 0.8); }
+.echo .st .ink { color: rgb(40, 38, 46); }
+.echo .st .stamp { color: rgba(186, 40, 36, 0.85); border-width: 3px; border-color: rgba(186, 40, 36, 0.75); padding: 2px 10px; }
+
+/* Shared buttons: reset the menu look. */
+.echo .st Button {
+    margin: 0; padding: 0; border-width: 0; border-radius: 0;
+    background-color: transparent; translate: 0 0;
+    transition-duration: 0s;
+    -unity-text-align: middle-center; justify-content: center;
+}
+.echo .st Button:active { background-color: transparent; translate: 0 2px; }
+.echo .st Button:disabled { opacity: 1; }
+
+/* Metal plate keys (back, switch station). */
+.echo .st .st-key { background-image: url("Art/Stations/nameplate.png"); -unity-slice-left: 30; -unity-slice-right: 30; -unity-slice-top: 30; -unity-slice-bottom: 30;
+    height: 64px; padding: 0 52px; color: rgb(30, 26, 18); font-size: 26px; }
+.echo .st .st-key:hover, .echo .st .st-key:focus { -unity-background-image-tint-color: rgb(255, 236, 190); color: rgb(30, 26, 18); }
+
+/* Lit round push button with its caption on the right. */
+.echo .st .st-push {
+    height: 100px; padding-left: 108px; padding-right: 10px;
+    background-image: url("Art/Stations/btn_on.png"); background-size: 100px 100px;
+    background-position-x: left; background-repeat: no-repeat no-repeat;
+    -unity-text-align: middle-left; color: rgb(190, 200, 198); font-size: 24px;
+}
+.echo .st .st-push:hover, .echo .st .st-push:focus { color: rgb(80, 235, 196); }
+.echo .st .st-push:disabled, .echo .st .st-push.owned { background-image: url("Art/Stations/btn_off.png"); color: rgba(190, 200, 198, 0.5); }
+.echo .st .st-push.owned { color: rgb(80, 235, 196); }
+.echo .st .st-push.amber { background-image: url("Art/Stations/btn_amber_on.png"); }
+
+/* Big amber key (equip, descend). */
+.echo .st .st-launch { background-image: url("Art/Stations/launch.png"); -unity-slice-left: 40; -unity-slice-right: 40; -unity-slice-top: 40; -unity-slice-bottom: 40;
+    color: rgb(30, 14, 0); }
+.echo .st .st-launch:hover, .echo .st .st-launch:focus { -unity-background-image-tint-color: rgb(255, 225, 185); }
+.echo .st .st-launch:disabled { -unity-background-image-tint-color: rgba(255, 255, 255, 0.55); }
+
+/* Supply cells. */
+.echo .st .cell { width: 330px; height: 600px; margin-right: 24px; padding: 18px; align-items: center; }
+.echo .st .cell-name { font-size: 30px; margin-top: 18px; color: rgb(190, 200, 198); -unity-text-align: middle-center; }
+.echo .st .cell-stat { font-size: 20px; margin-top: 4px; -unity-text-align: middle-center; }
+.echo .st .cell .st-tag { width: 200px; height: 96px; margin-top: 26px; }
+.echo .st .cell .st-tag Label { font-size: 40px; color: rgb(40, 38, 46); -unity-text-align: middle-center; }
+.echo .st .cell .st-push { margin-top: 22px; width: 270px; font-size: 21px; }
+
+/* Locker. */
+.echo .st #turn-suit { position: absolute; top: 10px; right: 10px; height: 44px; padding: 0 20px; font-size: 18px; }
+.echo .st #palette { flex-direction: row; flex-wrap: wrap; margin-top: 18px; width: 380px; }
+.echo .st #palette .swatch { width: 62px; height: 62px; margin: 0 10px 10px 0; padding: 4px; border-width: 4px; border-color: transparent; border-radius: 31px; }
+.echo .st #palette .swatch VisualElement { flex-grow: 1; border-radius: 4px; }
+.echo .st #palette .swatch:hover, .echo .st #palette .swatch:focus { border-color: rgba(40, 38, 46, 0.4); }
+.echo .st #palette .chosen, .echo .st #palette .chosen:focus { border-color: rgba(186, 40, 36, 0.9); }
+.echo .st #echo-trace { flex-grow: 1; height: 50px; flex-direction: row; align-items: center; }
+.echo .st #echo-trace VisualElement { width: 4px; margin-left: 3px; background-color: rgb(80, 235, 196); }
+.echo .st #dye-name { font-size: 30px; color: rgb(40, 38, 46); }
+.echo .st #dye-price { font-size: 20px; rotate: 8deg; }
+.echo .st #apply-suit { width: 440px; height: 92px; font-size: 30px; padding-bottom: 8px; }
+.echo .st .berth { height: 40px; font-size: 18px; color: rgba(40, 38, 46, 0.45); -unity-text-align: lower-left; padding-bottom: 8px; }
+.echo .st .berth.assigned { color: rgb(40, 38, 46); }
+.echo .st #ready { width: 380px; }
+.echo .st #crew-voice-controls { flex-direction: row; flex-wrap: wrap; }
+.echo .st #crew-voice-controls Button { height: 40px; padding: 0 16px; margin: 6px 8px 0 0; font-size: 16px; }
+
+/* Lift floors: one lit lamp per sector. */
+.echo .st .tier { height: 108px; flex-direction: row; align-items: center; padding: 0; margin: 0; background-color: transparent; border-width: 0; }
+.echo .st .tier:hover, .echo .st .tier:focus { background-color: rgba(80, 235, 196, 0.06); border-width: 0; }
+.echo .st .tier.selected { background-image: none; background-color: transparent; border-width: 0; padding-left: 0; }
+.echo .st .tier .lamp { width: 100px; height: 100px; background-image: url("Art/Stations/btn_off.png"); }
+.echo .st .tier.selected .lamp { background-image: url("Art/Stations/btn_on.png"); }
+.echo .st .tier .code { width: 84px; margin-left: 10px; font-size: 44px; color: rgb(190, 200, 198); }
+.echo .st .tier.selected .code { color: rgb(80, 235, 196); }
+.echo .st .tier .sector-info { flex-grow: 1; }
+.echo .st .tier .sector-title { font-size: 20px; color: rgb(190, 200, 198); }
+.echo .st .tier.selected .sector-title { color: rgb(80, 235, 196); }
+.echo .st .tier .detail { margin-top: 4px; }
+.echo .st .tier .size, .echo .st .tier .threat { font-size: 15px; color: rgba(190, 200, 198, 0.55); border-width: 0; padding: 0; margin-right: 12px; }
+.echo .st #B3 .threat, .echo .st #B4 .threat, .echo .st #B5 .threat { color: rgb(255, 160, 60); }
+.echo .st #B6 .threat { color: rgb(255, 110, 90); }
+.echo .st .tier .depth { font-size: 18px; color: rgb(255, 160, 60); width: 80px; -unity-text-align: middle-right; margin-right: 8px; }
+.echo .st .tier .check { display: none; }
+.echo .st .tier .lock-tape { display: none; }
+.echo .st .tier.locked { opacity: 1; background-color: transparent; }
+.echo .st .tier.locked .lamp { opacity: 0.35; }
+.echo .st .tier.locked .code { opacity: 0.45; }
+.echo .st .tier.locked .sector-info, .echo .st .tier.locked .depth { visibility: hidden; }
+.echo .st .tier.locked .lock-tape { display: flex; position: absolute; left: 196px; top: 34px; width: 220px; height: 40px; font-size: 22px; color: rgb(64, 46, 20); -unity-text-align: middle-center; }
+
+.echo .st #enter { width: 230px; height: 320px; }
+.echo .st #enter-text { font-size: 46px; rotate: -90deg; width: 300px; color: rgb(30, 14, 0); -unity-text-align: middle-center; }
+.echo .st .switch { height: 100px; padding-left: 74px; padding-right: 6px; font-size: 18px; color: rgb(190, 200, 198); -unity-text-align: middle-left; white-space: normal;
+    background-image: url("Art/Stations/toggle_off.png"); background-size: 60px 100px; background-position-x: left; background-repeat: no-repeat no-repeat; }
+.echo .st .switch:hover, .echo .st .switch:focus { color: rgb(80, 235, 196); }
+.echo .st .switch.accepted { background-image: url("Art/Stations/toggle_on.png"); color: rgb(80, 235, 196); }
+.echo .st #training { background-image: url("Art/Stations/btn_amber_on.png"); background-size: 90px 90px; padding-left: 98px; }
+
+/* ID rules from Dock.uss and DockVisor.uss would otherwise win over the classes above. */
+.echo .st #echo-preview { margin: 0; border-width: 0; }
+.echo .st #apply-suit { margin: 0; justify-content: center; }
+.echo .st #ready { height: 100px; margin: 0; font-size: 22px; }
+.echo .st #close-crew, .echo .st #browse-supplies { width: auto; }
+.echo .st #enter, .echo .st #enter:hover, .echo .st #enter:focus {
+    background-color: transparent; rotate: 0deg; border-width: 0;
+    background-image: url("Art/Stations/launch.png"); -unity-slice-left: 40; -unity-slice-right: 40; -unity-slice-top: 40; -unity-slice-bottom: 40;
+}
+.echo .st #enter { -unity-background-image-tint-color: rgb(255, 255, 255); }
+.echo .st #enter:hover, .echo .st #enter:focus { -unity-background-image-tint-color: rgb(255, 225, 185); }
+.echo .st #enter #enter-text { font-size: 46px; letter-spacing: 3px; rotate: -90deg; width: 300px; color: rgb(30, 14, 0); -unity-text-align: middle-center; }
+.echo .st #contract-option.accepted { background-color: transparent; }
+.echo .st #shop-bank, .echo .st #crew-bank { margin-left: 0; }
+
+.echo .st #apply-suit, .echo .st #apply-suit:hover, .echo .st #apply-suit:focus, .echo .st #apply-suit:disabled { color: rgb(30, 14, 0); }
+.echo .st #dye-price { color: rgba(186, 40, 36, 0.85); border-color: rgba(186, 40, 36, 0.75); background-color: transparent; }
+.echo .st #turn-suit { top: 14px; right: 14px; height: 40px; padding: 0 30px; font-size: 16px; }
+.echo .st .tier .sector-info { width: 230px; flex-grow: 0; flex-shrink: 0; }
+.echo .st .tier .depth { position: absolute; right: 6px; top: 30px; }
+/* Keep the floor lamps round: the row must not squeeze them. */
+.echo .st .tier .lamp { flex-shrink: 0; min-width: 100px; min-height: 100px; -unity-background-scale-mode: scale-to-fit; }
+.echo .st .tier .code { flex-shrink: 0; }
+.echo .st .tier { width: 388px; flex-shrink: 0; }
+.echo .st .tier .depth { top: 56px; right: 10px; font-size: 16px; }
+.echo .st .tier .sector-title { font-size: 18px; }
+
+/* Shared extras for menus and overlays. */
+.echo .st .red { color: rgb(255, 90, 80); text-shadow: 0 0 8px rgba(255, 60, 50, 0.8); }
+.echo .st .cap { min-width: 40px; height: 40px; padding: 0 8px; margin-right: 12px; background-color: rgb(30, 34, 36); border-width: 2px; border-bottom-width: 5px; border-color: rgb(12, 14, 15); border-radius: 6px; color: rgb(80, 235, 196); font-size: 18px; -unity-text-align: middle-center; }
+.echo .st .slot { height: 14px; background-color: rgb(10, 14, 16); border-width: 2px; border-color: rgb(60, 70, 72); border-radius: 7px; }
+.echo .st .slot > VisualElement { height: 100%; background-color: rgb(80, 235, 196); border-radius: 5px; }
+.echo .full { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
+.echo .st-dim { background-color: rgba(0, 0, 0, 0.62); }
+.echo .st-black { background-color: rgb(4, 8, 10); }
+
+/* Sliders, text fields and dropdowns as console parts. */
+.echo .st Slider { flex-grow: 1; margin: 0; }
+.echo .st Slider > Label, .echo .st TextField > Label, .echo .st DropdownField > Label { color: rgb(190, 200, 198); font-size: 24px; min-width: 260px; -unity-font-definition: url("../Resources/Visor/PixelifySans.ttf"); }
+.echo .st .unity-base-slider__tracker { height: 14px; margin-top: -7px; background-color: rgb(10, 14, 16); border-width: 2px; border-color: rgb(60, 70, 72); border-radius: 7px; }
+.echo .st .unity-base-slider__fill { background-color: rgb(80, 235, 196); border-radius: 5px; }
+.echo .st .unity-base-slider__dragger { width: 22px; height: 34px; margin-top: -17px; background-color: rgb(255, 160, 60); border-width: 2px; border-color: rgb(60, 30, 0); border-radius: 3px; }
+.echo .st .unity-base-slider__dragger-border { display: none; }
+.echo .st TextField, .echo .st DropdownField { margin: 0; }
+.echo .st .unity-base-text-field__input, .echo .st .unity-base-popup-field__input {
+    background-image: url("Art/Stations/screen.png"); -unity-slice-left: 36; -unity-slice-right: 36; -unity-slice-top: 36; -unity-slice-bottom: 36;
+    background-color: transparent; border-width: 0; min-height: 64px; padding: 0 26px;
+    color: rgb(80, 235, 196); font-size: 26px; -unity-font-definition: url("../Resources/Visor/PixelifySans.ttf");
+}
+.echo .st .unity-base-popup-field__text { color: rgb(80, 235, 196); }
+.echo #home { padding: 0; }
+.echo .st .st-push.dark { background-image: url("Art/Stations/btn_off.png"); }
+.echo .st .switch:disabled { background-image: url("Art/Stations/toggle_on.png"); color: rgb(80, 235, 196); }
+.echo .st .active { color: rgb(255, 160, 60); text-shadow: 0 0 6px rgba(255, 150, 40, 0.8); }
+.echo .st .bar { width: 6px; margin-left: 4px; background-color: rgb(80, 235, 196); }
+.echo .st #plan { margin: 0; flex-grow: 1; }

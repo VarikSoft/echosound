@@ -72,6 +72,8 @@ namespace EchoSound.Testing
             if (trainingTitle.text != title) trainingTitle.text = title;
             if (instruction != null && trainingInstruction.text != instruction)
                 trainingInstruction.text = instruction;
+            var visor = Visor;
+            if (visor) visor.SetTraining(instruction, title == "TRAINING DIVE" ? "учебное погружение" : title);
         }
 
         public void SetCrewDebrief(bool host, bool practice, int share, int total)
@@ -120,9 +122,9 @@ namespace EchoSound.Testing
                 if (visor)
                     visor.SetRun(run.Cargo, run.Quota, run.LoadKg, run.Hand >= 0, run.Back >= 0, run.HasPack,
                         returning ? clock.text : null,
-                        carrying ? "сдать груз в BIN 01" :
-                        run.QuotaMet ? (hasLift ? "сесть в лифт в 01" : "вернуться в 01") :
-                        returning ? "найти груз и сдать в 01" : "найти груз по звону");
+                        carrying ? "Сдай груз в контейнер 01" :
+                        run.QuotaMet ? (hasLift ? "Садись в лифт в 01" : "Вернись в 01") :
+                        returning ? "Найди груз и сдай в 01" : "Найди груз по звону");
                 if (run.ContractRoom >= 0)
                 {
                     contractTitle.text = $"DEEP RECOVERY   /   +{run.ContractBonus} cr";
@@ -134,7 +136,10 @@ namespace EchoSound.Testing
                 }
             }
             toast.EnableInClassList("hidden", Time.time >= hideToastAt);
-            gate.EnableInClassList("hidden", !nearGate || run.QuotaMet || player.IsCaptured);
+            bool locked = nearGate && !run.QuotaMet && !player.IsCaptured;
+            gate.EnableInClassList("hidden", !locked);
+            var lockVisor = Visor;
+            if (lockVisor) lockVisor.SetLift(locked, gate.Q<Label>("lift-requirement").text);
             bool visible = nearest && !player.IsCaptured && InSight(marker, nearest.Centre, nearest.HalfHeight);
             marker.EnableInClassList("hidden", !visible);
             marker.EnableInClassList("rare", nearest && nearest.Rare);

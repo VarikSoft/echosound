@@ -1,0 +1,111 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" editor-extension-mode="False">
+    <Style src="Common.uss" />
+    <Style src="HUD.uss" />
+    <ui:VisualElement class="echo screen instruments">
+        <ui:VisualElement name="objective" class="glass hidden">
+            <ui:VisualElement class="row manifest">
+                <ui:VisualElement class="core-symbol" />
+                <ui:Label name="objective-title" text="CARGO BIN 01" class="condensed" />
+                <ui:Label name="cargo" text="0 / 100 cr" class="mono" />
+            </ui:VisualElement>
+            <ui:VisualElement class="progress"><ui:VisualElement name="cargo-bar" class="fill" /></ui:VisualElement>
+            <ui:VisualElement class="loadout">
+                <ui:Label name="hand-cargo" class="mono" />
+                <ui:Label name="pack-cargo" class="mono hidden" />
+            </ui:VisualElement>
+            <ui:VisualElement class="row">
+                <ui:Label name="countdown" text="01:15" class="mono hidden" />
+                <ui:Label name="instruction" class="context" />
+            </ui:VisualElement>
+            <ui:VisualElement name="training-guide" class="hidden">
+                <ui:Label name="training-title" class="mono" text="TRAINING DIVE" />
+                <ui:Label name="training-instruction" class="context" />
+            </ui:VisualElement>
+            <ui:VisualElement name="bonus-contract" class="hidden">
+                <ui:Label name="bonus-title" class="mono" text="DEEP RECOVERY" />
+                <ui:Label name="bonus-instruction" class="context" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+        <ui:VisualElement name="core-marker" class="core-symbol hidden" />
+        <ui:Label name="bin-marker" text="BIN 01" class="mono glass hidden" />
+        <ui:VisualElement name="crew-rescue" class="glass hidden" picking-mode="Ignore">
+            <ui:Label name="crew-rescue-text" class="mono" />
+            <ui:VisualElement class="progress"><ui:VisualElement name="crew-rescue-fill" class="fill" /></ui:VisualElement>
+        </ui:VisualElement>
+        <ui:VisualElement name="crew-aid" class="glass hidden" picking-mode="Ignore">
+            <ui:Label name="crew-aid-text" class="mono" />
+            <ui:VisualElement class="progress"><ui:VisualElement name="crew-aid-fill" class="fill" /></ui:VisualElement>
+        </ui:VisualElement>
+        <ui:VisualElement class="layer centered">
+            <ui:Label name="cargo-notice" class="glass hidden" />
+            <ui:VisualElement name="lift-lock" class="glass hidden">
+                <ui:VisualElement class="row manifest">
+                    <ui:VisualElement class="seal-icon" />
+                    <ui:Label text="LIFT 01   LOCKED" class="condensed" />
+                    <ui:Label name="lift-tally" class="mono" />
+                </ui:VisualElement>
+                <ui:Label name="lift-requirement" text="Unload at the bin to the right of the lift" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+        <ui:VisualElement name="map-hint" class="row corner glass hidden">
+            <ui:VisualElement class="icon icon-map" />
+            <ui:Label text="Map" />
+            <ui:Label text="M" name="map-key" class="keycap mono" />
+        </ui:VisualElement>
+        <ui:VisualElement name="aim" class="layer centered">
+            <ui:VisualElement class="dot" />
+            <ui:VisualElement name="prompt" class="row glass hidden">
+                <ui:Label name="use-key" text="LMB" class="keycap mono" />
+                <ui:Label name="verb" text="Open" />
+                <ui:Label name="kind" text="door" />
+                <ui:Label name="state" text="Closed" class="context" />
+                <ui:Label name="range" text="Out of reach" class="context" />
+            </ui:VisualElement>
+            <ui:Label name="material" class="glass hidden" />
+        </ui:VisualElement>
+        <ui:VisualElement name="vitals" class="glass">
+            <ui:VisualElement class="row sound-monitor" name="sound-monitor">
+                <ui:VisualElement class="small-signal" />
+                <ui:VisualElement name="sound-history" class="row" />
+                <ui:Label name="sound-level" text="QUIET" class="mono" />
+            </ui:VisualElement>
+            <ui:VisualElement name="health" class="row stat">
+                <ui:VisualElement class="icon heart" />
+                <ui:VisualElement class="track"><ui:VisualElement name="hp" class="fill" /><ui:VisualElement class="divisions layer" /></ui:VisualElement>
+                <ui:Label name="health-amount" text="100 / 100" class="mono amount" />
+            </ui:VisualElement>
+            <ui:VisualElement name="stamina" class="row stat">
+                <ui:VisualElement class="icon bolt" />
+                <ui:VisualElement class="track"><ui:VisualElement name="energy" class="fill" /><ui:VisualElement class="divisions layer" /></ui:VisualElement>
+                <ui:Label name="stamina-amount" text="100 / 100" class="mono amount" />
+                <ui:Label name="exhausted" text="Exhausted" class="hidden" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+        <ui:VisualElement name="equipment">
+            <ui:VisualElement name="emote" class="row glass hidden">
+                <ui:Label name="emote-name" text="Emotes" />
+                <ui:Label text="B" class="keycap mono" />
+            </ui:VisualElement>
+            <ui:VisualElement name="decoys" class="row glass">
+                <ui:VisualElement class="icon keys" />
+                <ui:Label text="Decoys" />
+                <ui:Label name="count" text="3 / 3" class="mono" />
+                <ui:Label name="throw-key" text="G" class="keycap mono" />
+                <ui:Label name="right-click" text="RMB" class="keycap mono" />
+            </ui:VisualElement>
+            <ui:VisualElement name="mic" class="glass">
+                <ui:VisualElement class="row">
+                    <ui:VisualElement class="icon mic" />
+                    <ui:Label name="Idle" text="Hold to speak" />
+                    <ui:Label name="Starting" text="Connecting" class="hidden" />
+                    <ui:Label name="Listening" text="Listening" class="hidden" />
+                    <ui:Label name="Speaking" text="Speaking" class="hidden" />
+                    <ui:Label name="Unavailable" text="Mic unavailable" class="hidden" />
+                    <ui:Label name="talk-key" text="V" class="keycap mono" />
+                </ui:VisualElement>
+                <ui:Label name="mic-error" class="hidden" />
+                <ui:VisualElement name="mic-level" class="progress hidden"><ui:VisualElement name="level" class="fill" /></ui:VisualElement>
+            </ui:VisualElement>
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

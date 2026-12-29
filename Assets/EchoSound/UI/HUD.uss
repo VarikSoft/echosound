@@ -199,6 +199,8 @@
 /* The helmet visor (VisorHUD) now carries vitals, noise, decoys, cargo and voice. The screen
    HUD keeps only what the visor does not show: prompts, markers, guides and notices. */
 #vitals, #decoys, #map-hint, #mic > .row, #mic-level { display: none; }
+/* The training guide and the locked-lift notice are on the visor too. */
+#training-guide, #lift-lock { display: none; }
 #objective .manifest, #objective .progress, #objective .loadout, #objective > .row { display: none; }
 #objective { top: 52%; padding: 0; background-color: transparent; }
 #training-guide, #bonus-contract { margin-top: 8px; padding: 8px 11px; border-top-width: 0; background-color: rgba(3, 10, 12, .68); }

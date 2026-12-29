@@ -1,0 +1,21 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" editor-extension-mode="False">
+    <Style src="Common.uss" />
+    <Style src="Stations.uss" />
+    <Style src="HUD.uss" />
+<ui:VisualElement class="echo screen">
+<ui:VisualElement class="full st-black" picking-mode="Ignore"></ui:VisualElement>
+<ui:VisualElement class="st"><ui:VisualElement class="a st-glass center" style="left: 560px; top: 280px; width: 800px; height: 480px;"><ui:VisualElement class="row" style="width: 640px; height: 120px; align-items: center; justify-content: center;"><ui:VisualElement class="" style="width: 280px; height: 3px; background-color: rgb(255, 90, 80);"></ui:VisualElement>
+<ui:VisualElement class="" style="width: 3px; height: 90px; rotate: 20deg; background-color: rgb(255, 90, 80);"></ui:VisualElement>
+<ui:VisualElement class="" style="width: 3px; height: 60px; rotate: -25deg; background-color: rgb(255, 90, 80);"></ui:VisualElement>
+<ui:VisualElement class="" style="width: 300px; height: 3px; background-color: rgb(255, 90, 80);"></ui:VisualElement>
+</ui:VisualElement>
+<ui:Label text="SIGNAL LOST" class="red" style="font-size: 22px; margin-top: 30px; letter-spacing: 10px;" />
+<ui:Label text="YOU DIED" class="red" style="font-size: 84px; margin-top: 10px; letter-spacing: 12px;" />
+<ui:Label name="returning" text="returning to the main menu . . ." class="glow" style="font-size: 18px; margin-top: 26px; opacity: 0.7;" />
+<ui:VisualElement name="retry" class="row" style="margin-top: 26px;"><ui:Label text="T" class="cap" />
+<ui:Label text="retry trial" class="glow" style="font-size: 20px;" />
+</ui:VisualElement>
+</ui:VisualElement>
+</ui:VisualElement>
+</ui:VisualElement>
+</ui:UXML>

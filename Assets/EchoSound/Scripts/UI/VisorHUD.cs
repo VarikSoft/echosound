@@ -33,10 +33,10 @@ namespace EchoSound.UI
         private Transform owner;
         private RenderTexture texture;
         private UIDocument document;
-        private VisualElement root, gauge, sonar, findLayer, mission, ascent, slotHand, slotPack;
-        private Label deposit, noiseText, weight, cargo, cargoGoal, timer, objective, decoyCount, tips, crewState, crewKey;
+        private VisualElement root, gauge, bars, findLayer, mission, ascent, slotHand, slotPack, slotSplit, training, lift;
+        private Label deposit, noiseText, weight, cargo, cargoGoal, timer, objective, decoyCount, tips, crewState, trainingTitle, trainingText, liftRequirement;
         private Transform visor;
-        private MeshFilter glass;
+        private MeshFilter glass, mask;
         private float fitFov, fitAspect;
         private bool shown = true;
         private int lastCargo = -1;
@@ -92,6 +92,15 @@ namespace EchoSound.UI
             Fit();
             var material = new Material(Shader.Find("Hidden/EchoSound/Visor")) { mainTexture = texture };
             visor.gameObject.AddComponent<MeshRenderer>().sharedMaterial = material;
+
+            // The helmet's dark rim, fixed to the view and drawn under the glass.
+            var rim = new GameObject("Helmet mask").transform;
+            rim.gameObject.layer = Layer;
+            rim.SetParent(camera.transform, false);
+            mask = rim.gameObject.AddComponent<MeshFilter>();
+            FitMask();
+            var shade = new Material(Shader.Find("Hidden/EchoSound/HelmetMask")) { mainTexture = Resources.Load<Texture2D>("Visor/HelmetMask") };
+            rim.gameObject.AddComponent<MeshRenderer>().sharedMaterial = shade;
         }
 
         // The document clones a fresh tree whenever it is re-enabled, so elements are looked up
@@ -107,16 +116,19 @@ namespace EchoSound.UI
             root.pickingMode = PickingMode.Ignore;
             gauge = root.Q("gauge");
             gauge.generateVisualContent += DrawGauge;
-            root.Q("crew-frame").generateVisualContent += c => DashedCorners(c, new Color(.38f, .41f, .9f));
-            root.Q("slots").generateVisualContent += DrawSlots;
-            root.Q("bars").generateVisualContent += DrawBars;
-            sonar = root.Q("sonar");
-            sonar.generateVisualContent += DrawSonar;
+            bars = root.Q("bars");
+            bars.generateVisualContent += DrawBars;
             findLayer = root.Q("finds");
             mission = root.Q("mission");
             ascent = root.Q("ascent");
             slotHand = root.Q("slot-hand");
             slotPack = root.Q("slot-pack");
+            slotSplit = root.Q("slot-split");
+            training = root.Q("training");
+            trainingTitle = root.Q<Label>("training-title");
+            trainingText = root.Q<Label>("training-text");
+            lift = root.Q("lift");
+            liftRequirement = root.Q<Label>("lift-requirement");
             deposit = root.Q<Label>("deposit");
             noiseText = root.Q<Label>("noise-text");
             weight = root.Q<Label>("weight");
@@ -127,7 +139,7 @@ namespace EchoSound.UI
             decoyCount = root.Q<Label>("decoys");
             tips = root.Q<Label>("tips");
             crewState = root.Q<Label>("crew-state");
-            crewKey = root.Q<Label>("crew-key");
+            Slots(false, false, true);
             root.style.display = shown ? DisplayStyle.Flex : DisplayStyle.None;
             return true;
         }
@@ -143,15 +155,33 @@ namespace EchoSound.UI
 
         public void SetDecoyKeys(KeyCode key, bool rightClick)
         {
-            if (Bind()) tips.text = "Карта : [M]\nПриманка : [" + key + (rightClick ? " / ПКМ]" : "]");
+            if (Bind()) tips.text = "Карта  [M]\nПриманка  [" + key + (rightClick ? " / ПКМ]" : "]");
         }
 
         public void SetVoice(string state, KeyCode key, bool visible)
         {
             if (!Bind()) return;
-            root.Q("crew").style.display = visible ? DisplayStyle.Flex : DisplayStyle.None;
-            if (crewState.text != state) crewState.text = state;
-            crewKey.text = $"Держи [{key}] чтобы говорить.";
+            crewState.style.display = visible ? DisplayStyle.Flex : DisplayStyle.None;
+            string text = $"{state}  [{key}]";
+            if (crewState.text != text) crewState.text = text;
+        }
+
+        /// <summary>Training dive guide under the sonar; null hides it.</summary>
+        public void SetTraining(string instruction, string title)
+        {
+            if (!Bind()) return;
+            training.EnableInClassList("hide", instruction == null);
+            if (instruction == null) return;
+            if (trainingTitle.text != title) trainingTitle.text = title;
+            if (trainingText.text != instruction) trainingText.text = instruction;
+        }
+
+        /// <summary>The locked-lift notice in front of the gate.</summary>
+        public void SetLift(bool visible, string requirement)
+        {
+            if (!Bind()) return;
+            lift.EnableInClassList("hide", !visible);
+            if (visible && liftRequirement.text != requirement) liftRequirement.text = requirement;
         }
 
         // Cargo run readings; called by ExtractionView whenever the run changes.
@@ -166,14 +196,22 @@ namespace EchoSound.UI
             }
             lastCargo = amount;
             cargo.text = amount.ToString();
-            cargoGoal.text = $" / {quota}";
-            weight.text = $"{carriedKg} kg";
-            slotHand.EnableInClassList("hide", !hand);
-            slotPack.style.display = hasPack ? DisplayStyle.Flex : DisplayStyle.None;
-            slotPack.style.unityBackgroundImageTintColor = pack ? new Color(1f, .59f, .16f) : new Color(.38f, .41f, .9f, .35f);
+            cargoGoal.text = $"/ {quota}";
+            weight.text = $"{carriedKg} кг";
+            Slots(hand, pack, hasPack);
             ascent.EnableInClassList("hide", clock == null);
             if (clock != null) timer.text = clock;
-            objective.text = string.IsNullOrEmpty(hint) ? "" : "цель : " + hint;
+            objective.text = string.IsNullOrEmpty(hint) ? "" : "› " + hint;
+        }
+
+        // A held item lights its slot amber; an empty slot stays a faint outline of the icon.
+        private void Slots(bool hand, bool pack, bool hasPack)
+        {
+            slotHand.style.unityBackgroundImageTintColor = hand ? new Color(Amber.r, Amber.g, Amber.b, .8f) : new Color(Echo.r, Echo.g, Echo.b, .6f);
+            slotPack.style.unityBackgroundImageTintColor = pack ? new Color(Amber.r, Amber.g, Amber.b, .8f) : new Color(Echo.r, Echo.g, Echo.b, .7f);
+            var shown = hasPack ? DisplayStyle.Flex : DisplayStyle.None;
+            slotPack.style.display = shown;
+            slotSplit.style.display = shown;
         }
 
         public void EndRun()
@@ -181,7 +219,9 @@ namespace EchoSound.UI
             if (!Bind()) return;
             mission.AddToClassList("hide");
             ascent.AddToClassList("hide");
-            slotHand.AddToClassList("hide");
+            Slots(false, false, true);
+            training.AddToClassList("hide");
+            lift.AddToClassList("hide");
             objective.text = "";
             lastCargo = -1;
         }
@@ -193,6 +233,20 @@ namespace EchoSound.UI
             fitAspect = eye.aspect;
             if (glass.sharedMesh) Destroy(glass.sharedMesh);
             glass.sharedMesh = BuildGlass(fitFov, fitAspect);
+            if (mask) FitMask();
+        }
+
+        // A flat quad just in front of the camera that covers the whole view.
+        private void FitMask()
+        {
+            const float distance = .3f;
+            float halfH = Mathf.Tan(eye.fieldOfView * .5f * Mathf.Deg2Rad) * distance * 1.02f, halfW = halfH * eye.aspect;
+            if (mask.sharedMesh) Destroy(mask.sharedMesh);
+            var mesh = new Mesh { name = "Helmet mask" };
+            mesh.SetVertices(new List<Vector3> { new(-halfW, -halfH, distance), new(halfW, -halfH, distance), new(-halfW, halfH, distance), new(halfW, halfH, distance) });
+            mesh.SetUVs(0, new List<Vector2> { new(0, 0), new(1, 0), new(0, 1), new(1, 1) });
+            mesh.SetTriangles(new[] { 0, 2, 1, 1, 2, 3 }, 0);
+            mask.sharedMesh = mesh;
         }
 
         // The glass bulges toward the eye at the rim, so the HUD swells and bends outward there.
@@ -233,11 +287,10 @@ namespace EchoSound.UI
 
             if (Time.unscaledTime >= nextSweep) Sweep();
             gauge.MarkDirtyRepaint();
-            sonar.MarkDirtyRepaint();
-            if (!mission.ClassListContains("hide")) root.Q("bars").MarkDirtyRepaint();
+            if (!mission.ClassListContains("hide")) bars.MarkDirtyRepaint();
             bool loud = noise > .7f;
-            noiseText.text = loud ? "loud" : noise > .15f ? "active" : "quiet";
-            noiseText.style.color = loud ? new Color(.91f, .93f, .94f) : new Color(.25f, .78f, .65f);
+            noiseText.text = loud ? "громко" : noise > .15f ? "шумно" : "тихо";
+            noiseText.style.color = loud ? Paper : Echo;
             deposit.EnableInClassList("hide", Time.time >= depositUntil);
             decoyCount.text = $"приманки  {decoys}";
             PlaceFinds();
@@ -300,19 +353,53 @@ namespace EchoSound.UI
 
         private static readonly Color Echo = new(.31f, .92f, .77f), Amber = new(1f, .59f, .16f), Paper = new(.95f, .97f, .98f), Threat = new(1f, .3f, .22f);
 
-        // Noise arches over the sonar's upper left, stamina runs round its right and bottom,
-        // with suit integrity as a red arc just inside it.
+        // One dial, drawn in a 440 x 440 box that the layout squashes and tilts: the sonar disc
+        // with loot and creatures, nine noise ticks over its upper left, stamina as the amber arc
+        // round its right and bottom, and suit damage as a red arc inside it once the suit is hurt.
         private void DrawGauge(MeshGenerationContext context)
         {
             var paint = context.painter2D;
-            var centre = new Vector2(200, 160);
-            Bar(paint, centre, 112, 195, 285, 1, new Color(Echo.r, Echo.g, Echo.b, .2f), 16);
-            Bar(paint, centre, 112, 195, 285, noise, noise > .7f ? Paper : Echo, 16);
-            Ticks(paint, centre, 112, 195, 285, 6, 14, new Color(Echo.r, Echo.g, Echo.b, .7f));
-            Bar(paint, centre, 140, 300, 540, stamina, Amber, 6);
-            Ticks(paint, centre, 140, 300, 300 + 240 * stamina, 10, 10, Amber);
-            Bar(paint, centre, 122, 300, 540, 1, new Color(Threat.r, Threat.g, Threat.b, .18f), 5);
-            Bar(paint, centre, 122, 300, 540, 1 - damage, Threat, 5);
+            var centre = new Vector2(220, 220);
+            const float radius = 120;
+            paint.fillColor = new Color(.02f, .1f, .09f, .7f);
+            paint.BeginPath(); paint.Arc(centre, radius, 0, 360); paint.Fill();
+            paint.strokeColor = new Color(Echo.r, Echo.g, Echo.b, .9f); paint.lineWidth = 3;
+            paint.BeginPath(); paint.Arc(centre, radius, 0, 360); paint.Stroke();
+            paint.strokeColor = new Color(Echo.r, Echo.g, Echo.b, .45f); paint.lineWidth = 2;
+            paint.BeginPath(); paint.Arc(centre, radius * .5f, 0, 360); paint.Stroke();
+
+            int lit = Mathf.CeilToInt(Mathf.Clamp01(noise) * 9);
+            var hot = noise > .7f ? Paper : Echo;
+            paint.lineWidth = 2;
+            for (int i = 0; i < 9; i++)
+            {
+                float angle = (200 + i * 9) * Mathf.Deg2Rad;
+                var dir = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle));
+                paint.strokeColor = i < lit ? hot : new Color(Echo.r, Echo.g, Echo.b, .42f);
+                paint.BeginPath(); paint.MoveTo(centre + dir * (radius + 12)); paint.LineTo(centre + dir * (radius + 24)); paint.Stroke();
+            }
+            Bar(paint, centre, radius + 34, -70, 120, stamina, Amber, 5);
+            if (damage > .01f)
+            {
+                Bar(paint, centre, radius + 20, -40, 130, 1, new Color(Threat.r, Threat.g, Threat.b, .42f), 4);
+                Bar(paint, centre, radius + 20, -40, 130, 1 - damage, Threat, 4);
+            }
+
+            paint.fillColor = Paper;
+            paint.BeginPath(); paint.MoveTo(centre + new Vector2(0, -12)); paint.LineTo(centre + new Vector2(9, 9));
+            paint.LineTo(centre + new Vector2(-9, 9)); paint.ClosePath(); paint.Fill();
+
+            if (!eye) return;
+            var heading = Quaternion.Euler(0, -eye.transform.eulerAngles.y, 0);
+            foreach (var (position, creature) in contacts)
+            {
+                Vector3 local = heading * (position - eye.transform.position);
+                var flat = new Vector2(local.x, local.z);
+                if (flat.sqrMagnitude > SonarRange * SonarRange) continue;
+                var dot = centre + new Vector2(flat.x, -flat.y) / SonarRange * (radius - 8);
+                paint.fillColor = creature ? Threat : Echo;
+                paint.BeginPath(); paint.Arc(dot, creature ? 7 : 5, 0, 360); paint.Fill();
+            }
         }
 
         private static void Bar(Painter2D paint, Vector2 centre, float radius, float start, float end, float fill, Color color, float width)
@@ -322,53 +409,11 @@ namespace EchoSound.UI
             paint.BeginPath(); paint.Arc(centre, radius, start, start + (end - start) * Mathf.Clamp01(fill)); paint.Stroke();
         }
 
-        private static void Ticks(Painter2D paint, Vector2 centre, float radius, float start, float end, int count, float length, Color color)
-        {
-            paint.strokeColor = color; paint.lineWidth = 2;
-            for (int i = 0; i <= count; i++)
-            {
-                float angle = Mathf.Lerp(start, end, i / (float)count) * Mathf.Deg2Rad;
-                var dir = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle));
-                paint.BeginPath(); paint.MoveTo(centre + dir * (radius - length * .4f)); paint.LineTo(centre + dir * (radius + length * .6f)); paint.Stroke();
-            }
-        }
-
-        // The diver at the centre facing up, loot within range as echo dots and creatures as
-        // larger red ones. No walls, no rooms.
-        private void DrawSonar(MeshGenerationContext context)
-        {
-            var paint = context.painter2D;
-            var centre = new Vector2(110, 110);
-            const float radius = 100;
-            paint.fillColor = new Color(.04f, .2f, .17f, .45f);
-            paint.BeginPath(); paint.Arc(centre, radius, 0, 360); paint.Fill();
-            paint.strokeColor = Echo; paint.lineWidth = 2.5f;
-            paint.BeginPath(); paint.Arc(centre, radius, 0, 360); paint.Stroke();
-            paint.strokeColor = new Color(Echo.r, Echo.g, Echo.b, .25f); paint.lineWidth = 1;
-            paint.BeginPath(); paint.Arc(centre, radius * .5f, 0, 360); paint.Stroke();
-
-            paint.fillColor = Paper;
-            paint.BeginPath(); paint.MoveTo(centre + new Vector2(0, -9)); paint.LineTo(centre + new Vector2(6, 6));
-            paint.LineTo(centre + new Vector2(-6, 6)); paint.ClosePath(); paint.Fill();
-
-            if (!eye) return;
-            var heading = Quaternion.Euler(0, -eye.transform.eulerAngles.y, 0);
-            foreach (var (position, creature) in contacts)
-            {
-                Vector3 local = heading * (position - eye.transform.position);
-                var flat = new Vector2(local.x, local.z);
-                if (flat.sqrMagnitude > SonarRange * SonarRange) continue;
-                var dot = centre + new Vector2(flat.x, -flat.y) / SonarRange * radius;
-                paint.fillColor = creature ? Threat : Echo;
-                paint.BeginPath(); paint.Arc(dot, creature ? 7 : 5, 0, 360); paint.Fill();
-            }
-        }
-
         private static void Rings(MeshGenerationContext context, float scale)
         {
             var paint = context.painter2D;
             var centre = new Vector2(100, 100);
-            float[] radii = { 30, 48, 70, 94 }, widths = { 2.5f, 1.5f, 1.5f, 1 }, alphas = { 1, .7f, .45f, .25f };
+            float[] radii = { 30, 48, 70, 94 }, widths = { 2.5f, 1.5f, 1.5f, 1 }, alphas = { 1, .7f, .5f, .42f };
             for (int i = 0; i < 4; i++)
             {
                 paint.strokeColor = new Color(Echo.r, Echo.g, Echo.b, alphas[i]); paint.lineWidth = widths[i];
@@ -376,61 +421,18 @@ namespace EchoSound.UI
             }
         }
 
-        // Three level bars beside the cargo plate that jitter while the counter is live.
+        // Signal strength beside the cargo tape: four rising bars, the last one flickering.
         private static void DrawBars(MeshGenerationContext context)
         {
             var paint = context.painter2D;
-            paint.fillColor = new Color(.17f, .75f, .59f, .8f);
-            for (int i = 0; i < 3; i++)
+            bool fourth = Mathf.PerlinNoise(Time.unscaledTime * 1.3f, 0) > .62f;
+            for (int i = 0; i < 4; i++)
             {
-                float h = 110 * Mathf.Lerp(.45f, 1, Mathf.PerlinNoise(i * 3.1f, Time.unscaledTime * 6));
-                for (float y = 110 - h; y < 110; y += 5)
-                {
-                    paint.BeginPath(); paint.MoveTo(new Vector2(i * 24, y)); paint.LineTo(new Vector2(i * 24 + 14, y));
-                    paint.LineTo(new Vector2(i * 24 + 14, y + 3)); paint.LineTo(new Vector2(i * 24, y + 3)); paint.ClosePath(); paint.Fill();
-                }
+                paint.fillColor = new Color(Echo.r, Echo.g, Echo.b, i < 3 || fourth ? .85f : .42f);
+                float x = i * 14, top = 60 - i * 20;
+                paint.BeginPath(); paint.MoveTo(new Vector2(x, top)); paint.LineTo(new Vector2(x + 9, top));
+                paint.LineTo(new Vector2(x + 9, 75)); paint.LineTo(new Vector2(x, 75)); paint.ClosePath(); paint.Fill();
             }
-        }
-
-        private static void DrawSlots(MeshGenerationContext context)
-        {
-            var blue = new Color(.38f, .41f, .9f);
-            DashedRect(context.painter2D, new Rect(3, 3, 96, 96), blue);
-            DashedRect(context.painter2D, new Rect(123, 3, 96, 96), blue);
-        }
-
-        // Dash, gap, dot, gap: the broken line of a cheap display.
-        private static void DashedLine(Painter2D paint, Vector2 a, Vector2 b)
-        {
-            float length = Vector2.Distance(a, b), t = 0;
-            Vector2 dir = (b - a) / length;
-            float[] pattern = { 12, 6, 3, 6 };
-            for (int i = 0; t < length; i++)
-            {
-                float step = pattern[i % 4];
-                if (i % 2 == 0) { paint.BeginPath(); paint.MoveTo(a + dir * t); paint.LineTo(a + dir * Mathf.Min(t + step, length)); paint.Stroke(); }
-                t += step;
-            }
-        }
-
-        private static void DashedRect(Painter2D paint, Rect r, Color color)
-        {
-            paint.strokeColor = color; paint.lineWidth = 3;
-            DashedLine(paint, new Vector2(r.xMin, r.yMin), new Vector2(r.xMax, r.yMin));
-            DashedLine(paint, new Vector2(r.xMax, r.yMin), new Vector2(r.xMax, r.yMax));
-            DashedLine(paint, new Vector2(r.xMax, r.yMax), new Vector2(r.xMin, r.yMax));
-            DashedLine(paint, new Vector2(r.xMin, r.yMax), new Vector2(r.xMin, r.yMin));
-        }
-
-        private static void DashedCorners(MeshGenerationContext context, Color color)
-        {
-            var paint = context.painter2D; var r = context.visualElement.contentRect;
-            paint.strokeColor = color; paint.lineWidth = 3;
-            const float arm = 40, drop = 28;
-            DashedLine(paint, new Vector2(2, drop), new Vector2(2, 2)); DashedLine(paint, new Vector2(2, 2), new Vector2(arm, 2));
-            DashedLine(paint, new Vector2(r.width - arm, 2), new Vector2(r.width - 2, 2)); DashedLine(paint, new Vector2(r.width - 2, 2), new Vector2(r.width - 2, drop));
-            DashedLine(paint, new Vector2(2, r.height - drop), new Vector2(2, r.height - 2)); DashedLine(paint, new Vector2(2, r.height - 2), new Vector2(arm, r.height - 2));
-            DashedLine(paint, new Vector2(r.width - arm, r.height - 2), new Vector2(r.width - 2, r.height - 2)); DashedLine(paint, new Vector2(r.width - 2, r.height - 2), new Vector2(r.width - 2, r.height - drop));
         }
 
         private void OnDestroy()

@@ -1,0 +1,35 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" editor-extension-mode="False">
+    <Style src="Common.uss" />
+    <Style src="Settings.uss" />
+    <Style src="DanceStudio.uss" />
+    <ui:VisualElement name="studio" class="echo screen">
+        <ui:VisualElement name="library">
+            <ui:VisualElement class="row">
+                <ui:VisualElement class="small-signal" />
+                <ui:Label class="mono eyebrow" text="ECHOSOUND" />
+            </ui:VisualElement>
+            <ui:Label class="display" text="Dance studio" />
+            <ui:VisualElement name="routines" />
+            <ui:Label class="mono eyebrow" text="MOVEMENT" />
+            <ui:VisualElement class="row" name="motion">
+                <ui:Button text="Idle" />
+                <ui:Button text="Walk" />
+                <ui:Button text="Run" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+        <ui:VisualElement class="row" name="angles">
+            <ui:Button text="Front" />
+            <ui:Button text="Side" />
+            <ui:Button text="Back" />
+            <ui:Button text="Orbit" />
+        </ui:VisualElement>
+        <ui:VisualElement class="row setting" name="playback">
+            <ui:Button name="play" text="Pause" tooltip="Space" />
+            <ui:Button name="speed" text="1x" tooltip="S" />
+            <ui:Slider name="timeline" low-value="0" high-value="1" show-fill="true" />
+            <ui:Label class="mono" text="RMB" /><ui:Label text="Rotate" />
+            <ui:Label class="mono" text="Wheel" /><ui:Label text="Zoom" />
+            <ui:Label class="mono" text="H" /><ui:Label text="Hide UI" />
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

@@ -1,0 +1,275 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" editor-extension-mode="False">
+    <Style src="Common.uss" />
+    <Style src="HUD.uss" />
+    <Style src="Dock.uss" />
+    <Style src="DockVisor.uss" />
+    <Style src="Stations.uss" />
+    <ui:VisualElement class="echo screen centered dock vs">
+        <ui:VisualElement class="layer centered" name="deck-hud">
+            <ui:VisualElement class="row dock-location">
+                <ui:VisualElement class="small-signal" />
+                <ui:Label class="condensed" text="DRY DOCK" />
+                <ui:Label class="mono" name="roster-count" text="Crew 01 / 10" />
+                <ui:Label class="mono hidden" name="lan-dock-status" />
+            </ui:VisualElement>
+            <ui:VisualElement class="row corner">
+                <ui:VisualElement class="core-symbol" />
+                <ui:Label name="dock-bank" class="mono" text="0 cr" />
+            </ui:VisualElement>
+            <ui:VisualElement class="dot" />
+            <ui:VisualElement name="station-prompt" class="row glass hidden">
+                <ui:Label class="keycap mono" text="E" />
+                <ui:Label name="station-action" text="View supplies" />
+            </ui:VisualElement>
+            <ui:VisualElement class="voyage row">
+                <ui:VisualElement name="lift-bearing" class="centered"><ui:VisualElement name="needle" /></ui:VisualElement>
+                <ui:VisualElement>
+                <ui:VisualElement class="row">
+                    <ui:Label name="sector-code" class="condensed" />
+                    <ui:Label name="sector-name" />
+                    <ui:Label name="sector-depth" class="mono" />
+                    <ui:Label name="sector-risk" class="mono" />
+                </ui:VisualElement>
+                <ui:Label name="contract" class="context" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+            <ui:VisualElement class="row chart-key">
+                <ui:Label text="Emotes" />
+                <ui:Label text="B" class="keycap mono" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+        <ui:VisualElement name="charts" class="layer hidden">
+            <ui:VisualElement class="st">
+            <ui:VisualElement class="a st-metal" style="left: 200px; top: 70px; width: 1520px; height: 940px;" />
+            <ui:VisualElement class="a st-plate center" style="left: 260px; top: 116px; width: 560px; height: 92px;"><ui:Label name="map-title" text="LIFT 06  ·  CONTROL" class="engraved" style="font-size: 44px;" /></ui:VisualElement>
+            <ui:VisualElement class="a st-dark" style="left: 262px; top: 236px; width: 440px; height: 700px; padding: 24px 26px;">
+                    <ui:Button name="B1" class="tier">
+                        <ui:VisualElement class="lamp" picking-mode="Ignore" />
+                        <ui:Label text="B1" class="code" />
+                        <ui:VisualElement class="sector-info" picking-mode="Ignore">
+                            <ui:Label text="SURFACE ACCESS" class="sector-title" />
+                            <ui:VisualElement class="row detail"><ui:Label text="Small" class="size" /><ui:Label text="Easy" class="threat" /></ui:VisualElement>
+                        </ui:VisualElement>
+                        <ui:Label text="-10 m" class="depth" />
+                        <ui:VisualElement class="check" />
+                        <ui:Label text="LOCKED" class="lock-tape st-tape" picking-mode="Ignore" />
+                    </ui:Button>
+                    <ui:Button name="B2" class="tier">
+                        <ui:VisualElement class="lamp" picking-mode="Ignore" />
+                        <ui:Label text="B2" class="code" />
+                        <ui:VisualElement class="sector-info" picking-mode="Ignore">
+                            <ui:Label text="STORAGE WING" class="sector-title" />
+                            <ui:VisualElement class="row detail"><ui:Label text="Small +" class="size" /><ui:Label text="Guarded" class="threat" /></ui:VisualElement>
+                        </ui:VisualElement>
+                        <ui:Label text="-25 m" class="depth" />
+                        <ui:VisualElement class="check" />
+                        <ui:Label text="LOCKED" class="lock-tape st-tape" picking-mode="Ignore" />
+                    </ui:Button>
+                    <ui:Button name="B3" class="tier">
+                        <ui:VisualElement class="lamp" picking-mode="Ignore" />
+                        <ui:Label text="B3" class="code" />
+                        <ui:VisualElement class="sector-info" picking-mode="Ignore">
+                            <ui:Label text="GENERATOR DECK" class="sector-title" />
+                            <ui:VisualElement class="row detail"><ui:Label text="Medium" class="size" /><ui:Label text="Tense" class="threat" /></ui:VisualElement>
+                        </ui:VisualElement>
+                        <ui:Label text="-45 m" class="depth" />
+                        <ui:VisualElement class="check" />
+                        <ui:Label text="LOCKED" class="lock-tape st-tape" picking-mode="Ignore" />
+                    </ui:Button>
+                    <ui:Button name="B4" class="tier">
+                        <ui:VisualElement class="lamp" picking-mode="Ignore" />
+                        <ui:Label text="B4" class="code" />
+                        <ui:VisualElement class="sector-info" picking-mode="Ignore">
+                            <ui:Label text="CONTAINMENT BLOCK" class="sector-title" />
+                            <ui:VisualElement class="row detail"><ui:Label text="Large" class="size" /><ui:Label text="Dangerous" class="threat" /></ui:VisualElement>
+                        </ui:VisualElement>
+                        <ui:Label text="-70 m" class="depth" />
+                        <ui:VisualElement class="check" />
+                        <ui:Label text="LOCKED" class="lock-tape st-tape" picking-mode="Ignore" />
+                    </ui:Button>
+                    <ui:Button name="B5" class="tier">
+                        <ui:VisualElement class="lamp" picking-mode="Ignore" />
+                        <ui:Label text="B5" class="code" />
+                        <ui:VisualElement class="sector-info" picking-mode="Ignore">
+                            <ui:Label text="DEEP SHAFT" class="sector-title" />
+                            <ui:VisualElement class="row detail"><ui:Label text="Huge" class="size" /><ui:Label text="Nightmare" class="threat" /></ui:VisualElement>
+                        </ui:VisualElement>
+                        <ui:Label text="-95 m" class="depth" />
+                        <ui:VisualElement class="check" />
+                        <ui:Label text="LOCKED" class="lock-tape st-tape" picking-mode="Ignore" />
+                    </ui:Button>
+                    <ui:Button name="B6" class="tier">
+                        <ui:VisualElement class="lamp" picking-mode="Ignore" />
+                        <ui:Label text="B6" class="code" />
+                        <ui:VisualElement class="sector-info" picking-mode="Ignore">
+                            <ui:Label text="THE ABYSS" class="sector-title" />
+                            <ui:VisualElement class="row detail"><ui:Label text="Massive" class="size" /><ui:Label text="Extreme" class="threat" /></ui:VisualElement>
+                        </ui:VisualElement>
+                        <ui:Label text="-120 m" class="depth" />
+                        <ui:VisualElement class="check" />
+                        <ui:Label text="LOCKED" class="lock-tape st-tape" picking-mode="Ignore" />
+                    </ui:Button>
+            </ui:VisualElement>
+            <ui:VisualElement class="a st-glass" style="left: 740px; top: 236px; width: 560px; height: 520px; padding: 40px 44px;">
+                <ui:Label text="TARGET" class="glow" style="font-size: 20px; opacity: 0.7;" />
+                <ui:Label name="plot-sector" class="glow" style="font-size: 34px; margin-top: 8px; white-space: normal;" />
+                <ui:VisualElement class="row" style="margin-top: 30px;"><ui:Label text="depth" class="glow" style="font-size: 22px; width: 200px; opacity: 0.7;" /><ui:Label name="plot-depth" class="glow-amber" style="font-size: 40px;" /></ui:VisualElement>
+                <ui:Label text="&gt; pick a floor, then press DESCEND" class="glow" style="font-size: 18px; margin-top: 60px; opacity: 0.8;" />
+            </ui:VisualElement>
+            <ui:VisualElement class="a row" style="left: 750px; top: 786px;">
+                <ui:Button name="training" class="switch" style="width: 270px;" />
+                <ui:Button name="contract-option" class="switch hidden" style="width: 280px;" />
+            </ui:VisualElement>
+            <ui:VisualElement class="a st-hazard center" style="left: 1340px; top: 236px; width: 320px; height: 700px;">
+                <ui:VisualElement class="st-dark center" style="width: 280px; height: 660px;">
+                    <ui:Label text="LAUNCH" class="painted" style="font-size: 30px; margin-bottom: 26px;" />
+                    <ui:Button name="enter" class="st-launch"><ui:Label name="enter-text" text="DESCEND" picking-mode="Ignore" /></ui:Button>
+                </ui:VisualElement>
+            </ui:VisualElement>
+            <ui:Button name="back" text="BACK" class="a st-key" style="left: 750px; top: 926px;" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+        <ui:VisualElement name="crew-practice" class="layer centered shade hidden">
+            <ui:VisualElement class="sheet crew-practice-sheet">
+                <ui:Label name="crew-network-label" text="LAN CREW" class="mono eyebrow" />
+                <ui:Label text="Crew expeditions" class="display" />
+                <ui:Label text="Gather salvage together and return to the lift. Patrol sectors pay shared credits. If one diver is lost, the patrol fails. Hold V to speak." class="context" />
+                <ui:Label name="crew-practice-status" class="mono" />
+                <ui:Label name="crew-practice-address" class="context" />
+                <ui:VisualElement name="steam-invitations" class="row hidden">
+                    <ui:Button name="crew-steam-invite" class="secondary" text="Invite friends" />
+                    <ui:Button name="crew-steam-copy" class="secondary" text="Copy lobby code" />
+                </ui:VisualElement>
+                <ui:Button name="crew-practice-ready" class="secondary" text="Ready up" />
+                <ui:DropdownField name="crew-sector" label="Patrol sector" />
+                <ui:Button name="crew-combat-start" class="primary" text="Start patrol dive" />
+                <ui:Button name="crew-practice-start" class="secondary" text="Start safe practice" />
+                <ui:Button name="crew-practice-back" class="secondary" text="Back" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+        <ui:VisualElement name="store" class="layer hidden">
+            <ui:VisualElement class="st">
+            <ui:VisualElement class="a st-metal" style="left: 200px; top: 70px; width: 1520px; height: 940px;" />
+            <ui:VisualElement class="a st-plate center" style="left: 260px; top: 116px; width: 600px; height: 92px;"><ui:Label text="SUPPLY  ·  DOCK 06" class="engraved" style="font-size: 44px;" /></ui:VisualElement>
+            <ui:VisualElement class="a st-glass row" style="left: 1230px; top: 112px; width: 430px; height: 100px; padding: 0 34px; justify-content: space-between;">
+                <ui:Label text="BALANCE" class="glow" style="font-size: 24px;" />
+                <ui:Label name="shop-bank" class="glow-amber" style="font-size: 44px;" />
+            </ui:VisualElement>
+            <ui:VisualElement class="a row" style="left: 262px; top: 250px; align-items: flex-start;">
+                <ui:VisualElement class="st-dark cell">
+                    <ui:VisualElement class="st-glass center" style="width: 294px; height: 230px;"><ui:VisualElement class="st-art" style="width: 230px; height: 150px; background-image: url('Art/Pouch.svg');" /></ui:VisualElement>
+                    <ui:Label text="DECOYS" class="cell-name" />
+                    <ui:Label text="3 → 4 decoys" class="cell-stat glow" />
+                    <ui:VisualElement class="st-tag center" style="rotate: 4deg;">
+                        <ui:Label text="60 cr" />
+                        <ui:VisualElement class="a st-tape" style="left: 56px; top: -16px; width: 90px; height: 30px; rotate: -4deg;" />
+                    </ui:VisualElement>
+                    <ui:Button name="buy-pouch" class="st-push" />
+                </ui:VisualElement>
+                <ui:VisualElement class="st-dark cell">
+                    <ui:VisualElement class="st-glass center" style="width: 294px; height: 230px;"><ui:VisualElement class="st-art" style="width: 230px; height: 150px; background-image: url('Art/Probe.svg');" /></ui:VisualElement>
+                    <ui:Label text="HYDROPHONE" class="cell-name" />
+                    <ui:Label text="range 12 → 20 m" class="cell-stat glow" />
+                    <ui:VisualElement class="st-tag center" style="rotate: -3deg;">
+                        <ui:Label text="90 cr" />
+                        <ui:VisualElement class="a st-tape" style="left: 56px; top: -16px; width: 90px; height: 30px; rotate: 3deg;" />
+                    </ui:VisualElement>
+                    <ui:Button name="buy-hydrophone" class="st-push" />
+                </ui:VisualElement>
+                <ui:VisualElement class="st-dark cell">
+                    <ui:VisualElement class="st-glass center" style="width: 294px; height: 230px;"><ui:VisualElement class="st-art" style="width: 230px; height: 150px; background-image: url('Art/Cell.svg');" /></ui:VisualElement>
+                    <ui:Label text="RESERVE CELL" class="cell-name" />
+                    <ui:Label text="stamina +25" class="cell-stat glow" />
+                    <ui:VisualElement class="st-tag center" style="rotate: 2deg;">
+                        <ui:Label text="120 cr" />
+                        <ui:VisualElement class="a st-tape" style="left: 56px; top: -16px; width: 90px; height: 30px; rotate: -2deg;" />
+                    </ui:VisualElement>
+                    <ui:Button name="buy-cell" class="st-push" />
+                </ui:VisualElement>
+                <ui:VisualElement class="st-dark cell" style="margin-right: 0;">
+                    <ui:VisualElement class="st-glass center" style="width: 294px; height: 230px;"><ui:VisualElement class="st-art" style="width: 230px; height: 150px; background-image: url('Art/SalvagePack.svg');" /></ui:VisualElement>
+                    <ui:Label text="SALVAGE PACK" class="cell-name" />
+                    <ui:Label text="cargo 1 → 2" class="cell-stat glow" />
+                    <ui:VisualElement class="st-tag center" style="rotate: -2deg;">
+                        <ui:Label text="150 cr" />
+                        <ui:VisualElement class="a st-tape" style="left: 56px; top: -16px; width: 90px; height: 30px; rotate: 2deg;" />
+                    </ui:VisualElement>
+                    <ui:Button name="buy-salvage-pack" class="st-push" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+            <ui:VisualElement class="a st-hazard" style="left: 230px; top: 880px; width: 1460px; height: 26px; opacity: 0.85;" />
+            <ui:Button name="close-store" text="TO DECK" class="a st-key" style="left: 262px; top: 926px;" />
+            <ui:Button name="browse-suits" text="LOCKER" class="a st-key" style="right: 262px; top: 926px;" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+        <ui:VisualElement name="crew" class="layer hidden">
+            <ui:VisualElement class="st">
+            <ui:VisualElement class="a st-metal" style="left: 200px; top: 70px; width: 1520px; height: 940px;" />
+            <ui:VisualElement class="a st-plate center" style="left: 260px; top: 116px; width: 560px; height: 92px;"><ui:Label text="LOCKER  #01" class="engraved" style="font-size: 44px;" /></ui:VisualElement>
+            <ui:VisualElement class="a st-glass row" style="left: 1230px; top: 112px; width: 430px; height: 100px; padding: 0 34px; justify-content: space-between;">
+                <ui:Label text="BALANCE" class="glow" style="font-size: 24px;" />
+                <ui:Label name="crew-bank" class="glow-amber" style="font-size: 44px;" />
+            </ui:VisualElement>
+            <ui:VisualElement class="a st-dark" style="left: 262px; top: 236px; width: 420px; height: 630px; align-items: center; padding-top: 22px;">
+                <ui:VisualElement class="st-vents" style="width: 300px; height: 60px;" />
+                <ui:VisualElement class="st-glass" style="width: 360px; height: 470px; margin-top: 14px; padding: 12px;">
+                    <ui:VisualElement name="portrait" style="flex-grow: 1; -unity-background-scale-mode: scale-and-crop;" />
+                    <ui:Button name="turn-suit" text="ROTATE" class="st-key" />
+                </ui:VisualElement>
+                <ui:Label text="DIVER" class="painted" style="font-size: 26px; margin-top: 12px;" />
+            </ui:VisualElement>
+            <ui:VisualElement class="a st-tag" style="left: 730px; top: 240px; width: 440px; height: 420px; rotate: -2deg; padding: 34px 30px;">
+                <ui:Label text="SUIT COLOUR" class="ink" style="font-size: 30px;" />
+                <ui:Label text="your echo takes the fabric colour" class="ink" style="font-size: 15px; opacity: 0.7; margin-top: 4px;" />
+                <ui:VisualElement name="palette" />
+                <ui:VisualElement class="row" style="justify-content: space-between; margin-top: 4px;">
+                    <ui:Label name="dye-name" />
+                    <ui:Label name="dye-price" class="stamp" />
+                </ui:VisualElement>
+                <ui:VisualElement class="a st-tape" style="left: 160px; top: -18px; width: 120px; height: 34px; rotate: 3deg;" />
+            </ui:VisualElement>
+            <ui:VisualElement name="echo-preview" class="a st-glass row" style="left: 730px; top: 690px; width: 440px; height: 76px; padding: 0 24px;">
+                <ui:Label text="ECHO" class="glow" style="font-size: 20px; margin-right: 14px;" />
+                <ui:VisualElement name="echo-trace" />
+            </ui:VisualElement>
+            <ui:Button name="apply-suit" class="a st-launch" style="left: 730px; top: 786px;" />
+            <ui:VisualElement class="a st-paper" style="left: 1230px; top: 236px; width: 420px; height: 660px; rotate: 1.5deg; padding: 74px 34px 0 34px;">
+                <ui:Label text="DIVE CREW" class="ink" style="font-size: 30px; height: 60px;" />
+                    <ui:Label class="berth" name="berth-1" />
+                    <ui:Label class="berth" name="berth-2" />
+                    <ui:Label class="berth" name="berth-3" />
+                    <ui:Label class="berth" name="berth-4" />
+                    <ui:Label class="berth" name="berth-5" />
+                    <ui:Label class="berth" name="berth-6" />
+                    <ui:Label class="berth" name="berth-7" />
+                    <ui:Label class="berth" name="berth-8" />
+                    <ui:Label class="berth" name="berth-9" />
+                    <ui:Label class="berth" name="berth-10" />
+                <ui:Label name="crew-mode-label" class="ink" style="font-size: 16px; opacity: 0.6; margin-top: 22px;" text="Solo dive   /   10 berths" />
+            </ui:VisualElement>
+            <ui:VisualElement class="a" style="left: 1250px; top: 900px; width: 420px;">
+                <ui:Button name="ready" class="st-push amber" />
+                <ui:VisualElement name="crew-voice-controls" class="hidden">
+                    <ui:Label text="VOICE / HOLD V" class="painted" style="font-size: 16px; width: 100%;" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+            <ui:Button name="close-crew" text="TO DECK" class="a st-key" style="left: 262px; top: 926px;" />
+            <ui:Button name="browse-supplies" text="SUPPLY" class="a st-key" style="left: 520px; top: 926px;" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+        <ui:VisualElement name="shaft" class="layer hidden"><ui:VisualElement class="st"><ui:VisualElement class="a st-metal" style="left: 610px; top: 760px; width: 700px; height: 260px;"><ui:VisualElement class="a st-glass row" style="left: 40px; top: 36px; width: 380px; height: 130px; padding: 0 30px; justify-content: space-between;"><ui:Label text="DEPTH" class="glow" style="font-size: 18px; opacity: 0.7;" />
+<ui:Label name="lift-depth" text="-10 m" class="glow-amber" style="font-size: 64px;" />
+</ui:VisualElement>
+<ui:VisualElement class="a center" style="left: 430px; top: 36px; width: 250px; height: 130px;"><ui:Label name="lift-direction" text="DESCENDING" class="painted" style="font-size: 20px;" />
+<ui:VisualElement class="st-push amber" style="width: 100px; height: 100px; padding: 0; margin-top: 4px;"></ui:VisualElement>
+</ui:VisualElement>
+<ui:VisualElement class="a slot" style="left: 40px; top: 190px; width: 620px; height: 20px;"><ui:VisualElement name="lift-progress" class="" style="width: 0%; background-color: rgb(255, 150, 40);"></ui:VisualElement>
+</ui:VisualElement>
+<ui:VisualElement class="a st-tape center" style="left: 160px; top: -18px; width: 380px; height: 40px;"><ui:Label name="lift-destination" text="" class="engraved" style="font-size: 18px; color: rgb(64, 46, 20);" />
+</ui:VisualElement>
+</ui:VisualElement>
+</ui:VisualElement>
+</ui:VisualElement>
+        <ui:VisualElement name="iris" class="layer" picking-mode="Ignore" />
+    </ui:VisualElement>
+</ui:UXML>

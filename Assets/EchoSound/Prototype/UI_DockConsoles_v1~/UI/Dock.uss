@@ -1,0 +1,98 @@
+.dock { font-size: 19px; }
+#deck-hud { text-shadow: 0 2px 4px #010707; }
+.dock .glass { padding: 11px 18px; }
+.dock-location { position: absolute; top: 4%; left: 3%; }
+#roster-count { border-left-width: 1px; border-left-color: #9fb6b5; margin-left: 18px; padding-left: 18px; color: #d3e2e0; }
+#dock-bank, #shop-bank, #crew-bank { margin-left: 12px; color: var(--warm); font-size: 20px; }
+#station-prompt { position: absolute; top: 73%; background-color: rgba(3, 10, 12, 0.9); border-left-color: var(--warm); border-left-width: 3px; }
+#station-prompt .keycap { margin: 0 13px 0 0; color: var(--ink); background-color: var(--warm); border-color: var(--warm); text-shadow: 0 0 0 transparent; }
+#station-action { font-size: 19px; }
+.voyage { position: absolute; left: 3%; bottom: 4%; }
+#lift-bearing {
+    background-image: url("Art/DiveDial.svg");
+    background-color: rgba(3,15,18,.64);
+    border-radius: 35px;
+    -unity-background-image-tint-color: #93c9c4;
+    width: 70px; height: 70px; margin-right: 17px;
+}
+#needle { background-image: url("Art/CompassPin.svg"); width: 22px; height: 31px; -unity-background-image-tint-color: var(--warm); }
+.voyage #sector-code { color: var(--signal); margin-right: 12px; }
+.voyage #sector-name { font-size: 21px; }
+.voyage #sector-depth { margin-left: 19px; color: #d1dcd6; }
+.voyage #sector-risk { margin-left: 15px; color: var(--warm); }
+#contract { margin-top: 2px; color: #deebe8; font-size: 17px; }
+.chart-key { position: absolute; right: 3%; bottom: 4%; }
+#deck-hud > VisualElement { transition-property: opacity; transition-duration: 220ms; }
+#deck-hud.observing > VisualElement { opacity: 0; }
+.dock .counter { width: 1110px; margin-left: 0; padding: 32px 42px; }
+.desk-head { justify-content: space-between; }
+.counter .display { margin: 10px 0 6px; font-size: 64px; }
+.inventory {
+    border-width: 1px 0;
+    border-color: var(--line);
+    margin-top: 26px;
+    padding: 21px 0;
+    justify-content: space-between;
+}
+.stock { width: 23%; }
+.item-drawing { -unity-background-image-tint-color: #78ccc3; height: 191px; background-color: #0c2024; background-image: url("Art/Grid.svg"); background-size: cover; }
+.drawing { width: 220px; height: 140px; }
+.pouch-art { background-image: url("Art/Pouch.svg"); }
+.probe-art { background-image: url("Art/Probe.svg"); }
+.cell-art { background-image: url("Art/Cell.svg"); }
+.pack-art { background-image: url("Art/SalvagePack.svg"); }
+.item-name { margin-top: 10px; }
+.stock .condensed { font-size: 35px; }
+.stock .context { white-space: normal; font-size: 17px; height: 68px; }
+.stock .item-stat { margin: 6px 0 4px; color: var(--signal); font-size: 16px; }
+.dock .stock .buy { transition-duration: 0s; margin-top: 14px; height: 56px; background-color: var(--warm); color: var(--ink); }
+.dock .stock .buy:hover, .dock .stock .buy:focus { background-color: #ffce80; color: var(--ink); border-color: var(--paper); }
+.dock .stock .buy:disabled { background-color: rgba(4, 12, 14, .26); color: var(--warm); opacity: 1; border-color: #3a4f50; }
+.dock .stock .buy.owned { background-color: #103433; color: var(--signal); border-color: #307067; }
+.counter .footer { margin-top: 22px; }
+.counter .footer .secondary { width: 299px; }
+.berth { height: 33px; border-bottom-width: 1px; border-bottom-color: var(--line); }
+.counter .berth { height: 34px; font-size: 15px; color: var(--muted); }
+.counter .assigned { color: var(--signal); }
+.dock .locker { width: 1184px; }
+#crew-bank, #dye-price { color: var(--warm); }
+.fitting { margin-top: 10px; }
+.mannequin { width: 300px; margin-right: 48px; }
+.brackets { background-image: url("Art/SuitCam.svg"); background-size: 100% 100%; }
+.wardrobe .context { margin: 14px 0 11px; white-space: normal; font-size: 18px; }
+#crew .wardrobe .eyebrow, .manifest-list .eyebrow { font-size: 18px; }
+#portrait { width: 300px; height: 450px; }
+#turn-suit { position: absolute; top: 8px; right: 8px; font-size: 14px; height: 35px; padding: 0 12px; }
+.wardrobe { width: 332px; margin-right: 54px; }
+.wardrobe .display { font-size: 64px; }
+#palette { width: 340px; flex-direction: row; flex-wrap: wrap; margin: 21px 0 10px -4px; }
+#palette .swatch { transition-duration: 0s; width: 62px; height: 62px; margin: 0 5px 6px 0; padding: 4px; border-width: 2px; }
+#palette .swatch:hover, #palette .swatch:focus { border-color: var(--muted); }
+#palette .chosen, #palette .chosen:focus { border-color: var(--signal); background-color: rgba(57,176,154,.25); }
+.swatch VisualElement { flex-grow: 1; height: 50px; }
+#dye-name { font-size: 24px; }
+#echo-preview { margin: 15px 0; height: 44px; border-top-width: 1px; border-bottom-width: 1px; border-color: var(--line); }
+#echo-preview .mono { font-size: 15px; color: var(--muted); }
+#echo-trace { align-items: center; height: 24px; }
+#echo-trace VisualElement { width: 4px; margin-left: 3px; }
+#apply-suit { margin-top: 14px; height: 58px; font-size: 19px; justify-content: center; }
+.manifest-list { flex-grow: 1; border-left-width: 1px; border-left-color: var(--line); padding-left: 36px; }
+.manifest-list .eyebrow { margin-bottom: 12px; }
+#ready { margin-top: 15px; height: 48px; font-size: 17px; }
+#crew-voice-controls { margin-top: 15px; flex-direction: row; flex-wrap: wrap; justify-content: space-between; }
+#crew-voice-controls .eyebrow { width: 100%; }
+#crew-voice-controls .secondary { width: 48%; height: 35px; margin-top: 4px; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.locker-foot { margin-top: 28px; padding-top: 24px; border-top-width: 1px; border-top-color: var(--line); }
+#close-crew, #browse-supplies { width: 245px; }
+.shaft-meter { position: absolute; bottom: 9%; width: 376px; border-bottom-width: 2px; border-bottom-color: var(--warm); }
+.shaft-meter .display { font-size: 52px; margin: 2px 0 10px 0; }
+.crew-practice-sheet { width: 660px; margin: 0; padding: 32px 38px; }
+.crew-practice-sheet .display { margin: 8px 0 14px; }
+.crew-practice-sheet .context { white-space: normal; font-size: 20px; }
+.crew-practice-sheet Button { height: 54px; margin-top: 12px; justify-content: center; }
+#crew-practice-status { margin-top: 18px; color: var(--signal); }
+#crew-sector { margin-top: 12px; height: 45px; }
+#crew-sector .unity-base-popup-field__input { background-color: #132d32; color: var(--paper); border-color: #476469; }
+#lan-dock-status { color: var(--signal); margin-left: 18px; font-size: 15px; }
+#lift-destination { margin: 12px 0 3px; }
+#iris { background-color: black; opacity: 0; }

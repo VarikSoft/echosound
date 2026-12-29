@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using EchoSound.Generation;
 using EchoSound.Puzzles;
 using EchoSound.Rooms;
+using EchoSound.Sound;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -20,6 +21,7 @@ namespace EchoSound.Editor
         private const string MaterialFolder = "Assets/EchoSound/Materials/MVP/";
         private const string CatalogPath = "Assets/EchoSound/Settings/DefaultRooms.asset";
         private const string TestScenePath = "Assets/EchoSound/Scenes/CompanionTest2.unity";
+        private const string RattleCuePath = "Assets/EchoSound/Settings/Audio/SoundCues/Footsteps/Impact_Metal.asset";
         private const float WallHeight = 3.75f;
         private const int IgnoreRaycastLayer = 2;
 
@@ -94,8 +96,8 @@ namespace EchoSound.Editor
             return Save(room, "Room_MutualGate", exit);
         }
 
-        // Idea 2. The laser runs only while a plate in the south half is held, and the north mirror is jammed
-        // while the laser is off. One holds the key and watches the beam, the other turns the far mirror.
+        // Idea 2. The laser runs only while a plate in the south half is held.
+        // One holds the key and watches the beam, the other turns the far mirror.
         private static GameObject LaserRelay()
         {
             GameObject room = Shell("Room_TwinSwitch", "Laser relay");
@@ -115,7 +117,7 @@ namespace EchoSound.Editor
             laser.power = key;
 
             Mirror(puzzle, "Mirror south", new Vector3(5, 0, -5), 0, null, "relay_mirror_south", "south half, by the window");
-            Mirror(puzzle, "Mirror north", new Vector3(5, 0, 5), 90, key, "relay_mirror_north", "north half, by the window");
+            Mirror(puzzle, "Mirror north", new Vector3(5, 0, 5), 90, null, "relay_mirror_north", "north half, by the window");
 
             GameObject receiverBox = Box(puzzle, "Laser receiver", new Vector3(-8.4f, 1.2f, 5), new Vector3(0.3f, 0.5f, 0.5f), violet);
             var receiver = receiverBox.AddComponent<LaserReceiver>();
@@ -125,13 +127,13 @@ namespace EchoSound.Editor
             Signal exit = Gate(puzzle, "Exit lock", SignalGate.Rule.All, true, receiver.Output);
             Lamp(puzzle, "Exit lamp", new Vector3(2.8f, 2.8f, 8.55f), exit);
             Record(puzzle, "Laser note", new Vector3(-8.55f, 1.4f, -7.4f), 90, "Laser relay",
-                "The beam is live only while the key plate is held. The north mirror is jammed whenever the beam is off. " +
+                "The beam is live only while the key plate is held. " +
                 "Guide the beam to the receiver on the north wall.");
             return Save(room, "Room_LaserRelay", exit);
         }
 
-        // Idea 3. The only way north runs past the drain creature. A rattling grate keeps it busy
-        // while someone stands on it: one makes noise, the other walks past. Grates on both sides.
+        // Idea 3. The only way north runs past the drain creature. A loose grate rattles the pump next to it
+        // while someone stands on the grate: one makes noise, the other walks past. Grates on both sides.
         private static GameObject DrainLure()
         {
             GameObject room = Shell("Room_ContainmentDrain", "Drain lure");
@@ -150,9 +152,8 @@ namespace EchoSound.Editor
 
             Signal south = Plate(puzzle, "Rattling grate south", new Vector3(-6.5f, 0, -6.5f), "lure_grate_south", "south half, west corner");
             Signal north = Plate(puzzle, "Rattling grate north", new Vector3(-6.5f, 0, 6.5f), "lure_grate_north", "north half, west corner");
-            Noise(puzzle, south);
-            Noise(puzzle, north);
             Signal distracted = Gate(puzzle, "Creature distracted", SignalGate.Rule.Any, false, south, north);
+            PumpRattle(room, distracted);
 
             var trap = new SerializedObject(room.GetComponent<TentacleTrap>());
             trap.FindProperty("cutoff").objectReferenceValue = distracted;
@@ -164,7 +165,7 @@ namespace EchoSound.Editor
             Signal exit = Gate(puzzle, "Exit lock", SignalGate.Rule.Any, true, north);
             Lamp(puzzle, "Exit lamp", new Vector3(2.8f, 2.8f, 8.55f), exit);
             Record(puzzle, "Lure note", new Vector3(-3.5f, 1.4f, -0.25f), 180, "Maintenance log",
-                "It goes for the loudest thing in the room. Stand on a loose grate and it rattles. " +
+                "It goes for the loudest thing in the room. Stand on a loose grate and the pump by the drain rattles. " +
                 "While it rattles, the thing in the drain ignores the passage.");
 
             var template = room.GetComponent<RoomTemplate>();
@@ -515,10 +516,20 @@ namespace EchoSound.Editor
             SetInput(signalLamp, input);
         }
 
-        private static void Noise(Transform parent, Signal plate)
+        // The rattle sits in the pump next to the drain: an audible clang plus echolocation waves.
+        private static void PumpRattle(GameObject room, Signal input)
         {
-            var noise = plate.gameObject.AddComponent<NoiseMaker>();
-            SetInput(noise, plate);
+            Transform pump = null;
+            foreach (Transform child in room.GetComponentsInChildren<Transform>(true))
+                if (child.name == "Containment pump and intake") pump = child;
+            if (pump == null) Debug.LogWarning("Containment pump and intake not found; the rattle sits at the room centre.");
+
+            var source = new GameObject("Pump rattle");
+            Place(source, pump != null ? pump : room.transform, new Vector3(0, 1.2f, 0));
+            var noise = source.AddComponent<NoiseMaker>();
+            noise.cue = AssetDatabase.LoadAssetAtPath<SoundCue>(RattleCuePath);
+            if (noise.cue == null) Debug.LogWarning($"Sound cue {RattleCuePath} not found; the rattle is silent.");
+            SetInput(noise, input);
         }
 
         private static RoomRecord Record(Transform parent, string name, Vector3 position, float yaw, string title, string entry)

@@ -777,6 +777,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: EchoSound.Generation::EchoSound.Generation.LevelGenerator
   catalog: {fileID: 11400000, guid: ccf917125fe551d49a8b08ef63a9e1fb, type: 2}
+  spawnRoom: {fileID: 0}
   corridorPrefab: {fileID: 5111517761774540115, guid: 4d100277d68612344bb81e882d7104cd, type: 3}
   corridorModulesPerConnection: 2
   longCorridorFraction: 0.15
@@ -786,8 +787,8 @@ MonoBehaviour:
   roomCount: 32
   loopChance: 0.35
   monsterPrefab: {fileID: 6713137197482382671, guid: 4243af53abe39304ca8b8ce6294d4ff1, type: 3}
+  bunkerSector: 0
   monsterCount: 2
-  earlyStalkerEncounter: 0
   mimicPrefab: {fileID: 0}
   minMonsterRoomIndex: 2
   fixedRooms:
@@ -1465,6 +1466,8 @@ MonoBehaviour:
   generator: {fileID: 968119156}
   player: {fileID: 547102008}
   fallDepth: 24
+  doorwayBudget: 0
+  doorwayTraps: []
 --- !u!4 &1920099245
 Transform:
   m_ObjectHideFlags: 0

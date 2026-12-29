@@ -97,8 +97,8 @@ namespace EchoSound.Editor.Tests
                 "station-action", "station-prompt", "iris", "close-store", "close-crew", "roster-count", "enter-text" })
                 Require(ui.Q(name) != null, name);
             var charts = ui.Q("charts");
-            Require(charts.Q<Label>("map-title").text == "Dive lift" &&
-                charts.Q<Label>("enter-text").text == "Seal lift & descend", "Lift destination panel");
+            Require(charts.Q<Label>("map-title")?.text.StartsWith("LIFT") == true &&
+                charts.Q<Label>("enter-text")?.text == "DESCEND", "Lift destination panel");
             Require(charts.Q<Button>("enter") != null && charts.Q<Button>("back") != null, "Lift controls");
             CheckLanding(AssetDatabase.LoadAssetAtPath<GameObject>(root + "Prefabs/Rooms/Room_Lift.prefab"));
             CheckCrewPracticeScene();

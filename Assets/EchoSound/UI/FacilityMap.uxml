@@ -21,6 +21,9 @@
 <ui:VisualElement name="marker" class="direction" />
 </ui:VisualElement>
 </ui:VisualElement>
+<ui:VisualElement name="no-data" class="hidden" picking-mode="Ignore"><ui:Label text="NO SURVEY DATA" class="glow" style="font-size: 36px;" />
+<ui:Label text="the floor is charted once the lift goes down" class="glow" style="font-size: 18px; opacity: 0.7; margin-top: 14px;" />
+</ui:VisualElement>
 </ui:VisualElement>
 <ui:VisualElement class="a row" style="left: 40px; bottom: 26px;"><ui:Label name="magnification" text="1.0x" class="glow" style="font-size: 16px; margin-right: 12px;" />
 <ui:Label text="scroll to zoom" class="glow" style="font-size: 16px; opacity: 0.7;" />

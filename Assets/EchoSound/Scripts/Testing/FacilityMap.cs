@@ -24,7 +24,7 @@ namespace EchoSound.Testing
         private Rect bounds;
         private int current = -1;
         private bool open;
-        private VisualElement map, hint, plan, geometry, marker, locator, coverage;
+        private VisualElement map, hint, plan, geometry, marker, locator, coverage, noData;
         private Label location, address, visited, magnification;
         private int explored;
         private ExtractionMission mission;
@@ -51,8 +51,24 @@ namespace EchoSound.Testing
             visited = map.Q<Label>("visited");
             coverage = map.Q("coverage");
             magnification = map.Q<Label>("magnification");
+            noData = plan.Q("no-data");
             hint.Q<Label>("map-key").text = map.Q<Label>("close-key").text = mapKey.ToString();
             plan.RegisterCallback<GeometryChangedEvent>(_ => LayoutPlan());
+            ShowNoData(generator.Current == null);
+        }
+
+        // Before the first descent there is no floor to draw: say so instead of a lone locator in the corner.
+        private void ShowNoData(bool empty)
+        {
+            noData?.EnableInClassList("hidden", !empty);
+            locator.EnableInClassList("hidden", empty);
+            if (!empty) return;
+            map.Q<Label>("seed").text = "SEED ----";
+            map.Q<Label>("total").text = "/ --";
+            address.text = "DOCK";
+            location.text = "Surface";
+            visited.text = "00";
+            coverage.style.width = Length.Percent(0);
         }
 
         private void OnDisable()
@@ -195,6 +211,7 @@ namespace EchoSound.Testing
             roomsLayer.Clear();
             linesLayer.Clear();
             links.Clear();
+            ShowNoData(next == null);
             if (next == null) return;
 
             ShowCorridor();

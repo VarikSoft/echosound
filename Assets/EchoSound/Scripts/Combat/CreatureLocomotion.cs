@@ -68,6 +68,23 @@ namespace EchoSound.Combat
             return root.position;
         }
 
+        /// <summary>A walkable spot near <paramref name="spot"/> that a complete route leads to.</summary>
+        public bool TryReach(Vector3 spot, out Vector3 reached)
+        {
+            reached = spot;
+            if (!NavMesh.SamplePosition(root.position, out NavMeshHit origin, .85f, NavMesh.AllAreas))
+                return GroundAhead(Flat(spot - root.position).normalized, 1f);
+            if (!NavMesh.SamplePosition(spot, out NavMeshHit end, 1.6f, NavMesh.AllAreas) ||
+                !NavMesh.CalculatePath(origin.position, end.position, NavMesh.AllAreas, path) ||
+                path.status != NavMeshPathStatus.PathComplete) return false;
+            // A spot just behind a wall is not "nearby" when the route goes around the block.
+            float length = 0f;
+            for (int i = 1; i < path.corners.Length; i++) length += Vector3.Distance(path.corners[i - 1], path.corners[i]);
+            if (length > Flat(end.position - origin.position).magnitude * 1.8f + 3f) return false;
+            reached = end.position;
+            return true;
+        }
+
         /// <returns>True while advancing toward the destination or the nearest reachable point.</returns>
         public bool Travel(Vector3 goal, float stop, float speed, float turnSpeed)
         {

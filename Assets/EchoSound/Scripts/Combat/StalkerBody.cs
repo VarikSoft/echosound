@@ -236,7 +236,7 @@ namespace EchoSound.Combat
             gaitState = brain.CurrentState;
             (int start, int end) = gaitState switch
             {
-                StalkerController.State.Investigate => (20, 35),
+                StalkerController.State.Investigate or StalkerController.State.Search => (20, 35),
                 StalkerController.State.Hunt => (35, 50),
                 _ => (0, 20)
             };

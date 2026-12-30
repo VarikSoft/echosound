@@ -7,6 +7,8 @@ namespace EchoSound.Combat
     /// Blind, acoustic-driven monster controller.
     /// Patrols randomly while emitting red SoundType.Enemy echolocation waves.
     /// Locks onto nearby or loud sounds immediately, then listens before rushing the last bearing.
+    /// Faint sounds give only a rough bearing that later sounds refine. A lost sound is searched
+    /// for probe by probe, and the creature stays wary near it for a while before roaming again.
     /// Cannot detect or kill a completely silent player.
     /// </summary>
     [RequireComponent(typeof(MonsterStats), typeof(CharacterController))]
@@ -17,7 +19,8 @@ namespace EchoSound.Combat
         {
             Patrol,
             Investigate,
-            Hunt
+            Hunt,
+            Search
         }
 
         [Header("Acoustic Hunting")]
@@ -39,6 +42,13 @@ namespace EchoSound.Combat
         [Tooltip("If true, roams across the entire map instead of staying near its spawn room.")]
         public bool roamFullMap = false;
         [Min(10f)] public float roamRadius = 80f;
+
+        [Header("Searching")]
+        [Tooltip("Spots the monster feels its way through around a sound it lost.")]
+        [Range(1, 8)] public int searchProbes = 4;
+        [Min(.3f)] public float searchSpeed = 1.5f;
+        [Tooltip("Seconds it keeps patrolling close to a lost sound, slower and listening more often.")]
+        [Min(0f)] public float warinessTime = 24f;
 
         [Header("Red Echolocation Waves (Enemy Footsteps)")]
         [Tooltip("Radius of red SoundType.Enemy waves emitted as the monster walks.")]
@@ -74,7 +84,7 @@ namespace EchoSound.Combat
         private float remoteListeningProgress, remoteAttackProgress;
         public int SoundHitCount => soundHitCount;
         public bool IsListening => IsNetworkReplica ? remoteListening : Time.time < listenUntil;
-        public float ListeningProgress => IsNetworkReplica ? remoteListeningProgress : Mathf.Clamp01(1f - (listenUntil - Time.time) / listeningTime);
+        public float ListeningProgress => IsNetworkReplica ? remoteListeningProgress : Mathf.Clamp01(1f - (listenUntil - Time.time) / listenLength);
         public float AttackProgress => IsNetworkReplica ? remoteAttackProgress : Mathf.Clamp01((Time.time - attackStarted) / AttackDuration);
         public bool IsStriking => IsNetworkReplica ? remoteStriking : Time.time < attackStarted + AttackDuration;
         public bool IsGrabbing => IsNetworkReplica ? remoteGrabbing : held != null && !IsFinishing;
@@ -95,7 +105,10 @@ namespace EchoSound.Combat
         public Vector3 GrabPalmPosition => animationBody != null ? animationBody.GrabPalmPosition : GrabMouth;
         public float FirstSnapTime => GrabStyle == CreatureGrabStyle.StalkerSlam ? .29f : .40f;
         public float SecondSnapTime => GrabStyle == CreatureGrabStyle.StalkerSlam ? .65f : .75f;
-        public Vector3 LastHeardPosition => targetPosition;
+        public Vector3 LastHeardPosition => heardPosition;
+        /// <summary>Where it is heading: the sound itself when it is sure, its rough guess otherwise.</summary>
+        public Vector3 Destination => currentState == State.Search && probeIndex < probes.Count ? probes[probeIndex] : targetPosition;
+        public bool IsWary => currentState == State.Patrol && Time.time < waryUntil;
         public Vector3 ListenerPosition => transform.position;
         public float HearingSensitivity => stats != null ? stats.hearingSensitivity : 1f;
 
@@ -106,6 +119,13 @@ namespace EchoSound.Combat
 
         private Vector3 spawnOrigin;
         private Vector3 targetPosition;
+        private Vector3 heardPosition, previousHeard;
+        private bool hasPreviousHeard, lureOnly, searchAfterHunt, clicked;
+        private float listenLength = 1f, nextCheckAt;
+        private readonly System.Collections.Generic.List<Vector3> probes = new System.Collections.Generic.List<Vector3>();
+        private int probeIndex;
+        private Vector3 searchCenter, sweepHeading, waryCenter;
+        private float sweepStart, waryUntil = float.NegativeInfinity;
         private IDamageable targetDamageable;
         private Transform targetTransform;
         private float lastSoundHeardTime = -999f;
@@ -258,7 +278,7 @@ namespace EchoSound.Combat
                         if (clickCue != null) AudioManager.Instance.Play(clickCue, GrabMouth);
                         SoundBus.Emit(GrabMouth, 9f, .95f, SoundType.Enemy, gameObject);
                     }
-                    targetPosition = soundEvent.Position;
+                    targetPosition = heardPosition = soundEvent.Position;
                     targetTransform = soundEvent.Source.transform;
                     targetDamageable = soundEvent.Source.GetComponent<IDamageable>();
                     lastSoundTimestamp = soundEvent.Timestamp;
@@ -270,20 +290,22 @@ namespace EchoSound.Combat
                 lungeAt = float.PositiveInfinity;
             }
 
-            // Decay old hits if too much silence passed
-            if (Time.time - lastSoundHeardTime > soundMemoryDecay)
-            {
-                soundHitCount = 0;
-            }
+            float sinceLast = Time.time - lastSoundHeardTime;
+            if (sinceLast > soundMemoryDecay) soundHitCount = 0;
 
-            // A sound close enough to arrive during the listening pause sharpens the bearing.
-            soundHitCount += IsListening && distance <= clickRadius ? 2 : 1;
+            // A sound close enough to arrive during the listening pause sharpens the bearing,
+            // and a creature that is already searching reacts to the first answer.
+            bool alert = currentState == State.Search || IsWary;
+            soundHitCount += alert || IsListening && clicked && distance <= clickRadius ? 2 : 1;
             lastSoundHeardTime = Time.time;
             lastSoundTimestamp = soundEvent.Timestamp;
 
+            // Two sounds a few seconds apart tell which way the source is moving.
+            hasPreviousHeard = currentState != State.Patrol && sinceLast < 5f;
+            previousHeard = heardPosition;
             // Record exact position at the moment of this wave (never tracks live position)
-            if (currentState == State.Patrol) legs.ResetPath();
-            targetPosition = soundEvent.Position;
+            heardPosition = soundEvent.Position;
+            legs.ResetPath();
 
             var damageable = soundEvent.Source != null ? soundEvent.Source.GetComponent<IDamageable>() : null;
             if (damageable != null && damageable.IsAlive)
@@ -297,6 +319,7 @@ namespace EchoSound.Combat
                 targetDamageable = null;
                 targetTransform = null;
             }
+            lureOnly = targetDamageable == null;
 
             bool clearPlayerSound = targetDamageable != null &&
                 (distance <= 7.5f || soundEvent.Type is SoundType.FootstepRun or SoundType.Land or SoundType.Voice);
@@ -304,7 +327,9 @@ namespace EchoSound.Combat
             // the pause. A thrown lure can still divert the rush during this beat.
             if (!poised) listenUntil = float.NegativeInfinity;
             searched = false;
+            probes.Clear();
             nextClickAt = Time.time + clickInterval;
+            State before = currentState;
             if (clearPlayerSound || soundHitCount >= hitsToLocatePlayer)
             {
                 if (currentState != State.Hunt)
@@ -317,14 +342,33 @@ namespace EchoSound.Combat
                     else stats.PlayAlertSound();
                 }
                 currentState = State.Hunt;
-                stateExpireTime = Time.time + huntTimeout;
+                targetPosition = heardPosition;
+                stateExpireTime = Time.time + huntTimeout + Flat(heardPosition - transform.position).magnitude / huntSpeed;
             }
             else if (currentState != State.Hunt)
             {
+                // A faint sound is only a rough bearing. Each new one pulls the guess
+                // toward the source instead of snapping to it.
+                Vector3 rough = heardPosition + Scatter(distance, soundEvent.Intensity);
+                bool refining = before == State.Investigate && sinceLast < soundMemoryDecay;
+                targetPosition = refining ? Vector3.Lerp(targetPosition, rough, .55f) : rough;
                 currentState = State.Investigate;
-                stateExpireTime = Time.time + huntTimeout;
+                nextCheckAt = Time.time + Random.Range(2.6f, 4.4f);
+                stateExpireTime = Time.time + huntTimeout + Flat(targetPosition - transform.position).magnitude / investigateSpeed * 1.4f;
+                // A startled freeze while it turns its head toward the sound.
+                if (before != State.Investigate) Hold(before == State.Search ? Random.Range(.25f, .45f) : Random.Range(.4f, .8f));
             }
+            else targetPosition = heardPosition;
         }
+
+        private static Vector3 Scatter(float distance, float intensity)
+        {
+            float spread = Mathf.Clamp((distance - 3f) * .17f, 0f, 4.5f) * Mathf.Lerp(1.4f, .55f, Mathf.Clamp01(intensity));
+            Vector2 offset = Random.insideUnitCircle * spread;
+            return new Vector3(offset.x, 0f, offset.y);
+        }
+
+        private static Vector3 Flat(Vector3 vector) => Vector3.ProjectOnPlane(vector, Vector3.up);
 
         private void Update()
         {
@@ -369,16 +413,25 @@ namespace EchoSound.Combat
                 soundHitCount = 0;
             }
 
-            if (currentState != State.Patrol && Time.time > stateExpireTime)
+            if (currentState != State.Patrol && Time.time > stateExpireTime && !IsStriking)
             {
-                ReturnToPatrol();
+                if (currentState == State.Search) ReturnToPatrol(wary: true);
+                else StartSearch();
             }
 
             if (IsListening && !IsStriking)
             {
                 travelSpeed = 0f;
                 legs.Ground();
-                if (currentState != State.Patrol) legs.Face(targetPosition - transform.position, turnSpeed);
+                // A creature without a sonar cue keeps clicking while it stands and listens.
+                if (emitWavesWhileIdle) EmitWalkWave();
+                if (currentState == State.Search)
+                {
+                    // Head and shoulders sweep slowly left and right while it listens.
+                    float sweep = Mathf.Sin((Time.time - sweepStart) * 2.3f) * 65f;
+                    legs.Face(Quaternion.Euler(0f, sweep, 0f) * sweepHeading, turnSpeed * .35f);
+                }
+                else if (currentState != State.Patrol) legs.Face(targetPosition - transform.position, turnSpeed);
                 return;
             }
             if (poised)
@@ -404,12 +457,23 @@ namespace EchoSound.Combat
             UpdateMovement();
         }
 
+        /// <summary>Stand still in the listening pose without clicking.</summary>
+        private void Hold(float duration)
+        {
+            travelSpeed = 0f;
+            clicked = false;
+            listenLength = Mathf.Max(.1f, duration);
+            listenUntil = Time.time + duration;
+        }
+
         private void Listen(float duration)
         {
             bool alreadyListening = IsListening;
+            clicked = clickCue != null;
             travelSpeed = 0f;
+            listenLength = Mathf.Max(.1f, duration);
             listenUntil = Time.time + duration;
-            nextClickAt = Time.time + clickInterval;
+            nextClickAt = Time.time + (IsWary ? clickInterval * .75f : clickInterval);
             if (!clickCue || alreadyListening) return;
             Vector3 origin = GrabMouth;
             AudioManager.Instance.Play(clickCue, origin);
@@ -597,7 +661,7 @@ namespace EchoSound.Combat
         private bool CanReach(IDamageable victim, Transform target)
         {
             return target != null && victim != null && victim.IsAlive &&
-                (target.position - targetPosition).sqrMagnitude <= Mathf.Pow(stats.attackRange + 1f, 2f) &&
+                (target.position - heardPosition).sqrMagnitude <= Mathf.Pow(stats.attackRange + 1f, 2f) &&
                 stats.CanAttack(target.position) &&
                 (!Physics.Linecast(transform.position + Vector3.up, target.position + Vector3.up,
                     out RaycastHit obstruction, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore) ||
@@ -606,31 +670,110 @@ namespace EchoSound.Combat
 
         private void UpdateMovement()
         {
+            if (currentState == State.Search)
+            {
+                UpdateSearch();
+                return;
+            }
             float stopDist = currentState == State.Patrol ? 0.7f : Mathf.Max(0.5f, stats.attackRange * 0.7f);
             bool sprinting = currentState == State.Hunt && (stamina == null || stamina.CanSprint);
             float speed = patrolSpeed;
             if (currentState != State.Patrol) speed = sprinting ? huntSpeed : investigateSpeed;
+            // Wariness wears off: it starts close to its investigating pace and slows back down.
+            else if (IsWary) speed = Mathf.Lerp(patrolSpeed, investigateSpeed * .85f,
+                Mathf.Clamp01((waryUntil - Time.time) / Mathf.Max(1f, warinessTime)));
             travelSpeed = Mathf.MoveTowards(travelSpeed, speed, Time.deltaTime * 13f);
             if (legs.Travel(targetPosition, stopDist, travelSpeed, turnSpeed))
             {
                 if (sprinting && stamina != null) stamina.ConsumeSprint(Time.deltaTime);
                 if (animationBody == null || !animationBody.HasGaitBank) EmitWalkWave();
+                // A rough bearing is checked on the way: stop, listen, then carry on.
+                if (currentState == State.Investigate && Time.time >= nextCheckAt)
+                {
+                    nextCheckAt = Time.time + Random.Range(3.2f, 5.2f);
+                    if (Flat(targetPosition - transform.position).sqrMagnitude > 25f)
+                    {
+                        if (Random.value < .55f) Listen(listeningTime * Random.Range(.9f, 1.4f));
+                        else Hold(Random.Range(.5f, .9f));
+                    }
+                }
             }
             else
             {
                 travelSpeed = 0f;
-                // One last sonar check at an empty bearing. Stay quiet until
-                // something answers instead of repeatedly pinging a dead end.
-                if (currentState != State.Patrol && !searched && !CanReach(targetDamageable, targetTransform))
+                if (currentState != State.Patrol && !CanReach(targetDamageable, targetTransform))
                 {
-                    searched = true;
-                    Listen(listeningTime);
+                    // One sonar check at the bearing, then it feels its way around it.
+                    if (!searched)
+                    {
+                        searched = true;
+                        Listen(listeningTime);
+                        return;
+                    }
+                    StartSearch();
                     return;
                 }
                 if (emitWavesWhileIdle) EmitWalkWave();
                 if (currentState == State.Patrol && Time.time >= nextPatrolPickTime) PickNewPatrolPoint();
-                else if (currentState != State.Patrol && Time.time > stateExpireTime - huntTimeout * .5f) ReturnToPatrol();
             }
+        }
+
+        private void StartSearch()
+        {
+            searchAfterHunt = currentState == State.Hunt;
+            currentState = State.Search;
+            poised = searched = false;
+            // A sure bearing is searched around the sound, a rough one around the guess.
+            searchCenter = searchAfterHunt ? heardPosition : targetPosition;
+            Vector3 heading = hasPreviousHeard && Flat(heardPosition - previousHeard).sqrMagnitude > 1f
+                ? Flat(heardPosition - previousHeard).normalized
+                : Flat(searchCenter - transform.position).sqrMagnitude > 1f
+                    ? Flat(searchCenter - transform.position).normalized : Flat(transform.forward).normalized;
+
+            // Probes start where the sound was going and sweep around it in one
+            // direction, a little wider each time, so each spot is a short walk from the last.
+            probes.Clear();
+            probeIndex = 0;
+            int count = lureOnly ? 2 : searchProbes + (searchAfterHunt ? 1 : 0);
+            float turn = Random.value < .5f ? -1f : 1f;
+            float angle = Random.Range(-20f, 20f);
+            for (int i = 0; i < count; i++)
+            {
+                float radius = (lureOnly ? 1.4f : 2.4f) + i * (searchAfterHunt ? 1.4f : 1.1f);
+                Vector3 offset = Quaternion.Euler(0f, angle, 0f) * heading * radius;
+                angle += turn * Random.Range(55f, 85f);
+                // In a corner the outward spot is behind a wall: try the mirrored one, then closer in.
+                if ((legs.TryReach(searchCenter + offset, out Vector3 reached) ||
+                     legs.TryReach(searchCenter - offset, out reached) ||
+                     legs.TryReach(searchCenter - offset * .5f, out reached)) &&
+                    (probes.Count == 0 || Flat(reached - probes[probes.Count - 1]).sqrMagnitude > 1.5f))
+                    probes.Add(reached);
+            }
+            stateExpireTime = Time.time + 4f + probes.Count * 6f;
+            if (probes.Count == 0) ReturnToPatrol(wary: true);
+        }
+
+        private void UpdateSearch()
+        {
+            if (probeIndex >= probes.Count)
+            {
+                ReturnToPatrol(wary: true);
+                return;
+            }
+            float speed = searchAfterHunt ? investigateSpeed : searchSpeed;
+            travelSpeed = Mathf.MoveTowards(travelSpeed, speed, Time.deltaTime * 6f);
+            if (legs.Travel(probes[probeIndex], .6f, travelSpeed, turnSpeed * .6f))
+            {
+                if (animationBody == null || !animationBody.HasGaitBank) EmitWalkWave();
+                return;
+            }
+            // At each spot: stop, sweep the head and listen, sometimes with a click.
+            probeIndex++;
+            sweepHeading = transform.forward;
+            sweepStart = Time.time;
+            float pause = Random.Range(.9f, 1.8f);
+            if (clickCue != null && Random.value < .45f) Listen(pause);
+            else Hold(pause);
         }
 
         private void EmitWalkWave()
@@ -686,15 +829,21 @@ namespace EchoSound.Combat
 
         private void PickNewPatrolPoint()
         {
-            targetPosition = roamFullMap ? legs.PickRoamPoint(roamRadius) : legs.PickPatrolPoint(spawnOrigin, patrolRadius);
+            targetPosition = IsWary ? legs.PickPatrolPoint(waryCenter, 6f)
+                : roamFullMap ? legs.PickRoamPoint(roamRadius) : legs.PickPatrolPoint(spawnOrigin, patrolRadius);
             nextPatrolPickTime = Time.time + Random.Range(.9f, 2.4f);
             legs.ResetPath();
         }
 
-        private void ReturnToPatrol()
+        private void ReturnToPatrol(bool wary = false)
         {
             poised = searched = false;
-            listenUntil = float.NegativeInfinity;
+            probes.Clear();
+            if (wary)
+            {
+                waryCenter = searchCenter;
+                waryUntil = Time.time + (lureOnly ? warinessTime * .35f : warinessTime);
+            }
             currentState = State.Patrol;
             soundHitCount = 0;
             targetDamageable = null;

@@ -22,6 +22,13 @@ namespace EchoSound
         [Min(0.1f)] public float crouchCameraDrop = 0.55f;
         [Min(1f)] public float crouchTransitionSpeed = 10f;
 
+        [Header("Crawl (openings lower than a crouch)")]
+        [Tooltip("Capsule height while crawling, for vents and other low openings.")]
+        [Min(0.6f)] public float crawlHeight = .64f;
+        [Tooltip("Eye height above the feet while crawling.")]
+        [Min(0.2f)] public float crawlEyeHeight = .42f;
+        public float crawlSpeed = 1.2f;
+
         [Header("Input Options")]
         [Tooltip("When enabled, uses WASD and Arrow keys exclusively, ignoring any connected CAD controllers (e.g. 3Dconnexion SpaceMouse) or virtual joysticks.")]
         public bool useKeyboardOnly = true;
@@ -78,6 +85,8 @@ namespace EchoSound
         private Vector4 contactLight;
 
         public bool IsCrouching { get; private set; }
+        /// <summary>Lower than a crouch: entered by crouching into an opening too low for it.</summary>
+        public bool IsCrawling { get; private set; }
         public bool IsCaptured => grabber != null;
         public MonoBehaviour GrabOwner => grabber;
         public int GrabSerial { get; private set; }
@@ -598,7 +607,7 @@ namespace EchoSound
 
             bool isRunning = wantsToRun && isMoving && (stamina == null || stamina.CanSprint);
             soundEmitter.IsRunning = isRunning;
-            float speed = (IsCrouching ? crouchSpeed : (isRunning ? runSpeed : walkSpeed)) * LoadSpeed;
+            float speed = (IsCrawling ? crawlSpeed : IsCrouching ? crouchSpeed : (isRunning ? runSpeed : walkSpeed)) * LoadSpeed;
 
             if (isRunning && stamina != null)
             {
@@ -624,6 +633,11 @@ namespace EchoSound
         private void UpdateCrouch()
         {
             bool wantsToCrouch = Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl);
+            // Crouching into an opening too low for a crouch drops to a crawl; it lasts while
+            // there is no room to crouch overhead, or the way ahead is still that low.
+            if (wantsToCrouch || IsCrawling)
+                IsCrawling = IsCrawling ? !Fits(crouchHeight) || LowAhead() : LowAhead();
+            if (IsCrawling) wantsToCrouch = true;
             if (!wantsToCrouch && IsCrouching && !HasHeadroomToStand())
             {
                 wantsToCrouch = true;
@@ -635,18 +649,48 @@ namespace EchoSound
                 soundEmitter.IsCrouching = IsCrouching;
             }
 
-            float targetHeight = IsCrouching ? Mathf.Min(crouchHeight, standingHeight) : standingHeight;
+            float targetHeight = IsCrawling ? Mathf.Max(crawlHeight, controller.radius * 2 + .02f)
+                : IsCrouching ? Mathf.Min(crouchHeight, standingHeight) : standingHeight;
             controller.height = Mathf.Lerp(controller.height, targetHeight, crouchTransitionSpeed * Time.deltaTime);
             float heightDelta = standingHeight - controller.height;
             controller.center = new Vector3(controller.center.x, standingCenterY - heightDelta * 0.5f, controller.center.z);
 
             if (view != null)
             {
-                float targetCamY = IsCrouching ? standingCameraY - crouchCameraDrop : standingCameraY;
+                float targetCamY = IsCrawling ? Mathf.Min(crawlEyeHeight, standingCameraY - crouchCameraDrop)
+                    : IsCrouching ? standingCameraY - crouchCameraDrop : standingCameraY;
                 Vector3 camPos = view.transform.localPosition;
                 camPos.y = Mathf.Lerp(camPos.y, targetCamY, crouchTransitionSpeed * Time.deltaTime);
                 view.transform.localPosition = camPos;
             }
+        }
+
+        private static readonly Collider[] overlaps = new Collider[16];
+
+        // Whether a capsule of this height, standing where we are, touches nothing but ourselves.
+        private bool Fits(float height)
+        {
+            float r = controller.radius * .95f;
+            Vector3 bottom = transform.position + Vector3.up * (r + .04f);
+            Vector3 top = transform.position + Vector3.up * Mathf.Max(r + .05f, height - r);
+            int count = Physics.OverlapCapsuleNonAlloc(bottom, top, r, overlaps, ~0, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < count; i++)
+                if (!overlaps[i].transform.IsChildOf(transform) && !Physics.GetIgnoreCollision(controller, overlaps[i])) return false;
+            return true;
+        }
+
+        // Moving into something a crouch cannot pass under but a crawl can.
+        private bool LowAhead()
+        {
+            Vector2 input = GetMovementInput();
+            if (input.sqrMagnitude < .01f) return false;
+            Vector3 direction = (transform.right * input.x + transform.forward * input.y).normalized;
+            float r = controller.radius * .9f;
+            // Just clear of the floor, so a kerb ahead does not count as a low ceiling.
+            Vector3 bottom = transform.position + Vector3.up * (r + .08f);
+            bool Blocked(float height) => Physics.CapsuleCast(bottom, transform.position + Vector3.up * Mathf.Max(r + .09f, height - r),
+                r, direction, out var hit, .45f, ~0, QueryTriggerInteraction.Ignore) && !Physics.GetIgnoreCollision(controller, hit.collider);
+            return Blocked(Mathf.Min(crouchHeight, standingHeight)) && !Blocked(crawlHeight);
         }
 
         private bool HasHeadroomToStand()

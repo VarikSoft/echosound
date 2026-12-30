@@ -61,7 +61,7 @@ namespace EchoSound.Testing
                 {
                     if ((node.Doors & DoorLayout.Bit(s)) == 0 || generator.Layout.HasCorridor(node.Cell, s)) continue;
                     int other = graph.Index[node.Cell + DoorLayout.Steps[s]];
-                    if (distance[other] >= distance[i]) continue;
+                    if (distance[other] >= distance[i] || level.SameHall(i, other)) continue;
                     candidates.Insert(random.Next(candidates.Count + 1), (i, other));
                 }
             }

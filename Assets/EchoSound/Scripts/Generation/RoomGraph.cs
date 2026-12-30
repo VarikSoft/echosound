@@ -37,10 +37,14 @@ namespace EchoSound.Generation
         public readonly List<Node> Nodes = new List<Node>();
         public readonly Dictionary<Vector2Int, int> Index = new Dictionary<Vector2Int, int>();
 
-        public RoomGraph(int seed, int roomCount, float loopChance, bool singleExitSpawn = false)
+        /// <summary>Cells the layout leaves empty, so the plan has gaps between rooms, not only at its edges.</summary>
+        public readonly HashSet<Vector2Int> Holes = new HashSet<Vector2Int>();
+
+        public RoomGraph(int seed, int roomCount, float loopChance, bool singleExitSpawn = false, float holeChance = 0)
         {
             var random = new System.Random(seed);
             roomCount = Mathf.Clamp(roomCount, 2, 64);
+            PickHoles(seed, roomCount, Mathf.Clamp(holeChance, 0, .5f));
             BuildConnectedRooms(roomCount, random, singleExitSpawn);
             AddExtraConnections(Mathf.Clamp01(loopChance), random, singleExitSpawn);
         }
@@ -61,13 +65,38 @@ namespace EchoSound.Generation
             return graph;
         }
 
+        // Holes are scattered over the area the rooms will grow into, never next to the spawn. They have
+        // their own random state so the growth below stays a pure function of the seed.
+        private void PickHoles(int seed, int roomCount, float chance)
+        {
+            if (chance <= 0) return;
+            var random = new System.Random(unchecked(seed * 31 + 0x2c1b));
+            int reach = Mathf.CeilToInt(Mathf.Sqrt(roomCount)) + 2;
+            for (int x = -reach; x <= reach; x++)
+                for (int y = -reach; y <= reach; y++)
+                {
+                    if (Mathf.Abs(x) <= 1 && Mathf.Abs(y) <= 1) continue;
+                    if (random.NextDouble() < chance) Holes.Add(new Vector2Int(x, y));
+                }
+        }
+
         private void BuildConnectedRooms(int roomCount, System.Random random, bool singleExitSpawn)
         {
             var availableConnections = new List<AvailableConnection>();
+            // Ways into holes, kept in case the rooms cannot all be placed around them.
+            var intoHoles = new List<AvailableConnection>();
             AddRoom(Vector2Int.zero, availableConnections);
 
             while (Nodes.Count < roomCount)
             {
+                if (availableConnections.Count == 0)
+                {
+                    // Walled in by holes: give them up rather than build a short floor.
+                    Holes.Clear();
+                    availableConnections.AddRange(intoHoles);
+                    intoHoles.Clear();
+                    if (availableConnections.Count == 0) break;
+                }
                 int choice = random.Next(availableConnections.Count);
                 AvailableConnection connection = availableConnections[choice];
                 availableConnections.RemoveAt(choice);
@@ -76,6 +105,7 @@ namespace EchoSound.Generation
                 Vector2Int sourceCell = Nodes[connection.RoomIndex].Cell;
                 Vector2Int nextCell = sourceCell + DoorLayout.Steps[connection.Direction];
                 if (Index.ContainsKey(nextCell)) continue;
+                if (Holes.Contains(nextCell)) { intoHoles.Add(connection); continue; }
 
                 int newRoomIndex = Nodes.Count;
                 AddRoom(nextCell, availableConnections);

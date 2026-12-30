@@ -138,6 +138,20 @@ namespace EchoSound.Combat
         private float stepDistance;
         private PlayerSoundEmitter footsteps;
 
+        /// <summary>Patrolling alone with nobody in sight: free to wander off, for example into a vent.</summary>
+        public bool Idle => !IsReplica && stats != null && stats.IsAlive && Phase == AttackPhase.None && !Withdrawing &&
+            !exposed && contactTime <= 0f && held == null && motor != null && motor.Attached && motor.Normal.y > .9f;
+
+        /// <summary>Puts the body down somewhere else, such as the far end of a vent, and patrols there.</summary>
+        public void Relocate(Vector3 feet, Vector3 forward)
+        {
+            motor.Teleport(feet, forward);
+            home = patrolPoint = feet;
+            turnAt = Time.time + 2f;
+            cornerCount = 0;
+            repathAt = 0f;
+        }
+
         private void Awake()
         {
             stats = GetComponent<MonsterStats>();

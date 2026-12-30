@@ -72,6 +72,9 @@ namespace EchoSound.Prototype
                 if (!opened)
                 {
                     opened = true;
+                    var level = Object.FindAnyObjectByType<EchoSound.Generation.LevelGenerator>().Current;
+                    Debug.Log($"TAB layout: rooms {level.Rooms.Count}, holes {level.Graph.Holes.Count}, halls {level.Halls.Count}: " +
+                        string.Join(", ", level.Halls.ConvertAll(h => $"{level.Rooms[h.First].name}+{level.Rooms[h.Second].name}")));
                     // The window is fitted with the screen's aspect; the shots render at 16:9.
                     player.view.aspect = 16 / 9f;
                     var document = (UIDocument)type.GetField("document", Any).GetValue(tablet);

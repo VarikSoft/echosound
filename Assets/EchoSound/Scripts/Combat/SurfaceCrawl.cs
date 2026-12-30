@@ -50,6 +50,20 @@ namespace EchoSound.Combat
             ApplyPose(center);
         }
 
+        /// <summary>Stands the body on the floor at a new place, such as the far end of a vent.</summary>
+        public void Teleport(Vector3 feet, Vector3 forward)
+        {
+            Normal = Vector3.up;
+            heading = Vector3.ProjectOnPlane(forward, Vector3.up).sqrMagnitude > .001f ? Vector3.ProjectOnPlane(forward, Vector3.up).normalized : root.forward;
+            center = feet + Normal * (radius + Skin);
+            airVelocity = Vector3.zero;
+            root.SetPositionAndRotation(feet, Quaternion.LookRotation(heading, Normal));
+            ResolveOverlaps();
+            Attached = Support(center, .36f, out var support) && Settle(support);
+            if (Attached) Remember();
+            ApplyPose(center);
+        }
+
         public void Step(Vector3 direction, float speed, bool stayOnFloor = false)
         {
             float dt = Time.deltaTime;

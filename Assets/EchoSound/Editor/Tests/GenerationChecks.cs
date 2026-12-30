@@ -23,8 +23,11 @@ namespace EchoSound.Editor.Tests
             {
                 int count = 2 + Math.Abs(seed) % 63;
                 float loopChance = Math.Abs(seed) % 3 * 0.5f;
-                var graph = new RoomGraph(seed, count, loopChance);
-                var repeated = new RoomGraph(seed, count, loopChance);
+                // Every other layout leaves holes in the grid, as patrol floors do.
+                float holes = seed % 2 == 0 ? .3f : 0;
+                var graph = new RoomGraph(seed, count, loopChance, false, holes);
+                var repeated = new RoomGraph(seed, count, loopChance, false, holes);
+                foreach (var node in graph.Nodes) Require(!graph.Holes.Contains(node.Cell), "Room in a hole.");
                 int[] distances = graph.Distances();
                 Require(graph.Nodes.Count == count, "Wrong room count.");
 

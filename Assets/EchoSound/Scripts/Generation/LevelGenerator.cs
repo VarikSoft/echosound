@@ -34,6 +34,10 @@ namespace EchoSound.Generation
         [Range(2, 64)] public int roomCount = 12;
         [Tooltip("Probability of adding an extra connection between neighbouring rooms.")]
         [Range(0, 1)] public float loopChance = 0.2f;
+        [Tooltip("Share of grid cells left empty inside the layout, so the plan has gaps between rooms.")]
+        [Range(0, .5f)] public float holeChance = .22f;
+        [Tooltip("Share of rooms paired with a neighbour into one long hall, the wall between them taken out.")]
+        [Range(0, 1)] public float hallChance = .3f;
 
         [Header("Monster Spawning")]
         [Tooltip("Monster prefab to spawn in rooms away from the player spawn (e.g. StalkerMonster).")]
@@ -72,7 +76,7 @@ namespace EchoSound.Generation
             if (corridorPrefab != null && corridorAmbushPrefab != null && corridorAmbushCount > 0) ValidateCorridor(corridorAmbushPrefab);
 
             RoomGraph graph = UsesFixedRooms ? RoomGraph.Chain(fixedRooms.Count) :
-                new RoomGraph(newSeed, roomCount, loopChance, spawnRoom != null);
+                new RoomGraph(newSeed, roomCount, loopChance, spawnRoom != null, holeChance);
             List<RoomCatalog.Match> selectedRooms = SelectPrefabs(graph, newSeed);
             var layout = new CorridorLayout(graph, newSeed, catalog.roomSize,
                 corridorPrefab != null ? corridorModulesPerConnection : 0, longCorridorFraction);
@@ -98,11 +102,84 @@ namespace EchoSound.Generation
             var corridorRooms = new List<(int First, int Second)>();
             List<RoomTemplate> corridors = PlaceCorridors(graph, newSeed, corridorRooms);
             Current = new GeneratedLevel(graph, placedRooms, corridors, corridorRooms);
+            MergeHalls(graph, placedRooms, newSeed);
             Physics.SyncTransforms();
             if (Application.isPlaying) EnsureNavigation(.32f);
             SpawnMonsters(placedRooms, graph, newSeed);
             if (Application.isPlaying) RegisterCulling();
             Generated?.Invoke(Current);
+        }
+
+        // Pairs of plain rooms joined door to door lose the wall between them and become one 1 x 2 hall.
+        // Only rooms that lose nothing by it: a whole floor slab, no one-way entrance, nothing working
+        // near that wall, and a wall made of plain pieces.
+        private void MergeHalls(RoomGraph graph, List<RoomTemplate> rooms, int layoutSeed)
+        {
+            if (UsesFixedRooms || hallChance <= 0) return;
+            var links = new List<(int First, int Side, int Second)>();
+            for (int i = 1; i < graph.Nodes.Count; i++)
+                for (int side = 0; side < 4; side++)
+                {
+                    var node = graph.Nodes[i];
+                    if ((node.Doors & DoorLayout.Bit(side)) == 0 || Layout.HasCorridor(node.Cell, side)) continue;
+                    int other = graph.Index[node.Cell + DoorLayout.Steps[side]];
+                    if (other > i) links.Add((i, side, other));
+                }
+            var random = new System.Random(unchecked(layoutSeed * 7919 + 17));
+            for (int i = links.Count - 1; i > 0; i--)
+            {
+                int j = random.Next(i + 1);
+                (links[i], links[j]) = (links[j], links[i]);
+            }
+            int budget = Mathf.RoundToInt(rooms.Count * hallChance * .5f);
+            var used = new HashSet<int>();
+            foreach (var (first, side, second) in links)
+            {
+                if (budget <= 0) break;
+                if (used.Contains(first) || used.Contains(second)) continue;
+                Vector3 toward = (rooms[second].transform.position - rooms[first].transform.position).normalized;
+                Transform a = OpenableWall(rooms[first], toward), b = OpenableWall(rooms[second], -toward);
+                if (a == null || b == null) continue;
+                foreach (var wall in new[] { a, b })
+                {
+                    if (Application.isPlaying) DestroyImmediate(wall.gameObject);
+                    else wall.gameObject.SetActive(false);
+                }
+                used.Add(first);
+                used.Add(second);
+                Current.Halls.Add((first, second));
+                budget--;
+            }
+        }
+
+        private static readonly string[] WallNames = { "North", "East", "South", "West" };
+
+        private static Transform OpenableWall(RoomTemplate room, Vector3 toward)
+        {
+            if (room.hasEntrance) return null;
+            var tile = room.transform.Find("Tile");
+            if (tile == null || !tile.TryGetComponent(out BoxCollider floor) ||
+                floor.bounds.size.x < room.footprint - .1f || floor.bounds.size.z < room.footprint - .1f) return null;
+            Transform wall = null;
+            foreach (string name in WallNames)
+            {
+                var side = room.transform.Find(name);
+                if (side != null && Vector3.Dot((side.position - room.transform.position).normalized, toward) > .9f) wall = side;
+            }
+            if (wall == null) return null;
+            foreach (var part in wall.GetComponentsInChildren<Component>(true))
+                if (!(part is Transform || part is MeshFilter || part is Renderer || part is Collider || part.GetType().Name == "AcousticSurface"))
+                    return null;
+            // Nothing that works (a lever, a gate, a trap) close to that wall.
+            Vector3 seam = room.transform.position + toward * (room.footprint * .5f);
+            foreach (var behaviour in room.GetComponentsInChildren<MonoBehaviour>(true))
+            {
+                if (behaviour is RoomTemplate || behaviour is RoomDoor || behaviour.GetType().Name == "AcousticSurface") continue;
+                if (behaviour.transform.IsChildOf(wall)) continue;
+                Vector3 offset = behaviour.transform.position - seam;
+                if (Mathf.Abs(Vector3.Dot(offset, toward)) < 3f) return null;
+            }
+            return wall;
         }
 
         public void EnsureNavigation(float radius)

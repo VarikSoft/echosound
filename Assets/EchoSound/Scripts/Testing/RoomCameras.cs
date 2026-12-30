@@ -14,6 +14,10 @@ namespace EchoSound.Testing
     public sealed class RoomCameras : MonoBehaviour
     {
         public const int MaxCameras = 10;
+        // Vent cameras are counted apart: each vent opening gets one with this chance, so one in four
+        // on average, up to their own limit.
+        public const int MaxVentCameras = 4;
+        private const float VentCameraChance = .25f, VentSweep = 9;
         private const float MinShare = .5f, MaxShare = .8f;
         private const float Sweep = 32, SweepPeriod = 8;
         private const float BlinkPeriod = 2.6f, BlinkRadius = .8f, BlinkRange = 30;
@@ -23,8 +27,9 @@ namespace EchoSound.Testing
         {
             public Transform pivot, led, front;
             public Vector3 lookAt;
-            public float yaw, pitch, phase, nextBlink;
+            public float yaw, pitch, phase, nextBlink, sweep = Sweep;
             public string room;
+            public bool vent;
         }
 
         private static RoomCameras instance;
@@ -66,7 +71,7 @@ namespace EchoSound.Testing
                 float swing = Mathf.Sin(t * Mathf.PI * 2 / SweepPeriod + rig.phase);
                 // Ease at the ends, like a motor reversing.
                 swing = Mathf.Sign(swing) * Mathf.Pow(Mathf.Abs(swing), .7f);
-                rig.pivot.rotation = Quaternion.Euler(rig.pitch, rig.yaw + swing * Sweep, 0);
+                rig.pivot.rotation = Quaternion.Euler(rig.pitch, rig.yaw + swing * rig.sweep, 0);
                 if (t < rig.nextBlink) continue;
                 rig.nextBlink = t + BlinkPeriod;
                 // Only nearby lights take one of the few pulse slots.
@@ -90,6 +95,46 @@ namespace EchoSound.Testing
             if (level == null) return;
             foreach (int i in Pick(level, generator.seed))
                 Place(level.Rooms[i], i);
+            PlaceInVents(level, generator.seed);
+        }
+
+        private void PlaceInVents(GeneratedLevel level, int seed)
+        {
+            var random = new System.Random(seed * 3571 + 29);
+            int placed = 0;
+            foreach (var vent in Ventilation.Current)
+                foreach (var exit in new[] { vent.a, vent.b })
+                {
+                    if (random.NextDouble() >= VentCameraChance || placed >= MaxVentCameras) continue;
+                    placed++;
+                    PlaceInVent(exit, level.Rooms[exit.room]);
+                }
+        }
+
+        // Under the duct's ceiling just past the wall, looking down the duct.
+        private void PlaceInVent(Ventilation.Exit exit, RoomTemplate room)
+        {
+            var mount = new GameObject($"Vent camera {rigs.Count + 1:00}").transform;
+            mount.SetParent(room.transform, true);
+            mount.position = exit.wall + exit.outward * .75f + Vector3.up * (Ventilation.DuctHeight - .03f);
+            Part(PrimitiveType.Cube, mount, Vector3.zero, new Vector3(.1f, .02f, .1f), Body);
+            var pivot = new GameObject("Head").transform;
+            pivot.SetParent(mount, false);
+            pivot.localPosition = Vector3.down * .07f;
+            Part(PrimitiveType.Cube, pivot, Vector3.zero, new Vector3(.09f, .07f, .15f), Body);
+            var lens = Part(PrimitiveType.Cylinder, pivot, new Vector3(0, 0, .075f), new Vector3(.05f, .01f, .05f), Glass);
+            lens.localRotation = Quaternion.Euler(90, 0, 0);
+            var led = Part(PrimitiveType.Sphere, pivot, new Vector3(.032f, .024f, .078f), Vector3.one * .014f, Light);
+            var front = new GameObject("Front").transform;
+            front.SetParent(pivot, false);
+            front.localPosition = new Vector3(0, 0, .09f);
+            rigs.Add(new Rig
+            {
+                pivot = pivot, led = led, front = front, lookAt = exit.Front,
+                yaw = Quaternion.LookRotation(exit.outward).eulerAngles.y, pitch = 10, sweep = VentSweep,
+                phase = rigs.Count * 1.7f, nextBlink = Time.time + rigs.Count * .37f,
+                room = "Vent " + (string.IsNullOrEmpty(room.displayName) ? "Room" : room.displayName), vent = true
+            });
         }
 
         // Half to four fifths of the rooms get a camera, at most ten, spread over the floor: each next

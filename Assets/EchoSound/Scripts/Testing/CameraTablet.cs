@@ -354,8 +354,9 @@ namespace EchoSound.Testing
             plan.style.top = Length.Percent(PlanTop);
             mapBox.Add(plan);
 
-            // Rooms sit on their layout grid, as on a console plan: equal boxes joined by short corridors,
-            // however long the real corridors are. Anything inside a room keeps its spot within the box.
+            // Rooms at their places in room-size units: gaps where the layout left a cell empty, a hall as
+            // one box. Rows and columns crossed only by long corridors are drawn narrow, so the plan stays
+            // compact. Anything inside a room keeps its spot.
             int count = level.Rooms.Count;
             centres = new Vector2[count];
             world = new Vector2[count];
@@ -366,17 +367,11 @@ namespace EchoSound.Testing
                 world[i] = Plan(level.Rooms[i].transform.position);
                 halves[i] = level.Rooms[i].footprint * .5f;
             }
-            // The grid's axes may run either way relative to the plan; read them off the rooms.
-            float sx = 1, sy = 1;
+            BuildAxes(level);
             for (int i = 0; i < count; i++)
-                for (int j = 0; j < count; j++)
-                {
-                    var d = level.Graph.Nodes[j].Cell - level.Graph.Nodes[i].Cell;
-                    if (d.x != 0) sx = Mathf.Sign((world[j].x - world[i].x) * d.x);
-                    if (d.y != 0) sy = Mathf.Sign((world[j].y - world[i].y) * d.y);
-                }
-            for (int i = 0; i < count; i++)
-                centres[i] = Vector2.Scale(level.Graph.Nodes[i].Cell, new Vector2(sx, sy));
+                centres[i] = Squeeze(world[i]);
+            hall = new int[count];
+            for (int i = 0; i < count; i++) hall[i] = level.HallPartner(i);
             linked = new List<int>[count];
             for (int i = 0; i < count; i++)
             {
@@ -389,7 +384,7 @@ namespace EchoSound.Testing
             }            var bounds = new Rect();
             for (int i = 0; i < count; i++)
             {
-                drawn[i] = .31f;
+                drawn[i] = Half;
                 var box = Box(i);
                 bounds = i == 0 ? box : Rect.MinMaxRect(Mathf.Min(bounds.xMin, box.xMin), Mathf.Min(bounds.yMin, box.yMin),
                     Mathf.Max(bounds.xMax, box.xMax), Mathf.Max(bounds.yMax, box.yMax));
@@ -406,16 +401,31 @@ namespace EchoSound.Testing
                 for (int side = 0; side < 4; side++)
                 {
                     int other = LevelReachability.Neighbour(level.Graph, i, side);
-                    if (other <= i) continue;
+                    if (other <= i || hall[i] == other) continue;
                     var along = (centres[other] - centres[i]).normalized;
                     Vector2 a = centres[i] + along * drawn[i], b = centres[other] - along * drawn[other];
                     var link = Box(plan, Wire);
                     MapRect(link, new Rect(Vector2.Min(a, b) - Vector2.one * thin, Vector2.Max(a, b) - Vector2.Min(a, b) + Vector2.one * thin * 2));
                 }
+            // Vents dashed along their ducts, from wall to wall.
+            foreach (var vent in Ventilation.Current)
+                for (int k = 1; k < vent.path.Count; k++)
+                {
+                    Vector2 a = Squeeze(Plan(vent.path[k - 1])), b = Squeeze(Plan(vent.path[k]));
+                    float length = Vector2.Distance(a, b), dash = .06f;
+                    int dashes = Mathf.Max(1, Mathf.RoundToInt(length / (dash * 2)));
+                    for (int d = 0; d < dashes; d++)
+                    {
+                        Vector2 p = Vector2.Lerp(a, b, d / (float)dashes), q = Vector2.Lerp(a, b, (d + .55f) / dashes);
+                        var piece = Box(plan, VentLine);
+                        MapRect(piece, new Rect(Vector2.Min(p, q) - Vector2.one * thin, Vector2.Max(p, q) - Vector2.Min(p, q) + Vector2.one * thin * 2));
+                    }
+                }
             for (int i = 0; i < count; i++)
             {
+                if (hall[i] >= 0 && hall[i] < i) continue;
                 var room = Box(plan, Color.clear);
-                MapRect(room, Box(i));
+                MapRect(room, Outline(i));
                 wires.Add(room);
             }
 
@@ -453,12 +463,78 @@ namespace EchoSound.Testing
         }
 
         private const float PlanTop = 12;
+        private static readonly Color VentLine = new(.45f, .72f, .78f, .85f);
         private Vector2[] centres, world;
         private List<int>[] linked;
         private float[] halves, drawn;
         private float buttonWidth = 19, buttonHeight = 14;
 
+        // Rooms nearly fill their cell, so neighbours read as rooms next to each other and an empty cell
+        // reads as a gap.
+        private const float Half = .43f;
+        private int[] hall;
+        // Per plan axis: the rows (or columns) of the layout and where each is drawn.
+        private readonly List<float>[] axisAt = { new(), new() }, axisDrawn = { new(), new() };
+        private float axisUnit = 18;
+        private const float CorridorRow = .35f;
+
+        private void BuildAxes(GeneratedLevel level)
+        {
+            axisUnit = Mathf.Max(1, level.Rooms[0].footprint);
+            for (int axis = 0; axis < 2; axis++)
+            {
+                var rows = new SortedDictionary<int, bool>();
+                foreach (var room in level.Rooms) if (room) rows[Row(Plan(room.transform.position), axis)] = true;
+                foreach (var corridor in level.Corridors)
+                {
+                    if (!corridor) continue;
+                    int row = Row(Plan(corridor.transform.position), axis);
+                    if (!rows.ContainsKey(row)) rows[row] = false;
+                }
+                axisAt[axis].Clear();
+                axisDrawn[axis].Clear();
+                float drawnAt = 0, previous = 0;
+                bool first = true;
+                foreach (var (row, hasRoom) in rows)
+                {
+                    float weight = hasRoom ? 1 : CorridorRow;
+                    if (first) drawnAt = row;
+                    else drawnAt += (previous + weight) * .5f;
+                    axisAt[axis].Add(row * axisUnit);
+                    axisDrawn[axis].Add(drawnAt);
+                    previous = weight;
+                    first = false;
+                }
+            }
+        }
+
+        private int Row(Vector2 plan, int axis) => Mathf.RoundToInt((axis == 0 ? plan.x : plan.y) / axisUnit);
+
+        // A plan point to drawn units: rows of rooms one unit apart, corridor-only rows narrower.
+        private Vector2 Squeeze(Vector2 plan) => new(Squeeze(plan.x, 0), Squeeze(plan.y, 1));
+
+        private float Squeeze(float value, int axis)
+        {
+            var at = axisAt[axis];
+            var drawnAt = axisDrawn[axis];
+            if (at.Count == 0) return value / axisUnit;
+            if (value <= at[0]) return drawnAt[0] + (value - at[0]) / axisUnit;
+            for (int k = 1; k < at.Count; k++)
+                if (value <= at[k]) return Mathf.Lerp(drawnAt[k - 1], drawnAt[k], (value - at[k - 1]) / (at[k] - at[k - 1]));
+            return drawnAt[^1] + (value - at[^1]) / axisUnit;
+        }
+
         private Rect Box(int room) => new(centres[room] - Vector2.one * drawn[room], Vector2.one * drawn[room] * 2);
+
+        // A room's box, or its hall's: both halves in one.
+        private Rect Outline(int room)
+        {
+            var box = Box(room);
+            if (hall[room] < 0) return box;
+            var other = Box(hall[room]);
+            return Rect.MinMaxRect(Mathf.Min(box.xMin, other.xMin), Mathf.Min(box.yMin, other.yMin),
+                Mathf.Max(box.xMax, other.xMax), Mathf.Max(box.yMax, other.yMax));
+        }
 
         private int RoomOf(Vector2 point)
         {

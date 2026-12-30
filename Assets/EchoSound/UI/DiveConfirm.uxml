@@ -1,0 +1,16 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" editor-extension-mode="False">
+    <Style src="Common.uss" />
+    <Style src="Dive.uss" />
+<ui:VisualElement class="echo screen submenu dv">
+<ui:VisualElement class="dim" style="background-color: rgba(0, 5, 6, 0.78);" picking-mode="Ignore" />
+<ui:VisualElement class="a" style="left: 0; top: 380px; width: 1920px; height: 320px; background-color: rgba(20, 10, 2, 0.6); border-top-width: 2px; border-bottom-width: 2px; border-color: rgba(240, 150, 50, 0.7); align-items: center; justify-content: center;">
+<ui:Label name="question" text="LEAVE THIS RUN?" class="tape amber-t" style="font-size: 56px; align-self: center; rotate: -1deg;" />
+<ui:Label text="cargo not yet in the bin is lost" class="amber" style="font-size: 26px; margin-top: 26px;" />
+<ui:VisualElement class="row" style="margin-top: 26px;">
+<ui:Button name="cancel" text="STAY" class="item" style="width: 260px; -unity-text-align: middle-center; padding: 0;" />
+<ui:Button name="accept" text="LEAVE RUN" class="item warn" style="width: 320px; -unity-text-align: middle-center; padding: 0; margin-left: 40px;" />
+</ui:VisualElement>
+<ui:VisualElement class="row" style="margin-top: 18px;"><ui:Label text="Esc" class="key" /><ui:Label text="stay" class="hint" style="margin-right: 0;" /></ui:VisualElement>
+</ui:VisualElement>
+</ui:VisualElement>
+</ui:UXML>

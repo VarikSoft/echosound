@@ -11,8 +11,10 @@ namespace EchoSound.Testing
         private readonly VisualElement objective, fill, marker, binMarker, summary, gate, trainingGuide, contractGuide;
         private readonly Label heading, amount, hint, clock, toast, mapStatus, hand, pack, trainingInstruction, trainingTitle, contractTitle, contractInstruction;
         private readonly Button replay;
+        private readonly VisualElement pause;
+        private readonly Label statusCargo, statusLoad, statusLeft, statusTime;
         private float hideToastAt;
-        private int lastRevision, lastSecond;
+        private int lastRevision, lastSecond, lastElapsed = -1;
         private bool hasLift;
         private EchoSound.UI.VisorHUD Visor => player.TryGetComponent<EchoSound.UI.PlayerStatsHUD>(out var stats) ? stats.Visor : null;
 
@@ -41,6 +43,11 @@ namespace EchoSound.Testing
             gate.Q<Label>("lift-requirement").text = "Unload at the bin to the right of the lift";
             mapStatus = root.Q<Label>("map-cargo");
             summary = root.Q("debrief");
+            pause = root.Q("pause");
+            statusCargo = pause?.Q<Label>("status-cargo");
+            statusLoad = pause?.Q<Label>("status-load");
+            statusLeft = pause?.Q<Label>("status-left");
+            statusTime = pause?.Q<Label>("status-time");
             replay = summary.Q<Button>("replay");
             replay.clicked += again;
             summary.Q<Button>("return-menu").clicked += menu;
@@ -52,6 +59,7 @@ namespace EchoSound.Testing
             objective.RemoveFromClassList("hidden");
             mapStatus.RemoveFromClassList("hidden");
             summary.AddToClassList("hidden");
+            pause?.Q("run-status")?.RemoveFromClassList("hidden");
             pack.EnableInClassList("hidden", !run.HasPack);
             contractGuide.EnableInClassList("hidden", run.ContractRoom < 0);
             lastRevision = lastSecond = -1;
@@ -94,6 +102,16 @@ namespace EchoSound.Testing
         {
             bool returning = run.Status == Phase.Returning;
             int seconds = Mathf.CeilToInt(run.Remaining);
+            int elapsed = Mathf.FloorToInt(run.Elapsed);
+            if (statusCargo != null && (elapsed != lastElapsed || lastRevision != run.Revision))
+            {
+                // The pause screen's run status; kept current because the run stops while paused.
+                lastElapsed = elapsed;
+                statusCargo.text = $"{run.Cargo} / {run.Quota} cr";
+                statusLoad.text = $"{run.LoadKg} kg";
+                statusLeft.text = returning ? TimeLabel(seconds) : "--:--";
+                statusTime.text = TimeLabel(elapsed);
+            }
             if (lastRevision != run.Revision || lastSecond != seconds)
             {
                 lastRevision = run.Revision;

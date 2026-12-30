@@ -1,18 +1,12 @@
 <ui:UXML xmlns:ui="UnityEngine.UIElements" editor-extension-mode="False">
     <Style src="Common.uss" />
-    <Style src="Stations.uss" />
-    <Style src="HUD.uss" />
-<ui:VisualElement class="echo screen">
-<ui:VisualElement class="st"><ui:VisualElement class="a st-hazard center" style="left: 700px; top: 700px; width: 520px; height: 250px;"><ui:VisualElement class="st-metal center" style="width: 480px; height: 210px;"><ui:VisualElement class="row"><ui:Label text="TAP" class="painted" style="font-size: 30px;" />
-<ui:Label name="escape-key" text="SPACE" class="cap" style="min-width: 160px; height: 60px; font-size: 26px; margin: 0 18px;" />
-<ui:Label text="BREAK FREE" class="painted" style="font-size: 30px;" />
-</ui:VisualElement>
-<ui:VisualElement class="slot" style="width: 400px; height: 18px; margin-top: 22px;"><ui:VisualElement name="grip-time" class="" style="width: 62%; background-color: rgb(255, 90, 80);"></ui:VisualElement>
-</ui:VisualElement>
-<ui:VisualElement class="slot" style="width: 400px; height: 18px; margin-top: 12px;"><ui:VisualElement name="effort" class="" style="width: 40%;"></ui:VisualElement>
-</ui:VisualElement>
-</ui:VisualElement>
-</ui:VisualElement>
+    <Style src="Dive.uss" />
+<ui:VisualElement class="echo screen dv" picking-mode="Ignore">
+<ui:VisualElement class="dim" style="background-color: rgba(60, 0, 0, 0.25);" picking-mode="Ignore" />
+<ui:VisualElement class="a" style="left: 0; top: 640px; width: 1920px; align-items: center;" picking-mode="Ignore">
+<ui:Label text="GRABBED" class="tape red-t" style="font-size: 44px; align-self: center;" />
+<ui:VisualElement class="row" style="margin-top: 28px;"><ui:Label text="you" class="mint" style="font-size: 22px; margin-right: 16px;" /><ui:VisualElement class="segs" style="width: 294px;"><ui:VisualElement name="effort" style="width: 40%;" /></ui:VisualElement><ui:VisualElement class="segs foe" style="width: 294px; margin-left: 5px;"><ui:VisualElement name="grip-time" style="width: 62%;" /></ui:VisualElement><ui:Label text="it" class="red" style="font-size: 22px; margin-left: 16px;" /></ui:VisualElement>
+<ui:VisualElement class="row" style="margin-top: 28px;"><ui:Label name="escape-key" text="SPACE" class="key" style="font-size: 34px; padding: 6px 40px 8px 40px;" /><ui:Label text="BREAK FREE  -  tap fast" class="hint" style="font-size: 28px; margin-right: 0;" /></ui:VisualElement>
 </ui:VisualElement>
 </ui:VisualElement>
 </ui:UXML>

@@ -1,0 +1,125 @@
+/* Screens seen during a dive, laid out in the visor's language: text on the darkened view, no boxes,
+   titles and the chosen line on torn tape, levels as segment rows, keys in small caps.
+   Every rule starts with .echo.dv so it wins over Common.uss and never reaches the main menu. */
+
+.echo.dv Label, .echo.dv Button, .echo.dv Slider > Label, .echo.dv DropdownField > Label,
+.echo.dv .unity-base-popup-field__text {
+    -unity-font-definition: url("../Resources/Visor/Tiny5.ttf"); -unity-font-style: normal;
+    letter-spacing: 2px; color: rgb(226, 236, 236);
+}
+.echo.dv Label { margin: 0; padding: 0; }
+.echo.dv .a { position: absolute; }
+.echo.dv .row { flex-direction: row; align-items: center; }
+.echo.dv .dim { position: absolute; left: 0; top: 0; right: 0; bottom: 0; background-color: rgba(0, 5, 6, 0.66); }
+
+.echo.dv .mint { color: rgb(80, 235, 196); }
+.echo.dv .amber { color: rgb(240, 150, 50); }
+.echo.dv .red { color: rgb(255, 77, 64); }
+.echo.dv .ink { color: rgb(24, 30, 30); }
+.echo.dv .muted { opacity: 0.55; }
+.echo.dv .caption { font-size: 20px; color: rgb(80, 235, 196); opacity: 0.6; }
+
+.echo.dv .tape {
+    background-image: url("../Resources/Visor/total.png"); -unity-background-scale-mode: stretch-to-fill;
+    -unity-background-image-tint-color: rgba(62, 178, 150, 0.92); padding: 10px 30px 12px 26px;
+    color: rgb(24, 30, 30); align-self: flex-start; rotate: -1.5deg;
+}
+.echo.dv .tape.amber-t { -unity-background-image-tint-color: rgba(200, 120, 40, 0.94); }
+.echo.dv .tape.red-t { -unity-background-image-tint-color: rgba(190, 50, 40, 0.94); color: rgb(255, 230, 220); }
+.echo.dv .title { font-size: 64px; }
+
+/* Keys, like the visor's [M] hints but boxed. */
+.echo.dv .key {
+    border-width: 2px; border-color: rgba(80, 235, 196, 0.75); color: rgb(80, 235, 196);
+    padding: 2px 10px 4px 10px; margin-right: 14px; font-size: 22px; -unity-text-align: middle-center;
+}
+.echo.dv .hint { font-size: 22px; margin-right: 42px; opacity: 0.85; }
+.echo.dv .keys { position: absolute; left: 150px; top: 900px; flex-direction: row; align-items: center; }
+
+/* Menu lines: plain text, the one under the cursor or in focus on tape. */
+.echo.dv .item {
+    height: 74px; width: 560px; padding: 0 0 0 30px; margin: 0; border-width: 0; border-radius: 0;
+    background-color: transparent; background-image: none; font-size: 40px; -unity-text-align: middle-left;
+    -unity-slice-left: 0; -unity-slice-right: 0; -unity-slice-top: 0; -unity-slice-bottom: 0;
+}
+.echo.dv .item:hover, .echo.dv .item:focus, .echo.dv .item.lit {
+    background-image: url("../Resources/Visor/total.png"); -unity-background-scale-mode: stretch-to-fill;
+    -unity-background-image-tint-color: rgba(62, 178, 150, 0.92); color: rgb(24, 30, 30); rotate: -1deg;
+}
+.echo.dv .item.warn { color: rgb(240, 150, 50); }
+.echo.dv .item.warn:hover, .echo.dv .item.warn:focus { -unity-background-image-tint-color: rgba(200, 120, 40, 0.94); color: rgb(24, 30, 30); }
+.echo.dv .item:active { translate: 0 2px; }
+
+/* Readouts on leader lines. */
+.echo.dv .stat { flex-direction: row; align-items: center; height: 44px; }
+.echo.dv .stat > Label:first-child { font-size: 24px; opacity: 0.7; }
+.echo.dv .stat > Label { font-size: 28px; }
+.echo.dv .leader { flex-grow: 1; height: 2px; margin: 12px 18px 0 18px; background-color: rgba(226, 236, 236, 0.18); }
+.echo.dv .rule { height: 2px; background-color: rgba(80, 235, 196, 0.22); }
+
+/* Segment rows, the same blocks as the visor's signal bars. Art/Segment.png is one 16px block and a 5px gap. */
+.echo.dv .segs {
+    height: 30px; overflow: hidden; flex-direction: row;
+    background-image: url("Art/Segment.png"); background-repeat: repeat-x; background-size: 21px 30px; background-position-x: left 0;
+    -unity-background-image-tint-color: rgba(80, 235, 196, 0.16);
+}
+.echo.dv .segs > VisualElement {
+    height: 30px; background-image: url("Art/Segment.png"); background-repeat: repeat-x; background-size: 21px 30px;
+    background-position-x: left 0; -unity-background-image-tint-color: rgb(80, 235, 196); background-color: transparent;
+}
+.echo.dv .segs.foe { -unity-background-image-tint-color: rgba(255, 77, 64, 0.18); justify-content: flex-end; }
+.echo.dv .segs.foe > VisualElement { -unity-background-image-tint-color: rgb(255, 77, 64); background-position-x: right 0; }
+
+/* Settings: real sliders drawn as segment rows; the row in focus turns amber. */
+.echo.dv .setting-row { flex-direction: row; align-items: center; height: 66px; padding-left: 24px; }
+.echo.dv Slider { flex-grow: 1; margin: 0; }
+.echo.dv Slider > Label, .echo.dv DropdownField > Label { font-size: 30px; min-width: 300px; width: 300px; padding: 0; margin: 0; }
+.echo.dv Slider:hover > Label, .echo.dv Slider:focus > Label, .echo.dv DropdownField:focus > Label { color: rgb(80, 235, 196); }
+.echo.dv .unity-base-slider__input { height: 40px; }
+.echo.dv .unity-base-slider__tracker {
+    height: 30px; margin-top: -15px; border-width: 0; border-radius: 0; background-color: transparent;
+    background-image: url("Art/Segment.png"); background-repeat: repeat-x; background-size: 21px 30px; background-position-x: left 0;
+    -unity-background-image-tint-color: rgba(80, 235, 196, 0.16);
+}
+.echo.dv .unity-base-slider__fill {
+    border-radius: 0; border-width: 0; background-color: transparent; height: 30px; margin-top: -15px;
+    background-image: url("Art/Segment.png"); background-repeat: repeat-x; background-size: 21px 30px; background-position-x: left 0;
+    -unity-background-image-tint-color: rgb(80, 235, 196);
+}
+.echo.dv Slider:hover .unity-base-slider__fill, .echo.dv Slider:focus .unity-base-slider__fill { -unity-background-image-tint-color: rgb(240, 150, 50); }
+.echo.dv .unity-base-slider__dragger {
+    width: 6px; height: 40px; margin-top: -20px; border-width: 0; border-radius: 0; background-color: rgba(226, 236, 236, 0.0);
+}
+.echo.dv Slider:focus .unity-base-slider__dragger, .echo.dv Slider:hover .unity-base-slider__dragger { background-color: rgb(240, 150, 50); }
+.echo.dv .unity-base-slider__dragger-border { display: none; }
+.echo.dv .value { font-size: 28px; width: 130px; margin-left: 30px; -unity-text-align: middle-right; color: rgb(80, 235, 196); }
+.echo.dv DropdownField { flex-grow: 1; margin: 0; }
+.echo.dv .unity-base-popup-field__input {
+    background-image: none; background-color: transparent; border-width: 0 0 2px 0; border-radius: 0;
+    border-color: rgba(80, 235, 196, 0.45); min-height: 50px; padding: 0 12px;
+}
+.echo.dv .unity-base-popup-field__text { font-size: 28px; }
+.echo.dv .unity-base-popup-field__arrow { -unity-background-image-tint-color: rgb(80, 235, 196); }
+
+/* Floor plan: the camera tablet's wire plan. White rooms, mint once visited, amber where you are. */
+.echo.dv .ring {
+    position: absolute; border-width: 2px; border-color: rgba(80, 235, 196, 0.14);
+    border-top-left-radius: 50%; border-top-right-radius: 50%; border-bottom-left-radius: 50%; border-bottom-right-radius: 50%;
+}
+.echo.dv .tile, .echo.dv .swatch {
+    background-image: none; background-color: rgb(0, 0, 0); border-width: 2px; border-color: rgba(235, 240, 240, 0.85);
+}
+.echo.dv .tile { color: rgba(235, 240, 240, 0.75); font-size: 14px; }
+.echo.dv .tile.visited, .echo.dv .swatch.visited { border-color: rgb(80, 235, 196); background-color: rgb(6, 24, 20); }
+.echo.dv .tile.visited { color: rgb(80, 235, 196); }
+.echo.dv .tile.here, .echo.dv .swatch.here { border-color: rgb(240, 150, 50); background-color: rgb(58, 34, 10); color: transparent; }
+.echo.dv .tile.exit, .echo.dv .swatch.exit { border-color: rgb(240, 150, 50); color: rgb(240, 150, 50); }
+.echo.dv .link { background-color: rgba(235, 240, 240, 0.5); }
+.echo.dv .link.visited { background-color: rgb(80, 235, 196); }
+.echo.dv .link.route { background-color: rgb(240, 150, 50); }
+.echo.dv #locator { background-image: none; }
+.echo.dv .legend { flex-direction: row; align-items: center; height: 40px; }
+.echo.dv .legend > Label { font-size: 20px; opacity: 0.8; }
+.echo.dv .legend .swatch { width: 22px; height: 16px; margin-right: 16px; }
+.echo.dv .coverage { width: 160px; height: 10px; background-color: rgba(80, 235, 196, 0.16); }
+.echo.dv .coverage > VisualElement { height: 10px; background-color: rgb(80, 235, 196); }

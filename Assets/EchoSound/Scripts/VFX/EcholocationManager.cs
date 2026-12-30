@@ -28,6 +28,7 @@ namespace EchoSound.VFX
             public bool Active;
             public int Owner; // emitting object's key; 0 for none
             public bool Linear; // constant-speed front (night vision and camera waves)
+            public bool Diver; // a diver's own step or voice: other sounds outrank it in the wide view
         }
         // Glow blips (camera lights) share one owner, so they never crowd out sounds.
         private const int GlowOwner = int.MinValue;
@@ -86,7 +87,7 @@ namespace EchoSound.VFX
             float now = Now;
             Shader.SetGlobalFloat("_EchoTime", now);
             Publish(pulses, origins, parameters, colors, now, "_EchoPulse");
-            Publish(wide, wideOrigins, wideParameters, wideColors, now, "_EchoWidePulse");
+            Publish(wide, wideOrigins, wideParameters, wideColors, now, "_EchoWidePulse", true);
             Shader.SetGlobalFloat("_EchoGridScale", config.gridScale);
             Shader.SetGlobalFloat("_EchoGridIntensity", config.gridIntensity);
             Shader.SetGlobalFloat("_EchoEdgeIntensity", config.edgeHighlightIntensity);
@@ -96,7 +97,8 @@ namespace EchoSound.VFX
             Shader.SetGlobalVector("_EchoContactStyle", new Vector4(config.floorVisibility,config.nearFloorVisibility,
                 config.contactIntensity,config.contactVariation));
         }
-        private static void Publish(Pulse[] set, Vector4[] o, Vector4[] pa, Vector4[] c, float now, string name)
+        // The wide view reads a negative width as a diver's own sound.
+        private static void Publish(Pulse[] set, Vector4[] o, Vector4[] pa, Vector4[] c, float now, string name, bool markDiver = false)
         {
             int count = 0;
             for (int i = 0; i < set.Length; i++)
@@ -108,7 +110,7 @@ namespace EchoSound.VFX
                 { set[i].Active = false; continue; }
                 o[count] = new Vector4(p.Origin.x, p.Origin.y, p.Origin.z, p.Radius);
                 pa[count] = new Vector4(p.Start, p.Speed, p.Intensity, p.Decay);
-                c[count] = new Vector4(p.Color.r, p.Color.g, p.Color.b, p.Width);
+                c[count] = new Vector4(p.Color.r, p.Color.g, p.Color.b, markDiver && p.Diver ? -p.Width : p.Width);
                 count++;
             }
             Shader.SetGlobalInt(name + "Count", count);
@@ -121,8 +123,9 @@ namespace EchoSound.VFX
             pulse.Linear = true;
             Place(wide, pulse);
         }
-        private static Color PulseColor(SoundEvent sound, Color fallback)
+        private static Color PulseColor(SoundEvent sound, Color fallback, out bool diverSound)
         {
+            diverSound = false;
             if (!sound.Source || sound.Type is not (SoundType.FootstepWalk or SoundType.FootstepRun
                 or SoundType.Jump or SoundType.Land or SoundType.Voice)) return fallback;
 
@@ -130,6 +133,7 @@ namespace EchoSound.VFX
             // rigs can also emit directly from the avatar or one of its bones.
             var diver = sound.Source.GetComponentInChildren<IDiverEcho>()
                         ?? sound.Source.GetComponentInParent<IDiverEcho>();
+            diverSound = diver != null;
             return diver?.EchoColor ?? fallback;
         }
 
@@ -145,7 +149,7 @@ namespace EchoSound.VFX
             // Unity objects hash by identity: one key per emitting object.
             int owner = sound.Source ? sound.Source.GetHashCode() | 1 : 0;
             bool landing = sound.Type is SoundType.Jump or SoundType.Land;
-            Color color = PulseColor(sound, profile.waveColor);
+            Color color = PulseColor(sound, profile.waveColor, out bool diverSound);
             bool step = footstep && !isCrouchStep;
             AddWide(new Pulse
             {
@@ -155,7 +159,7 @@ namespace EchoSound.VFX
                 Intensity = step ? Mathf.Max(intensity, config.minimumFootstepVisualIntensity) : intensity,
                 Decay = Mathf.Max(0.1f, config.wideTrailDecayDuration * profile.decayMultiplier),
                 Width = Mathf.Max(0.05f, config.waveFrontWidth),
-                Color = color, Active = true, Owner = owner
+                Color = color, Active = true, Owner = owner, Diver = diverSound
             });
             if (footstep && !isCrouchStep)
             {

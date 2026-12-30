@@ -1,0 +1,60 @@
+/* Mock only: dive screens laid out in the visor's language. Not used by the game. */
+.screen { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px;
+    -unity-font-definition: url("../../Resources/Visor/Tiny5.ttf"); color: rgb(226, 236, 236); letter-spacing: 2px; }
+.screen Label { margin: 0; padding: 0; }
+.a { position: absolute; }
+.row { flex-direction: row; align-items: center; }
+.dim { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; background-color: rgba(0, 5, 6, 0.66); }
+.dark { background-color: rgba(0, 4, 5, 0.88); }
+.black { background-color: rgb(0, 0, 0); }
+
+.mint { color: rgb(80, 235, 196); }
+.amber { color: rgb(240, 150, 50); }
+.red { color: rgb(255, 77, 64); }
+.ink { color: rgb(24, 30, 30); }
+.muted { opacity: 0.55; }
+
+.screen .tape { background-image: url("../../Resources/Visor/total.png"); -unity-background-scale-mode: stretch-to-fill;
+    -unity-background-image-tint-color: rgba(62, 178, 150, 0.92); padding: 10px 30px 12px 26px; }
+.tape.amber-t { -unity-background-image-tint-color: rgba(200, 120, 40, 0.94); }
+.tape.red-t { -unity-background-image-tint-color: rgba(190, 50, 40, 0.94); }
+.tape.dim-t { -unity-background-image-tint-color: rgba(62, 178, 150, 0.22); }
+
+/* A keycap like the visor's [M] hints, but boxed so it reads as a key. */
+.screen .key { border-width: 2px; border-color: rgba(80, 235, 196, 0.75); color: rgb(80, 235, 196);
+    padding: 2px 10px 4px 10px; margin-right: 14px; font-size: 22px; -unity-text-align: middle-center; }
+.screen .key.amber-k { border-color: rgba(240, 150, 50, 0.85); color: rgb(240, 150, 50); }
+.screen .hint { font-size: 22px; margin-right: 42px; opacity: 0.85; }
+
+/* Menu rows: plain text, the chosen one on tape with a marker. */
+.item { height: 74px; flex-direction: row; align-items: center; padding-left: 26px; width: 560px; }
+.item Label { font-size: 40px; }
+.item .mark { width: 34px; color: rgb(80, 235, 196); }
+.item.on { background-image: url("../../Resources/Visor/total.png"); -unity-background-scale-mode: stretch-to-fill;
+    -unity-background-image-tint-color: rgba(62, 178, 150, 0.92); rotate: -1deg; }
+.item.on Label { color: rgb(24, 30, 30); }
+
+/* Segmented level, the same blocks as the visor's signal bars. */
+.seg { width: 16px; height: 30px; margin-right: 5px; background-color: rgb(80, 235, 196); }
+.seg.off { background-color: rgba(80, 235, 196, 0.16); }
+.seg.off { }
+.seg.hot { background-color: rgb(240, 150, 50); }
+.seg.hot.off { background-color: rgba(240, 150, 50, 0.16); }
+.seg.red-s { background-color: rgb(255, 77, 64); }
+.seg.red-s.off { background-color: rgba(255, 77, 64, 0.18); }
+
+.rule { height: 2px; background-color: rgba(80, 235, 196, 0.22); }
+.leader { flex-grow: 1; height: 2px; margin: 0 18px; margin-top: 12px; background-color: rgba(226, 236, 236, 0.18); }
+
+/* Floor plan pieces, as on the camera tablet. */
+.screen .room { position: absolute; border-width: 2px; border-color: rgba(235, 240, 240, 0.85); background-color: rgb(0, 0, 0);
+    font-size: 14px; color: rgba(235, 240, 240, 0.7); padding: 4px 6px; }
+.screen .room.seen { border-color: rgb(80, 235, 196); background-color: rgb(6, 24, 20); color: rgb(80, 235, 196); }
+.screen .room.here { border-color: rgb(240, 150, 50); background-color: rgb(58, 34, 10); color: rgb(240, 150, 50); }
+.screen .room.lift { border-color: rgb(240, 150, 50); }
+.wire { position: absolute; background-color: rgba(235, 240, 240, 0.5); }
+.wire.seen { background-color: rgb(80, 235, 196); }
+.dot { position: absolute; width: 12px; height: 12px; background-color: rgb(240, 150, 50); }
+.dot.mint-d { background-color: rgb(80, 235, 196); }
+.ring { position: absolute; border-width: 2px; border-color: rgba(80, 235, 196, 0.16);
+    border-top-left-radius: 50%; border-top-right-radius: 50%; border-bottom-left-radius: 50%; border-bottom-right-radius: 50%; }

@@ -2,7 +2,7 @@
   <Style src="Visor.uss" />
   <ui:VisualElement name="screen" class="screen" picking-mode="Ignore">
     <!-- Sonar disc with noise ticks, stamina arc and suit arc, squashed and tilted like a dial seen at an angle. -->
-    <ui:VisualElement name="cluster" class="a" style="left: 140px; top: -20px; width: 440px; height: 440px; scale: 1 0.82; rotate: -12deg;">
+    <ui:VisualElement name="cluster" class="a" style="left: 70px; top: -50px; width: 440px; height: 440px; scale: 1 0.82; rotate: -12deg;">
       <ui:VisualElement name="gauge" class="a" style="left: 0; top: 0; width: 440px; height: 440px;" />
       <ui:Label name="noise-text" text="quiet" class="a echo" style="left: 60px; top: 110px; font-size: 24px; letter-spacing: 1px;" />
       <ui:Label name="weight" text="0 kg" class="a amber" style="left: 350px; top: 330px; font-size: 24px; letter-spacing: 1px;" />

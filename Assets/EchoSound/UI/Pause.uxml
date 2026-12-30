@@ -1,23 +1,25 @@
 <ui:UXML xmlns:ui="UnityEngine.UIElements" editor-extension-mode="False">
-    <ui:Template name="Settings" src="Settings.uxml" />
-    <ui:Template name="Confirm" src="Confirm.uxml" />
+    <ui:Template name="Settings" src="DiveSettings.uxml" />
+    <ui:Template name="Confirm" src="DiveConfirm.uxml" />
     <Style src="Common.uss" />
-    <Style src="Stations.uss" />
-<ui:VisualElement class="echo screen">
-<ui:VisualElement name="paused" class="layer"><ui:VisualElement class="full st-dim" picking-mode="Ignore"></ui:VisualElement>
-<ui:VisualElement class="st"><ui:VisualElement class="a st-metal" style="left: 660px; top: 200px; width: 600px; height: 680px;"></ui:VisualElement>
-<ui:VisualElement class="a st-plate center" style="left: 720px; top: 246px; width: 480px; height: 92px;"><ui:Label text="PAUSED" class="engraved" style="font-size: 52px;" />
+    <Style src="Dive.uss" />
+<ui:VisualElement class="echo screen dv">
+<ui:VisualElement name="paused" class="layer"><ui:VisualElement class="dim" picking-mode="Ignore" />
+<ui:VisualElement class="a" style="left: 150px; top: 170px;"><ui:Label text="PAUSED" class="tape title" /></ui:VisualElement>
+<ui:VisualElement class="a" style="left: 120px; top: 400px;">
+<ui:Button name="resume" text="RESUME" class="item" />
+<ui:Button name="settings" text="SETTINGS" class="item" />
+<ui:Button name="leave" text="LEAVE RUN" class="item warn" />
 </ui:VisualElement>
-<ui:Button name="resume" text="RESUME" class="a st-push" style="left: 760px; top: 400px; width: 400px; font-size: 28px;" />
-<ui:Button name="settings" text="SETTINGS" class="a st-push dark" style="left: 760px; top: 520px; width: 400px; font-size: 28px;" />
-<ui:Button name="leave" text="MAIN MENU" class="a st-push amber" style="left: 760px; top: 640px; width: 400px; font-size: 28px;" />
-<ui:VisualElement class="a st-hazard" style="left: 690px; top: 790px; width: 540px; height: 22px; opacity: 0.85;"></ui:VisualElement>
+<ui:VisualElement name="run-status" class="a hidden" style="left: 1240px; top: 190px; width: 520px;" picking-mode="Ignore"><ui:Label text="RUN STATUS" class="caption" style="margin-bottom: 16px;" />
+<ui:VisualElement class="stat"><ui:Label text="delivered" /><ui:VisualElement class="leader" /><ui:Label name="status-cargo" text="0 / 0 cr" class="mint" /></ui:VisualElement>
+<ui:VisualElement class="stat"><ui:Label text="carrying" /><ui:VisualElement class="leader" /><ui:Label name="status-load" text="0 kg" class="amber" /></ui:VisualElement>
+<ui:VisualElement class="stat"><ui:Label text="time left" /><ui:VisualElement class="leader" /><ui:Label name="status-left" text="00:00" class="" /></ui:VisualElement>
+<ui:VisualElement class="stat"><ui:Label text="run time" /><ui:VisualElement class="leader" /><ui:Label name="status-time" text="00:00" class="" /></ui:VisualElement>
 </ui:VisualElement>
+<ui:VisualElement class="keys" picking-mode="Ignore"><ui:Label text="Esc" class="key" /><ui:Label text="resume" class="hint" /></ui:VisualElement>
 </ui:VisualElement>
 <ui:Instance template="Settings" name="options" class="layer hidden" />
-<ui:Instance template="Confirm" name="confirm" class="layer hidden">
-    <AttributeOverrides element-name="question" text="Leave this run?" />
-    <AttributeOverrides element-name="accept" text="Leave run" />
-</ui:Instance>
+<ui:Instance template="Confirm" name="confirm" class="layer hidden" />
 </ui:VisualElement>
 </ui:UXML>

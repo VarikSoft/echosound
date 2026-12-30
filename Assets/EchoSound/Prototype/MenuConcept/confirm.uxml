@@ -1,0 +1,6 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+<Style src="Concept.uss" />
+<ui:VisualElement class="screen">
+<ui:VisualElement class="dim" style="background-color:rgba(0,5,6,0.78);" /><ui:VisualElement class="a" style="left:0; top:400px; width:1920px; height:280px; background-color:rgba(20,10,2,0.6); border-top-width:2px; border-bottom-width:2px; border-color:rgba(240,150,50,0.7); align-items:center; justify-content:center;"><ui:Label text="LEAVE THIS RUN?" class="tape amber-t ink" style="font-size:56px; rotate:-1deg;" /><ui:Label text="4 kg of salvage not delivered will be lost" class="amber" style="font-size:26px; margin-top:26px;" /><ui:VisualElement class="row" style="margin-top:34px;"><ui:Label text="Enter" class="key amber-k" style="" /><ui:Label text="leave" class="hint amber" style="" /><ui:Label text="Esc" class="key" style="" /><ui:Label text="stay" class="hint" style="" /></ui:VisualElement></ui:VisualElement>
+</ui:VisualElement>
+</ui:UXML>

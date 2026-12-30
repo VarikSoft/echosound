@@ -1,0 +1,24 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" editor-extension-mode="False">
+    <Style src="Common.uss" />
+    <Style src="Dive.uss" />
+<ui:VisualElement class="echo screen submenu dv">
+<ui:VisualElement class="dim" picking-mode="Ignore" />
+<ui:VisualElement class="a" style="left: 150px; top: 170px;"><ui:Label text="SETTINGS" class="tape title" /></ui:VisualElement>
+<ui:VisualElement class="a" style="left: 150px; top: 320px; width: 1060px;">
+<ui:Label text="AUDIO" class="caption" style="margin: 0 0 6px 24px;" />
+<ui:VisualElement class="setting-row"><ui:Slider fill="true" name="master" label="MASTER" low-value="0" high-value="1" value="1" page-size="0.05" style="max-width: 760px;" /><ui:Label name="master-value" text="100%" class="value" /></ui:VisualElement>
+<ui:VisualElement class="setting-row"><ui:Slider fill="true" name="effects" label="EFFECTS" low-value="0" high-value="1" value="1" page-size="0.05" style="max-width: 760px;" /><ui:Label name="effects-value" text="100%" class="value" /></ui:VisualElement>
+<ui:VisualElement class="setting-row"><ui:Slider fill="true" name="voice" label="VOICE" low-value="0" high-value="1" value="1" page-size="0.05" style="max-width: 760px;" /><ui:Label name="voice-value" text="100%" class="value" /></ui:VisualElement>
+<ui:VisualElement class="setting-row"><ui:Slider fill="true" name="ambience" label="AMBIENCE" low-value="0" high-value="1" value="1" page-size="0.05" style="max-width: 760px;" /><ui:Label name="ambience-value" text="100%" class="value" /></ui:VisualElement>
+<ui:VisualElement class="rule" style="margin: 16px 0 16px 24px;" />
+<ui:Label text="INPUT" class="caption" style="margin: 0 0 6px 24px;" />
+<ui:VisualElement class="setting-row"><ui:Slider fill="true" name="sensitivity" label="MOUSE" low-value="0.2" high-value="10" value="2" page-size="0.1" style="max-width: 760px;" /><ui:Label name="sensitivity-value" text="2.0" class="value" /></ui:VisualElement>
+<ui:VisualElement class="setting-row"><ui:DropdownField name="microphone" label="MIC INPUT" /></ui:VisualElement>
+</ui:VisualElement>
+<ui:VisualElement class="a row" style="left: 1260px; top: 820px;">
+<ui:Button name="defaults" text="RESTORE" class="item" style="width: 260px; font-size: 32px;" />
+<ui:Button name="back" text="DONE" class="item warn" style="width: 220px; font-size: 32px;" />
+</ui:VisualElement>
+<ui:VisualElement class="keys" picking-mode="Ignore"><ui:Label text="Esc" class="key" /><ui:Label text="back" class="hint" /></ui:VisualElement>
+</ui:VisualElement>
+</ui:UXML>

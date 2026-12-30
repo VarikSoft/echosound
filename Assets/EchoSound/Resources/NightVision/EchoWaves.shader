@@ -75,10 +75,11 @@ Shader "Hidden/EchoSound/EchoWaves"
                 float3 a = float3(1,1,1), b = float3(.3,.95,1), c = float3(.12,.2,.85);
                 return t < .2 ? lerp(a, b, t / .2) : lerp(b, c, saturate((t - .2) / .8));
             }
-            void Waves(float3 pos, float2 response, int v, out float3 fill, out float3 ring)
+            // diver: the share of the point the diver's own steps and voice hold (negative width marks them).
+            void Waves(float3 pos, float2 response, int v, out float3 fill, out float3 ring, out float diver)
             {
-                fill = 0; ring = 0;
-                float ownW = 0;
+                fill = 0; ring = 0; diver = 0;
+                float ownW = 0, diverW = 0;
                 if (_EchoWidePulseCount <= 0) return;
                 float variation = EchoNoise(pos * 3.5);
                 [loop] for (int p = 0; p < min(_EchoWidePulseCount,32); p++)
@@ -94,7 +95,8 @@ Shader "Hidden/EchoSound/EchoWaves"
                     float atten = (.5 + .5 / (1 + dist * .08)) * (1 - smoothstep(origin.w * .8, origin.w, dist));
                     float refl = response.x <= 0 ? 0 : lerp(.25, 1, saturate(response.x));
                     float3 col = tint.rgb;
-                    bool hostile = tint.r > .6 && tint.g < .3 && tint.b < .3;
+                    bool own = tint.w < 0;
+                    bool hostile = !own && tint.r > .6 && tint.g < .3 && tint.b < .3;
                     if (v == 3 && !hostile) col = AgeTint(progress) * .9;
                     if (v == 5 && !hostile) col = lerp(float3(1,.55,.2), float3(.25,.6,1), saturate(distance(pos, _CameraWS.xyz) / 14));
                     if (v == 7) col = hostile ? float3(1,.18,.1) : float3(1,.62,.2);
@@ -122,7 +124,7 @@ Shader "Hidden/EchoSound/EchoWaves"
                     }
                     else
                     {
-                        float width = max(.05, tint.w);
+                        float width = max(.05, abs(tint.w));
                         f = rad * pow(1 - progress, 2) * exp(-progress * 1.5) * smoothstep(0, width * .16, behind) * .65;
                         float ra = age / (max(.07, width / max(1, param.y) * 2) * clamp(response.y, .05, 1));
                         r = rad * (1 - exp(-ra * 12)) * exp(-ra * 2.3) * lerp(1, .25 + variation * 1.5, _EchoContactStyle.w) * _EchoContactStyle.z * 2.5;
@@ -133,13 +135,15 @@ Shader "Hidden/EchoSound/EchoWaves"
                     {
                         // One sound owns each point: no per-channel mixing into white.
                         // Soft ownership: the stronger sound dominates, with a smooth border between sounds.
-                        float w = pow(dot(f, float3(.3, .5, .2)) + 1e-4, 4);
+                        // Anything but the diver outranks the diver, so monsters and machines keep their colour.
+                        float w = pow(dot(f, float3(.3, .5, .2)) + 1e-4, 4) * (own ? 1 : 40);
                         fill += f * w; ownW += w; ring = 0;
+                        if (own) diverW += w;
                     }
                     else if (v == 2 || v == 3 || v == 7) { fill = max(fill, f); ring = max(ring, r); }
                     else { fill += f; ring += r; }
                 }
-                if (v == 8) fill /= max(ownW, 1e-8);
+                if (v == 8) { fill /= max(ownW, 1e-8); diver = diverW / max(ownW, 1e-8); }
             }
             float Hash21(float2 c) { return frac(sin(dot(c, float2(127.1, 311.7))) * 43758.5453); }
             // Scattered world-anchored specks: random position, size and presence per cell.
@@ -162,7 +166,8 @@ Shader "Hidden/EchoSound/EchoWaves"
             half4 VariantFrag(int v, float3 world, float3 normal, float edge, float fresnel, float points, float detail, float4 response, float2 uv, float3 scene, float creature, float loot)
             {
                 float3 fill, ring;
-                Waves(world, response.xy, v, fill, ring);
+                float diver;
+                Waves(world, response.xy, v, fill, ring, diver);
                 float floorVis = EchoFloorVisibility(world, normal);
                 float floorMask = EchoFloorMask(world, normal);
                 float outline = .26 * edge * _EchoEdgeIntensity + .15 * fresnel * _EchoFresnelIntensity;
@@ -183,7 +188,10 @@ Shader "Hidden/EchoSound/EchoWaves"
                     float scenePeak = max(scene.r, max(scene.g, scene.b));
                     float3 own = scene / max(scenePeak, 1e-4);
                     float ownChroma = 1 - min(own.r, min(own.g, own.b));
-                    hue = normalize(lerp(hue, pow(saturate(own), 2), .22 * smoothstep(.15, .45, ownChroma) * smoothstep(.02, .1, scenePeak)) + 1e-4) * 1.4;
+                    // The diver's own light shows them in that colour instead of painting them blue.
+                    hue = normalize(lerp(hue, pow(saturate(own), 2), lerp(.22, .8, diver) * smoothstep(.15, .45, ownChroma) * smoothstep(.02, .1, scenePeak)) + 1e-4) * 1.4;
+                    // Monsters always read red, even where only the diver's steps reach them.
+                    hue = lerp(hue, float3(1.3, .22, .14), creature * diver);
 
                     float dist = distance(world, _CameraWS.xyz);
                     float2 suv = SurfaceUV(world, normal);

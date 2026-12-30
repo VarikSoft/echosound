@@ -5,7 +5,23 @@ namespace EchoSound
     public static class SalvageAccount
     {
         private const string Key = "EchoSound_ExtractedCredits";
-        public static int Balance => PlayerPrefs.GetInt(Key, 0);
+        private const string StarterKey = "EchoSound_StarterCredits";
+        public const int StarterCredits = 500;
+
+        // A new save starts with StarterCredits to spend; an older save is topped up to it once.
+        public static int Balance
+        {
+            get
+            {
+                if (PlayerPrefs.GetInt(StarterKey, 0) == 0)
+                {
+                    PlayerPrefs.SetInt(Key, Mathf.Max(PlayerPrefs.GetInt(Key, 0), StarterCredits));
+                    PlayerPrefs.SetInt(StarterKey, 1);
+                    PlayerPrefs.Save();
+                }
+                return PlayerPrefs.GetInt(Key, 0);
+            }
+        }
 
         public static bool Owns(string item) => PlayerPrefs.GetInt("EchoSound_Owned_" + item, 0) == 1;
 

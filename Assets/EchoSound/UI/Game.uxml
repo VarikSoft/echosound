@@ -10,6 +10,7 @@
     <ui:Template name="Pause" src="Pause.uxml" />
     <Style src="Common.uss" />
     <Style src="HUD.uss" />
+    <Style src="VisorMenus.uss" />
     <ui:VisualElement class="echo screen" picking-mode="Ignore">
         <ui:VisualElement name="live" class="layer">
             <ui:Instance template="HUD" name="hud" class="layer" />
@@ -26,15 +27,15 @@
                     <ui:Label text="Release B to play" />
                 </ui:VisualElement>
             </ui:VisualElement>
-            <ui:Instance template="Record" name="record" class="layer hidden" />
-            <ui:Instance template="Struggle" name="struggle" class="layer hidden" />
+            <ui:Instance template="Record" name="record" class="layer hidden vm" />
+            <ui:Instance template="Struggle" name="struggle" class="layer hidden vm" />
             <ui:VisualElement name="damage" class="layer" />
-            <ui:Instance template="FacilityMap" name="floor-plan" class="layer hidden" />
+            <ui:Instance template="FacilityMap" name="floor-plan" class="layer hidden vm" />
             <ui:VisualElement name="blackout" class="layer" />
         </ui:VisualElement>
-        <ui:Instance template="Death" name="death" class="layer hidden" />
-        <ui:Instance template="Debrief" name="debrief" class="layer hidden" />
-        <ui:Instance template="Pause" name="pause" class="layer hidden" />
+        <ui:Instance template="Death" name="death" class="layer hidden vm" />
+        <ui:Instance template="Debrief" name="debrief" class="layer hidden vm" />
+        <ui:Instance template="Pause" name="pause" class="layer hidden vm" />
         <ui:Instance template="Dock" name="dock" class="layer hidden" />
     </ui:VisualElement>
 </ui:UXML>

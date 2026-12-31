@@ -251,10 +251,8 @@ namespace EchoSound.Combat
             foreach (RoomTemplate room in rooms)
             {
                 if (room == null || !room.isActiveAndEnabled) continue;
-                Vector3 p = room.transform.InverseTransformPoint(point);
-                float edge = room.footprint * .5f + .005f;
-                if (Mathf.Abs(p.x) <= edge && Mathf.Abs(p.z) <= edge &&
-                    p.y >= radius - .08f && p.y <= room.roomHeight - radius + .08f) return true;
+                float y = point.y - room.transform.position.y;
+                if (room.Covers(point, .005f) && y >= radius - .08f && y <= room.roomHeight - radius + .08f) return true;
             }
             return false;
         }

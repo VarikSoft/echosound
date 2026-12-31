@@ -34,7 +34,9 @@ namespace EchoSound.Generation
                     sources.Add(source);
                 }
 
-                var roomBounds = new Bounds(room.transform.position, new Vector3(room.footprint + 1f, 26f, room.footprint + 1f));
+                var area = room.WorldArea;
+                var roomBounds = new Bounds(new Vector3(area.center.x, room.transform.position.y, area.center.z),
+                    new Vector3(area.size.x + 1f, 26f, area.size.z + 1f));
                 if (hasRooms) bounds.Encapsulate(roomBounds);
                 else bounds = roomBounds;
                 hasRooms = true;

@@ -316,7 +316,7 @@ namespace EchoSound.Testing
             hint.style.bottom = 16 * unit;
             hint.style.left = 26 * unit;
         }
-        // ---- Map: a wire plan of the floor with a button on each camera, as on a security console ----
+        // ---- Map: a wire plan of the floor at its real proportions, a button on each camera, as on a security console ----
 
         private const float MapWidth = 44, MapHeight = 76;
         private static readonly Color Wire = new(.92f, .94f, .94f, .9f);
@@ -326,6 +326,7 @@ namespace EchoSound.Testing
         private Label mapTitle, youLabel;
         private readonly List<Label> camButtons = new();
         private readonly List<VisualElement> wires = new();
+        private readonly List<(VisualElement room, Vector4 open)> tiles = new();
         private GeneratedLevel mapFor;
         private LevelGenerator generator;
         private Vector2 mapMin;
@@ -354,65 +355,31 @@ namespace EchoSound.Testing
             plan.style.top = Length.Percent(PlanTop);
             mapBox.Add(plan);
 
-            // Rooms at their places in room-size units: gaps where the layout left a cell empty, a hall as
-            // one box. Rows and columns crossed only by long corridors are drawn narrow, so the plan stays
-            // compact. Anything inside a room keeps its spot.
-            int count = level.Rooms.Count;
-            centres = new Vector2[count];
-            world = new Vector2[count];
-            halves = new float[count];
-            drawn = new float[count];
-            for (int i = 0; i < count; i++)
-            {
-                world[i] = Plan(level.Rooms[i].transform.position);
-                halves[i] = level.Rooms[i].footprint * .5f;
-            }
-            BuildAxes(level);
-            for (int i = 0; i < count; i++)
-                centres[i] = Squeeze(world[i]);
-            hall = new int[count];
-            for (int i = 0; i < count; i++) hall[i] = level.HallPartner(i);
-            linked = new List<int>[count];
-            for (int i = 0; i < count; i++)
-            {
-                linked[i] = new List<int>();
-                for (int side = 0; side < 4; side++)
-                {
-                    int other = LevelReachability.Neighbour(level.Graph, i, side);
-                    if (other >= 0 && other != i) linked[i].Add(other);
-                }
-            }            var bounds = new Rect();
-            for (int i = 0; i < count; i++)
-            {
-                drawn[i] = Half;
-                var box = Box(i);
-                bounds = i == 0 ? box : Rect.MinMaxRect(Mathf.Min(bounds.xMin, box.xMin), Mathf.Min(bounds.yMin, box.yMin),
-                    Mathf.Max(bounds.xMax, box.xMax), Mathf.Max(bounds.yMax, box.yMax));
-            }
+            // Rooms, halls and links at their real size and place: the same shape as the facility map.
+            shape = FloorShape.Read(level, generator.transform);
+            var bounds = shape.Bounds;
             // The plan box is a share of a screen with the tablet's proportions; fit the floor with a margin.
             mapAspect = MapWidth * TabletProp.ScreenWidth / (MapHeight * (1 - PlanTop / 100) * TabletProp.ScreenHeight);
             mapScale = Mathf.Min(mapAspect * .94f / bounds.width, .94f / bounds.height);
             mapMin = bounds.center - new Vector2(mapAspect, 1) * (.5f / mapScale);
             mapTitle.style.left = Length.Percent(Map(bounds.min).x);
 
-            // Corridors as single wires from wall to wall, rooms as outlines.
+            // Links as single wires along their length, from wall to wall; rooms as outlines.
             float thin = .0035f / mapScale;
-            for (int i = 0; i < count; i++)
-                for (int side = 0; side < 4; side++)
-                {
-                    int other = LevelReachability.Neighbour(level.Graph, i, side);
-                    if (other <= i || hall[i] == other) continue;
-                    var along = (centres[other] - centres[i]).normalized;
-                    Vector2 a = centres[i] + along * drawn[i], b = centres[other] - along * drawn[other];
-                    var link = Box(plan, Wire);
-                    MapRect(link, new Rect(Vector2.Min(a, b) - Vector2.one * thin, Vector2.Max(a, b) - Vector2.Min(a, b) + Vector2.one * thin * 2));
-                }
+            foreach (var (_, _, rect, vertical) in shape.Links)
+            {
+                Vector2 c = rect.center;
+                Vector2 a = vertical ? new Vector2(c.x, rect.yMin - Inset) : new Vector2(rect.xMin - Inset, c.y);
+                Vector2 b = vertical ? new Vector2(c.x, rect.yMax + Inset) : new Vector2(rect.xMax + Inset, c.y);
+                var link = Box(plan, Wire);
+                MapRect(link, new Rect(a - Vector2.one * thin, b - a + Vector2.one * thin * 2));
+            }
             // Vents dashed along their ducts, from wall to wall.
             foreach (var vent in Ventilation.Current)
                 for (int k = 1; k < vent.path.Count; k++)
                 {
-                    Vector2 a = Squeeze(Plan(vent.path[k - 1])), b = Squeeze(Plan(vent.path[k]));
-                    float length = Vector2.Distance(a, b), dash = .06f;
+                    Vector2 a = Plan(vent.path[k - 1]), b = Plan(vent.path[k]);
+                    float length = Vector2.Distance(a, b), dash = 1.1f;
                     int dashes = Mathf.Max(1, Mathf.RoundToInt(length / (dash * 2)));
                     for (int d = 0; d < dashes; d++)
                     {
@@ -421,17 +388,22 @@ namespace EchoSound.Testing
                         MapRect(piece, new Rect(Vector2.Min(p, q) - Vector2.one * thin, Vector2.Max(p, q) - Vector2.Min(p, q) + Vector2.one * thin * 2));
                     }
                 }
-            for (int i = 0; i < count; i++)
+            // Rooms as outlines round every floor rectangle. Parts of one hall meet with no line between them; a
+            // part that meets only some of a longer edge is filled over that edge's line to hide it.
+            tiles.Clear();
+            foreach (var tile in shape.Tiles)
             {
-                if (hall[i] >= 0 && hall[i] < i) continue;
-                var room = Box(plan, Color.clear);
-                MapRect(room, Outline(i));
-                wires.Add(room);
+                var room = Box(plan, Color.black);
+                float Side(float open) => open == FloorShape.Over ? -Inset - 2 : open == FloorShape.Flush ? 0 : Inset;
+                var r = tile.Rect;
+                var e = tile.Open;
+                MapRect(room, Rect.MinMaxRect(r.xMin + Side(e.x), r.yMin + Side(e.z), r.xMax - Side(e.y), r.yMax - Side(e.w)));
+                tiles.Add((room, e));
             }
 
             // Buttons share one size, about a grid cell wide: larger than a room box on a big floor, as on
             // a console, and kept apart from each other.
-            float cell = Map(centres[0] + Vector2.right).x - Map(centres[0]).x;
+            float cell = Map(Vector2.right * Cell).x - Map(Vector2.zero).x;
             buttonWidth = Mathf.Clamp(cell * 1.25f, 12, 19);
             // Wider than tall: height in percent of the plan's height for a 1.8 : 1 shape.
             buttonHeight = buttonWidth * mapAspect / 1.7f;
@@ -444,10 +416,12 @@ namespace EchoSound.Testing
                 button.pickingMode = PickingMode.Position;
                 button.style.unityTextAlign = TextAnchor.MiddleLeft;
                 button.style.whiteSpace = WhiteSpace.Normal;
-                int home = RoomOf(Plan(feeds[i].lookAt));
+                int home = shape.RoomAt(Plan(feeds[i].lookAt), out _);
                 Vector2 lo = Vector2.zero, hi = Vector2.one * 100;
                 // On the camera itself, so a camera in a corner has its button in that corner.
-                var spot = Free(Map(Drawn(Plan(feeds[i].pivot.position), home)), Map(centres[home]), taken, lo, hi);
+                var at = Map(Plan(feeds[i].pivot.position));
+                // A camera in a duct has no room around it: its button stays as near the camera as it can.
+                var spot = Free(at, home >= 0 ? Map(shape.Outline(home).center) : at, taken, lo, hi);
                 taken.Add(spot);
                 button.style.width = Length.Percent(buttonWidth);
                 button.style.height = Length.Percent(buttonHeight);
@@ -464,113 +438,12 @@ namespace EchoSound.Testing
 
         private const float PlanTop = 12;
         private static readonly Color VentLine = new(.45f, .72f, .78f, .85f);
-        private Vector2[] centres, world;
-        private List<int>[] linked;
-        private float[] halves, drawn;
+        private FloorShape shape;
         private float buttonWidth = 19, buttonHeight = 14;
-
-        // Rooms nearly fill their cell, so neighbours read as rooms next to each other and an empty cell
-        // reads as a gap.
-        private const float Half = .43f;
-        private int[] hall;
-        // Per plan axis: the rows (or columns) of the layout and where each is drawn.
-        private readonly List<float>[] axisAt = { new(), new() }, axisDrawn = { new(), new() };
-        private float axisUnit = 18;
-        private const float CorridorRow = .35f;
-
-        private void BuildAxes(GeneratedLevel level)
-        {
-            axisUnit = Mathf.Max(1, level.Rooms[0].footprint);
-            for (int axis = 0; axis < 2; axis++)
-            {
-                var rows = new SortedDictionary<int, bool>();
-                foreach (var room in level.Rooms) if (room) rows[Row(Plan(room.transform.position), axis)] = true;
-                foreach (var corridor in level.Corridors)
-                {
-                    if (!corridor) continue;
-                    int row = Row(Plan(corridor.transform.position), axis);
-                    if (!rows.ContainsKey(row)) rows[row] = false;
-                }
-                axisAt[axis].Clear();
-                axisDrawn[axis].Clear();
-                float drawnAt = 0, previous = 0;
-                bool first = true;
-                foreach (var (row, hasRoom) in rows)
-                {
-                    float weight = hasRoom ? 1 : CorridorRow;
-                    if (first) drawnAt = row;
-                    else drawnAt += (previous + weight) * .5f;
-                    axisAt[axis].Add(row * axisUnit);
-                    axisDrawn[axis].Add(drawnAt);
-                    previous = weight;
-                    first = false;
-                }
-            }
-        }
-
-        private int Row(Vector2 plan, int axis) => Mathf.RoundToInt((axis == 0 ? plan.x : plan.y) / axisUnit);
-
-        // A plan point to drawn units: rows of rooms one unit apart, corridor-only rows narrower.
-        private Vector2 Squeeze(Vector2 plan) => new(Squeeze(plan.x, 0), Squeeze(plan.y, 1));
-
-        private float Squeeze(float value, int axis)
-        {
-            var at = axisAt[axis];
-            var drawnAt = axisDrawn[axis];
-            if (at.Count == 0) return value / axisUnit;
-            if (value <= at[0]) return drawnAt[0] + (value - at[0]) / axisUnit;
-            for (int k = 1; k < at.Count; k++)
-                if (value <= at[k]) return Mathf.Lerp(drawnAt[k - 1], drawnAt[k], (value - at[k - 1]) / (at[k] - at[k - 1]));
-            return drawnAt[^1] + (value - at[^1]) / axisUnit;
-        }
-
-        private Rect Box(int room) => new(centres[room] - Vector2.one * drawn[room], Vector2.one * drawn[room] * 2);
-
-        // A room's box, or its hall's: both halves in one.
-        private Rect Outline(int room)
-        {
-            var box = Box(room);
-            if (hall[room] < 0) return box;
-            var other = Box(hall[room]);
-            return Rect.MinMaxRect(Mathf.Min(box.xMin, other.xMin), Mathf.Min(box.yMin, other.yMin),
-                Mathf.Max(box.xMax, other.xMax), Mathf.Max(box.yMax, other.yMax));
-        }
-
-        private int RoomOf(Vector2 point)
-        {
-            int best = 0;
-            float nearest = float.MaxValue;
-            for (int i = 0; i < centres.Length; i++)
-            {
-                float d = (world[i] - point).sqrMagnitude;
-                if (d < nearest) { nearest = d; best = i; }
-            }
-            return best;
-        }
-
-        // A point inside a room, moved to the same place inside the room's larger box.
-        private Vector2 Drawn(Vector2 point, int room)
-        {
-            var local = (point - world[room]) / halves[room];
-            return centres[room] + new Vector2(Mathf.Clamp(local.x, -1, 1), Mathf.Clamp(local.y, -1, 1)) * drawn[room] * .88f;
-        }
-
-        // Where the diver is: inside a room as above, in a corridor along its wire.
-        private Vector2 Drawn(Vector2 point)
-        {
-            int room = RoomOf(point);
-            var local = point - world[room];
-            if (Mathf.Abs(local.x) <= halves[room] && Mathf.Abs(local.y) <= halves[room]) return Drawn(point, room);
-            int next = room;
-            float best = 0, along = 0;
-            foreach (int other in linked[room])
-            {
-                var span = world[other] - world[room];
-                float t = Vector2.Dot(local, span) / Mathf.Max(.01f, span.sqrMagnitude);
-                if (t > best) { best = t; next = other; along = Mathf.Clamp01(t); }
-            }
-            return Vector2.Lerp(centres[room], centres[next], along);
-        }
+        // Metres a room's outline is drawn inside its walls, so rooms that touch read as two.
+        private const float Inset = 1.2f;
+        // A room's width in plan metres, for the button size.
+        private const float Cell = 18;
 
         // The button's top left corner, centred on its camera; if another button is there already,
         // slid toward the room's middle until it is clear.
@@ -581,12 +454,30 @@ namespace EchoSound.Testing
             if (step == Vector2.zero) step = Vector2.down * (h * .25f);
             Vector2 Corner(Vector2 p) => new(Mathf.Clamp(p.x - w * .5f, lo.x + .5f, Mathf.Max(lo.x + .5f, hi.x - w - .5f)),
                                              Mathf.Clamp(p.y - h * .5f, lo.y + .5f, Mathf.Max(lo.y + .5f, hi.y - h - .5f)));
+            bool Clear(Vector2 corner) => !taken.Exists(o => Mathf.Abs(o.x - corner.x) < w + .5f && Mathf.Abs(o.y - corner.y) < h + .5f);
+            // First toward the room's middle, as before.
             var spot = at;
-            for (int tries = 0; tries < 40; tries++)
+            for (int tries = 0; tries < 12; tries++)
             {
                 var corner = Corner(spot);
-                if (!taken.Exists(o => Mathf.Abs(o.x - corner.x) < w + .5f && Mathf.Abs(o.y - corner.y) < h + .5f)) return corner;
+                if (Clear(corner)) return corner;
                 spot += step;
+            }
+            // Then the nearest clear place around the camera, ring by ring: never on top of another button.
+            float dx = w * .25f, dy = h * .25f;
+            for (int ring = 1; ring < 60; ring++)
+            {
+                Vector2 best = default;
+                float bestDistance = float.MaxValue;
+                for (int x = -ring; x <= ring; x++)
+                    for (int y = -ring; y <= ring; y++)
+                    {
+                        if (Mathf.Max(Mathf.Abs(x), Mathf.Abs(y)) != ring) continue;
+                        var corner = Corner(at + new Vector2(x * dx, y * dy));
+                        float distance = (corner - Corner(at)).sqrMagnitude;
+                        if (distance < bestDistance && Clear(corner)) { bestDistance = distance; best = corner; }
+                    }
+                if (bestDistance < float.MaxValue) return best;
             }
             return Corner(at);
         }
@@ -603,6 +494,15 @@ namespace EchoSound.Testing
                 button.style.paddingLeft = 6 * unit * k;
             }
             foreach (var wire in wires) Border(wire, Mathf.Max(1, 2.5f * unit), Wire);
+            foreach (var (room, open) in tiles)
+            {
+                float w = Mathf.Max(1, 2.5f * unit);
+                Border(room, w, Wire);
+                if (open.x > 0) room.style.borderLeftWidth = 0;
+                if (open.y > 0) room.style.borderRightWidth = 0;
+                if (open.z > 0) room.style.borderTopWidth = 0;
+                if (open.w > 0) room.style.borderBottomWidth = 0;
+            }
             if (youDot == null) return;
             youDot.style.width = youDot.style.height = 9 * unit;
         }
@@ -613,7 +513,7 @@ namespace EchoSound.Testing
                 camButtons[i].style.backgroundColor = i == current ? Picked : Idle;
             if (mapTitle != null && feeds.Count > 0) mapTitle.text = feeds[current].room;
             if (youDot == null || !player || mapScale <= 0) return;
-            var you = Map(Drawn(Plan(player.transform.position)));
+            var you = Map(Plan(player.transform.position));
             youDot.style.left = Length.Percent(you.x);
             youDot.style.top = Length.Percent(you.y);
             youLabel.style.left = Length.Percent(you.x - 2);

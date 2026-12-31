@@ -7,10 +7,17 @@
     -unity-font-definition: url("../Resources/Visor/Tiny5.ttf"); -unity-font-style: normal;
     letter-spacing: 2px; color: rgb(226, 236, 236);
 }
+/* The panel is 1440 units wide (UI/EchoSound.asset); these screens are laid out on a 1920x1080 stage
+   scaled to fit and centred, as the stations are. A screen inside another (settings in pause) is not scaled again. */
+.echo.dv {
+    position: absolute; left: 50%; top: 50%; width: 1920px; height: 1080px;
+    margin-left: -960px; margin-top: -540px; transform-origin: center; scale: 0.75 0.75; flex-grow: 0;
+}
+.echo.dv .echo.dv { left: 0; top: 0; margin-left: 0; margin-top: 0; scale: 1 1; }
 .echo.dv Label { margin: 0; padding: 0; }
 .echo.dv .a { position: absolute; }
 .echo.dv .row { flex-direction: row; align-items: center; }
-.echo.dv .dim { position: absolute; left: 0; top: 0; right: 0; bottom: 0; background-color: rgba(0, 5, 6, 0.66); }
+.echo.dv .dim { position: absolute; left: -600px; top: -400px; right: -600px; bottom: -400px; background-color: rgba(0, 5, 6, 0.66); }
 
 .echo.dv .mint { color: rgb(80, 235, 196); }
 .echo.dv .amber { color: rgb(240, 150, 50); }
@@ -34,7 +41,7 @@
     padding: 2px 10px 4px 10px; margin-right: 14px; font-size: 22px; -unity-text-align: middle-center;
 }
 .echo.dv .hint { font-size: 22px; margin-right: 42px; opacity: 0.85; }
-.echo.dv .keys { position: absolute; left: 150px; top: 900px; flex-direction: row; align-items: center; }
+.echo.dv .key-row { position: absolute; left: 150px; top: 900px; flex-direction: row; align-items: center; }
 
 /* Menu lines: plain text, the one under the cursor or in focus on tape. */
 .echo.dv .item {
@@ -118,8 +125,107 @@
 .echo.dv .link.visited { background-color: rgb(80, 235, 196); }
 .echo.dv .link.route { background-color: rgb(240, 150, 50); }
 .echo.dv #locator { background-image: none; }
+.echo.dv .cam-mark { position: absolute; border-width: 2px; border-color: rgb(240, 150, 50); background-color: rgb(0, 5, 6); border-radius: 2px; }
+.echo.dv .vent-dash { position: absolute; background-color: rgba(115, 184, 199, 0.9); }
+.echo.dv .vent-key { flex-direction: row; justify-content: space-between; width: 22px; height: 4px; margin-right: 16px; }
+.echo.dv .vent-key .vent-dash { position: relative; width: 5px; height: 4px; }
+.echo.dv .legend .cam-mark { position: relative; width: 12px; height: 12px; margin: 0 21px 0 5px; }
 .echo.dv .legend { flex-direction: row; align-items: center; height: 40px; }
 .echo.dv .legend > Label { font-size: 20px; opacity: 0.8; }
 .echo.dv .legend .swatch { width: 22px; height: 16px; margin-right: 16px; }
 .echo.dv .coverage { width: 160px; height: 10px; background-color: rgba(80, 235, 196, 0.16); }
 .echo.dv .coverage > VisualElement { height: 10px; background-color: rgb(80, 235, 196); }
+
+/* ---- Station screens (main menu, sector chart, dry dock) in the same language ---- */
+.echo.dv .backdrop { position: absolute; left: -600px; top: -400px; right: -600px; bottom: -400px; background-color: rgb(1, 6, 7); }
+.echo.dv .heading { font-size: 34px; }
+.echo.dv .body { font-size: 22px; opacity: 0.8; white-space: normal; }
+.echo.dv .item.small { height: 60px; width: auto; font-size: 30px; padding: 0 26px; }
+.echo.dv .item.amber-i { color: rgb(240, 150, 50); }
+.echo.dv .item.amber-i:hover, .echo.dv .item.amber-i:focus { -unity-background-image-tint-color: rgba(200, 120, 40, 0.94); color: rgb(24, 30, 30); }
+.echo.dv .item:disabled { opacity: 0.4; }
+
+/* Floors of the lift: one line each, on tape when picked. */
+.echo.dv .tier {
+    height: 84px; width: 660px; flex-direction: row; align-items: center; padding: 0 0 0 26px; margin: 0;
+    background-color: transparent; background-image: none; border-width: 0; border-radius: 0;
+    -unity-slice-left: 0; -unity-slice-right: 0; -unity-slice-top: 0; -unity-slice-bottom: 0;
+}
+.echo.dv .tier:hover { background-color: rgba(80, 235, 196, 0.07); }
+.echo.dv .tier.selected, .echo.dv .tier:focus {
+    background-image: url("../Resources/Visor/total.png"); -unity-background-scale-mode: stretch-to-fill;
+    -unity-background-image-tint-color: rgba(62, 178, 150, 0.92); rotate: -1deg; background-color: transparent;
+}
+.echo.dv .tier .lamp, .echo.dv .tier .check, .echo.dv .deck { display: none; }
+.echo.dv .tier .code { width: 96px; font-size: 40px; color: rgb(80, 235, 196); }
+.echo.dv .tier .sector-info { flex-grow: 1; }
+.echo.dv .tier .sector-title { font-size: 26px; }
+.echo.dv .tier .detail { flex-direction: row; margin-top: 6px; }
+.echo.dv .tier .size, .echo.dv .tier .threat { font-size: 18px; opacity: 0.6; margin-right: 18px; padding: 0; border-width: 0; }
+.echo.dv .tier .threat { color: rgb(240, 150, 50); opacity: 0.9; }
+.echo.dv .tier .depth { font-size: 30px; width: 140px; margin-right: 28px; -unity-text-align: middle-right; color: rgb(240, 150, 50); }
+.echo.dv .tier.selected Label, .echo.dv .tier:focus Label { color: rgb(24, 30, 30); opacity: 1; }
+.echo.dv .tier .lock-tape { display: none; }
+.echo.dv .tier.locked .sector-info, .echo.dv .tier.locked .depth { display: none; }
+.echo.dv .tier.locked .lock-tape {
+    display: flex; flex-grow: 1; font-size: 22px; color: rgba(226, 236, 236, 0.45); background-image: none;
+    -unity-text-align: middle-left; letter-spacing: 6px;
+}
+.echo.dv .tier.locked .code { opacity: 0.4; }
+
+/* Options as tick boxes: a box, then the words; filled once taken. */
+.echo.dv .switch {
+    height: 64px; padding: 0 22px 0 22px; margin: 0 26px 0 0; font-size: 22px; white-space: normal;
+    -unity-text-align: middle-left; background-image: none; background-color: transparent;
+    border-width: 2px; border-radius: 0; border-color: rgba(80, 235, 196, 0.45); color: rgb(80, 235, 196);
+    -unity-slice-left: 0; -unity-slice-right: 0; -unity-slice-top: 0; -unity-slice-bottom: 0;
+}
+.echo.dv .switch:hover, .echo.dv .switch:focus { border-color: rgb(240, 150, 50); color: rgb(240, 150, 50); }
+.echo.dv .switch.accepted, .echo.dv .switch:disabled {
+    background-image: url("../Resources/Visor/total.png"); -unity-background-scale-mode: stretch-to-fill;
+    -unity-background-image-tint-color: rgba(62, 178, 150, 0.92); color: rgb(24, 30, 30); border-width: 0; opacity: 1;
+}
+
+/* Plain and main buttons made in code or kept from the crew sheet. */
+.echo.dv .secondary, .echo.dv .primary {
+    height: 56px; margin: 10px 0 0 0; padding: 0 24px; font-size: 26px; -unity-text-align: middle-left;
+    background-image: none; background-color: transparent; border-width: 0; border-radius: 0;
+}
+.echo.dv .primary { color: rgb(240, 150, 50); }
+.echo.dv .secondary:hover, .echo.dv .secondary:focus, .echo.dv .primary:hover, .echo.dv .primary:focus {
+    background-image: url("../Resources/Visor/total.png"); -unity-background-scale-mode: stretch-to-fill;
+    -unity-background-image-tint-color: rgba(62, 178, 150, 0.92); color: rgb(24, 30, 30); rotate: -1deg;
+}
+.echo.dv .primary:hover, .echo.dv .primary:focus { -unity-background-image-tint-color: rgba(200, 120, 40, 0.94); }
+
+/* Text fields: the words on a mint underline. */
+.echo.dv TextField { margin: 0 0 18px 0; }
+.echo.dv TextField > Label { font-size: 26px; min-width: 300px; width: 300px; padding: 0; margin: 0; }
+.echo.dv TextField:focus > Label { color: rgb(80, 235, 196); }
+.echo.dv .unity-text-field__input {
+    background-color: transparent; border-width: 0 0 2px 0; border-radius: 0; border-color: rgba(80, 235, 196, 0.45);
+    min-height: 50px; padding: 0 12px; font-size: 28px; color: rgb(226, 236, 236);
+    -unity-font-definition: url("../Resources/Visor/Tiny5.ttf");
+}
+.echo.dv TextField:focus .unity-text-field__input { border-color: rgb(240, 150, 50); }
+
+/* A fill bar in segments, its fill sized from code. */
+.echo.dv .segs.wide { height: 30px; }
+
+/* Supply cells: drawing, name, what it does, price, then the button. */
+.echo.dv .cell { width: 230px; margin-right: 32px; align-items: flex-start; }
+.echo.dv .cell-art { width: 200px; height: 130px; -unity-background-scale-mode: scale-to-fit; -unity-background-image-tint-color: rgb(80, 235, 196); margin-bottom: 18px; }
+.echo.dv .cell-name { font-size: 26px; }
+.echo.dv .cell-stat { font-size: 18px; color: rgb(80, 235, 196); margin-top: 8px; height: 46px; white-space: normal; }
+.echo.dv .price { font-size: 28px; color: rgb(240, 150, 50); margin-bottom: 8px; }
+.echo.dv .cell .item { width: 220px; height: 60px; font-size: 26px; padding: 0 20px; }
+.echo.dv .owned { color: rgb(80, 235, 196); }
+
+/* Crew list on leader lines. */
+.echo.dv .berth { height: 40px; font-size: 20px; border-bottom-width: 2px; border-color: rgba(226, 236, 236, 0.1); opacity: 0.55; -unity-text-align: middle-left; }
+.echo.dv .berth.assigned { color: rgb(80, 235, 196); opacity: 1; }
+.echo.dv .frame { border-width: 2px; border-color: rgba(80, 235, 196, 0.4); }
+.echo.dv #enter { -unity-text-align: middle-left; }
+.echo.dv #enter-text { font-size: 52px; color: rgb(240, 150, 50); }
+.echo.dv #enter:hover #enter-text, .echo.dv #enter:focus #enter-text { color: rgb(24, 30, 30); }
+.echo.dv #enter:disabled { opacity: 0.4; }

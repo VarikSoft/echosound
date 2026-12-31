@@ -45,7 +45,7 @@ namespace EchoSound.Testing
 
             var graph = level.Graph;
             var distance = graph.Distances();
-            var candidates = new List<(int room, int previous)>();
+            var candidates = new List<(int room, int previous, int side)>();
             var root = level.Rooms[0].transform.parent;
             var monsters = root.GetComponentsInChildren<MonsterStats>();
             for (int i = 1; i < graph.Nodes.Count; i++)
@@ -62,7 +62,7 @@ namespace EchoSound.Testing
                     if ((node.Doors & DoorLayout.Bit(s)) == 0 || generator.Layout.HasCorridor(node.Cell, s)) continue;
                     int other = graph.Index[node.Cell + DoorLayout.Steps[s]];
                     if (distance[other] >= distance[i] || level.SameHall(i, other)) continue;
-                    candidates.Insert(random.Next(candidates.Count + 1), (i, other));
+                    candidates.Insert(random.Next(candidates.Count + 1), (i, other, s));
                 }
             }
 
@@ -74,15 +74,17 @@ namespace EchoSound.Testing
             var patrols = root.GetComponentsInChildren<StalkerController>();
             int guardLimit = Mathf.Min(patrols.Length, generator.bunkerSector > 0 ? generator.Threat.Guards : 2);
             var used = new HashSet<int>();
-            foreach (var (index, previous) in candidates)
+            foreach (var (index, previous, doorSide) in candidates)
             {
                 if (placed >= limit) break;
                 if (used.Contains(index) || used.Contains(previous)) continue;
                 var room = level.Rooms[index];
-                var inward = (room.transform.position - level.Rooms[previous].transform.position).normalized;
+                // Just inside the doorway, which may sit anywhere along the wall.
+                Vector2Int step = DoorLayout.Steps[doorSide];
+                var inward = -root.TransformDirection(new Vector3(step.x, 0, step.y)).normalized;
                 Quaternion rotation = Quaternion.LookRotation(inward);
                 Vector3 right = rotation * Vector3.right;
-                Vector3 point = room.transform.position - inward * (room.footprint * .5f - Inset);
+                Vector3 point = level.Doorway(index, doorSide) + inward * Inset;
                 if (!Clear(point, rotation)) continue;
                 if (guards < guardLimit && devices >= guards * options.Count &&
                     (generator.bunkerSector == 0 || distance[index] >= generator.Threat.MinimumDoors) &&

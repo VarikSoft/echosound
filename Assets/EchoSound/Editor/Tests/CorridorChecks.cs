@@ -55,19 +55,27 @@ namespace EchoSound.Editor.Tests
                             edges++;
                             if (generator.Layout.HasCorridor(node.Cell, side)) longEdges++;
                             var direction = new Vector3(step.x, 0, step.y);
-                            var centre = generator.Layout.Position(node.Cell);
-                            float first = generator.catalog.roomSize * 0.5f - 0.5f;
-                            float last = Vector3.Distance(centre, generator.Layout.Position(node.Cell + step)) - first;
+                            // Along the doorways' line, which may sit off the cells' middle.
+                            var across = new Vector3(Mathf.Abs(step.y), 0, Mathf.Abs(step.x));
+                            var centre = generator.Layout.Position(node.Cell) + across * generator.Current.DoorShift(graph.Index[node.Cell], side);
+                            // From just inside one room's wall to just inside the other's: a prefab may sit off its cell's middle.
+                            var rooms = generator.Current.Rooms;
+                            var near = rooms[graph.Index[node.Cell]];
+                            var far = rooms[graph.Index[node.Cell + step]];
+                            float first = Vector3.Dot(near.transform.position - centre, direction) + near.Reach(direction) - 0.5f;
+                            float last = Vector3.Dot(far.transform.position - centre, direction) - far.Reach(-direction) + 0.5f;
                             for (float distance = first; distance <= last; distance += 0.5f)
                             {
                                 var point = centre + direction * distance;
                                 Require(physics.Raycast(point + Vector3.up * 0.3f, Vector3.down, out _, 0.7f), "Gap in a corridor transition.");
-                                Require(physics.OverlapCapsule(point + Vector3.up * 0.4f,
-                                    point + Vector3.up * 1.45f, 0.3f, overlaps, Physics.AllLayers, QueryTriggerInteraction.Ignore) == 0, "Blocked corridor transition.");
+                                int hits = physics.OverlapCapsule(point + Vector3.up * 0.4f,
+                                    point + Vector3.up * 1.45f, 0.3f, overlaps, Physics.AllLayers, QueryTriggerInteraction.Ignore);
+                                Require(hits == 0, hits == 0 ? "" : $"Blocked corridor transition (seed {seed}, fraction {fraction}) at {point} " +
+                                    $"from room {graph.Index[node.Cell] + 1} side {side}: {overlaps[0].transform.parent?.parent?.name}/{overlaps[0].transform.parent?.name}/{overlaps[0].name}");
                             }
                         }
                     }
-                    Require(generator.Current.Corridors.Count == longEdges * 2, "Wrong corridor module count.");
+                    Require(new List<EchoSound.Rooms.RoomTemplate>(generator.Current.Corridors).FindAll(c => c.name.StartsWith("Corridor")).Count == longEdges * 2, "Wrong corridor module count.");
                     Require(longEdges <= Mathf.RoundToInt(edges * fraction), "Too many long corridor links.");
                     if (fraction == 1) Require(longEdges == edges, "Full corridor setting omitted a link.");
                 }

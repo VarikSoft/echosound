@@ -7,7 +7,10 @@ using Cursor = UnityEngine.Cursor;
 
 namespace EchoSound.Testing
 {
-    /// <summary>Project the actual room footprints onto the plan, retaining long corridor gaps.</summary>
+    /// <summary>
+    /// The floor at its real proportions: every room and hall at its true size and place, every link as long
+    /// and as wide as it is, and a small mark where each camera hangs. The tablet's plan reads the same shape.
+    /// </summary>
     public sealed class FacilityMap : MonoBehaviour
     {
         private const float TileFraction = .77f;
@@ -21,6 +24,16 @@ namespace EchoSound.Testing
         private Label[] tiles;
         private VisualElement[] salvage;
         private readonly List<(int a, int b, VisualElement line)> links = new();
+        private readonly List<(Rect rect, bool vertical)> linkShapes = new();
+        private readonly List<(VisualElement mark, Vector2 at)> cameraMarks = new();
+        // Vent ducts as dashes along their centrelines, in plan metres.
+        private readonly List<(VisualElement dash, Vector2 a, Vector2 b)> ventDashes = new();
+        private FloorShape shape;
+        // Every floor rectangle and what draws it: a room's main tile is its numbered label.
+        private readonly List<(FloorShape.Tile tile, VisualElement element)> pieces = new();
+        private static readonly string[] TileStates = { "visited", "here", "exit" };
+        // Metres a room's box is drawn inside its walls, so rooms that touch read as two.
+        private const float Inset = .9f;
         private Rect bounds;
         private int current = -1;
         private bool open;
@@ -92,13 +105,8 @@ namespace EchoSound.Testing
             if (!playing) return;
 
             Vector2 point = PlanPosition(player.transform.position);
-            int next = -1;
-            for (int i = 0; i < rooms.Length; i++)
-            {
-                if (!rooms[i].Contains(point)) continue;
-                next = i;
-                break;
-            }
+            int found = shape.RoomAt(point, out bool inside);
+            int next = inside ? found : -1;
             if (next != current)
             {
                 if (current >= 0) tiles[current].RemoveFromClassList("here");
@@ -123,6 +131,10 @@ namespace EchoSound.Testing
             }
             if (!open) return;
             if (mission != null && mission.Run != null) MarkSalvage(mission.Run);
+            // The other rectangles of an L-shaped room or a bent hallway look like its numbered tile.
+            foreach (var (tile, element) in pieces)
+                if (!tile.Main)
+                    foreach (string state in TileStates) element.EnableInClassList(state, tiles[tile.Room].ClassListContains(state));
             float nextZoom = Mathf.Clamp(zoom + Input.mouseScrollDelta.y * .25f, 1f, 3f);
             if (nextZoom != zoom)
             {
@@ -195,7 +207,7 @@ namespace EchoSound.Testing
                 Vector3 world = heavy ? mission.HeavyMarkerPosition : core.transform.position;
                 // A dropped core may be in a different room or halfway down a corridor.
                 Vector2 position = !heavy && world == level.Rooms[i].AnchorPosition
-                    ? rooms[i].center + new Vector2(rooms[i].width, -rooms[i].height) * (.5f * TileFraction)
+                    ? shape.Main(i).center + new Vector2(shape.Main(i).width, -shape.Main(i).height) * (.5f * TileFraction)
                     : PlanPosition(world);
                 icon.style.left = origin.x + position.x * scale;
                 icon.style.top = origin.y + position.y * scale;
@@ -211,6 +223,8 @@ namespace EchoSound.Testing
             roomsLayer.Clear();
             linesLayer.Clear();
             links.Clear();
+            linkShapes.Clear();
+            cameraMarks.Clear();
             ShowNoData(next == null);
             if (next == null) return;
 
@@ -222,31 +236,62 @@ namespace EchoSound.Testing
             zoom = 1f;
             explored = 0;
             map.Q<Label>("seed").text = $"SEED {generator.seed}";
-            rooms = new Rect[next.Rooms.Count];
+            shape = FloorShape.Read(next, generator.transform);
+            rooms = shape.Rooms;
+            bounds = shape.Bounds;
             map.Q<Label>("total").text = $"/ {rooms.Length:00}";
             UpdateCoverage();
             tiles = new Label[rooms.Length];
             salvage = new VisualElement[rooms.Length];
             for (int i = 0; i < rooms.Length; i++)
             {
-                RoomTemplate room = next.Rooms[i];
-                Vector2 centre = PlanPosition(room.transform.position);
-                Vector2 size = Vector2.one * room.footprint;
-                Rect rect = rooms[i] = new Rect(centre - size * .5f, size);
-                bounds = i == 0 ? rect : Rect.MinMaxRect(Mathf.Min(bounds.xMin, rect.xMin),
-                    Mathf.Min(bounds.yMin, rect.yMin), Mathf.Max(bounds.xMax, rect.xMax), Mathf.Max(bounds.yMax, rect.yMax));
-
                 tiles[i] = roomTemplate.Instantiate().Q<Label>("room");
                 salvage[i] = tiles[i].Q("salvage");
-                roomsLayer.Add(tiles[i]);
-                for (int side = 0; side < 4; side++)
-                {
-                    int neighbour = LevelReachability.Neighbour(next.Graph, i, side);
-                    if (neighbour <= i) continue;
-                    var line = linkTemplate.Instantiate().Q("link");
-                    linesLayer.Add(line);
-                    links.Add((i, neighbour, line));
-                }
+            }
+            // Tiles that reach over another's wall come last, so they are drawn on top of it.
+            pieces.Clear();
+            foreach (var tile in shape.Tiles)
+            {
+                VisualElement element = tile.Main ? tiles[tile.Room] : new VisualElement { pickingMode = PickingMode.Ignore };
+                if (!tile.Main) element.AddToClassList("tile");
+                if (tile.Open.x > 0) element.style.borderLeftWidth = 0;
+                if (tile.Open.y > 0) element.style.borderRightWidth = 0;
+                if (tile.Open.z > 0) element.style.borderTopWidth = 0;
+                if (tile.Open.w > 0) element.style.borderBottomWidth = 0;
+                roomsLayer.Add(element);
+                pieces.Add((tile, element));
+            }
+            foreach (var (a, b, rect, vertical) in shape.Links)
+            {
+                var line = linkTemplate.Instantiate().Q("link");
+                linesLayer.Add(line);
+                links.Add((a, b, line));
+                linkShapes.Add((rect, vertical));
+            }
+            // Vents dashed along their ducts, from wall to wall, under the rooms.
+            ventDashes.Clear();
+            foreach (var network in Ventilation.Networks)
+                foreach (var line in network.lines)
+                    for (int k = 1; k < line.Count; k++)
+                    {
+                        Vector2 a = PlanPosition(line[k - 1]), b = PlanPosition(line[k]);
+                        int dashes = Mathf.Max(1, Mathf.RoundToInt(Vector2.Distance(a, b) / 2.2f));
+                        for (int d = 0; d < dashes; d++)
+                        {
+                            var dash = new VisualElement { pickingMode = PickingMode.Ignore };
+                            dash.AddToClassList("vent-dash");
+                            linesLayer.Add(dash);
+                            ventDashes.Add((dash, Vector2.Lerp(a, b, d / (float)dashes), Vector2.Lerp(a, b, (d + .55f) / dashes)));
+                        }
+                    }
+            // Where the cameras hang: a small square each, no buttons.
+            foreach (var rig in RoomCameras.Current)
+            {
+                if (!rig.pivot) continue;
+                var mark = new VisualElement { pickingMode = PickingMode.Ignore };
+                mark.AddToClassList("cam-mark");
+                roomsLayer.Add(mark);
+                cameraMarks.Add((mark, PlanPosition(rig.pivot.position)));
             }
             // Draw all icons above the tiles, even if a core has changed rooms.
             foreach (var icon in salvage) roomsLayer.Add(icon);
@@ -266,23 +311,39 @@ namespace EchoSound.Testing
             scale = zoom * Mathf.Min(viewport.width / bounds.width, viewport.height / bounds.height);
             magnification.text = zoom.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) + "x";
             origin = viewport.center - bounds.center * scale;
-            for (int i = 0; i < rooms.Length; i++)
+            // Inset only where a wall is drawn: parts of one hall meet edge to edge, and a part that meets
+            // only some of a longer edge reaches past that edge's wall line to hide it.
+            float reachOver = Inset + 4f / scale;
+            float Side(float open) => open == FloorShape.Over ? -reachOver : open == FloorShape.Flush ? 0 : Inset;
+            foreach (var (tile, element) in pieces)
             {
-                Vector2 size = rooms[i].size * (scale * TileFraction);
-                Place(tiles[i], origin + rooms[i].center * scale, size);
-                tiles[i].text = size.x >= 26f ? (i + 1).ToString("00") : "";
+                Rect r = tile.Rect;
+                Vector4 e = tile.Open;
+                r = Rect.MinMaxRect(r.xMin + Side(e.x), r.yMin + Side(e.z), r.xMax - Side(e.y), r.yMax - Side(e.w));
+                Vector2 size = r.size * scale;
+                Place(element, origin + r.center * scale, size);
+                if (tile.Main) tiles[tile.Room].text = size.x >= 26f && size.y >= 18f ? (tile.Room + 1).ToString("00") : "";
             }
             if (markedRun != null) PlaceSalvage(markedRun);
 
-            float thickness = Mathf.Clamp(generator.catalog.roomSize * scale * .11f, 3f, 13f);
-            foreach (var link in links)
+            // Links at their real width, reaching into the insets so they meet the drawn walls.
+            for (int k = 0; k < links.Count; k++)
             {
-                Vector2 a = origin + rooms[link.a].center * scale;
-                Vector2 b = origin + rooms[link.b].center * scale;
-                Vector2 delta = b - a;
-                var size = new Vector2(Mathf.Max(Mathf.Abs(delta.x), thickness), Mathf.Max(Mathf.Abs(delta.y), thickness));
-                Place(link.line, (a + b) * .5f, size);
+                var (rect, vertical) = linkShapes[k];
+                Vector2 size = rect.size * scale;
+                float reach = Inset * 2 * scale;
+                if (vertical) size.y += reach; else size.x += reach;
+                size = Vector2.Max(size, Vector2.one * 3);
+                Place(links[k].line, origin + rect.center * scale, size);
             }
+            float thick = Mathf.Max(2, scale * .7f);
+            foreach (var (dash, a, b) in ventDashes)
+            {
+                Vector2 lo = Vector2.Min(a, b), hi = Vector2.Max(a, b);
+                Place(dash, origin + (lo + hi) * .5f * scale, Vector2.Max((hi - lo) * scale, Vector2.one * thick));
+            }
+            float markSize = Mathf.Clamp(scale * 2.2f, 7, 14);
+            foreach (var (mark, at) in cameraMarks) Place(mark, origin + at * scale, Vector2.one * markSize);
             MoveMarker();
         }
 

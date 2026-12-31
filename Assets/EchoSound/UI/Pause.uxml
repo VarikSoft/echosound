@@ -17,7 +17,7 @@
 <ui:VisualElement class="stat"><ui:Label text="time left" /><ui:VisualElement class="leader" /><ui:Label name="status-left" text="00:00" class="" /></ui:VisualElement>
 <ui:VisualElement class="stat"><ui:Label text="run time" /><ui:VisualElement class="leader" /><ui:Label name="status-time" text="00:00" class="" /></ui:VisualElement>
 </ui:VisualElement>
-<ui:VisualElement class="keys" picking-mode="Ignore"><ui:Label text="Esc" class="key" /><ui:Label text="resume" class="hint" /></ui:VisualElement>
+<ui:VisualElement class="key-row" picking-mode="Ignore"><ui:Label text="Esc" class="key" /><ui:Label text="resume" class="hint" /></ui:VisualElement>
 </ui:VisualElement>
 <ui:Instance template="Settings" name="options" class="layer hidden" />
 <ui:Instance template="Confirm" name="confirm" class="layer hidden" />

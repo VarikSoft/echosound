@@ -14,7 +14,7 @@ namespace EchoSound.Prototype
     {
         private const string Flag = "MenuShots.Active";
         private const System.Reflection.BindingFlags Any = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance;
-        private static readonly string[] Screens = { "pause", "settings", "confirm", "death", "debrief", "struggle", "record", "map" };
+        private static readonly string[] Screens = { "pause", "settings", "confirm", "death", "debrief", "struggle", "record", "map", "oldhud" };
         private static int frame, index = -1, wait;
         private static float startAt = -1;
         private static bool descended;
@@ -109,7 +109,31 @@ namespace EchoSound.Prototype
                 case "debrief": root.Q("debrief").RemoveFromClassList("hidden"); break;
                 case "struggle": root.Q("struggle").RemoveFromClassList("hidden"); break;
                 case "record": root.Q("record").RemoveFromClassList("hidden"); break;
+                case "oldhud": OldHud(root); break;
             }
+        }
+
+        // The old screen HUD's prompts and notices, all at once, to see their style.
+        private static void OldHud(VisualElement root)
+        {
+            void On(string name, string text = null)
+            {
+                var e = root.Q(name);
+                if (e == null) { Debug.Log("MENU missing " + name); return; }
+                e.RemoveFromClassList("hidden");
+                if (text != null && e is Label label) label.text = text;
+            }
+            On("aim"); On("prompt"); On("use-key"); On("verb", "Open"); On("kind", "door");
+            On("cargo-notice", "+40 cr  Brass sextant");
+            On("bin-marker");
+            var bin = root.Q("bin-marker");
+            if (bin != null) { bin.style.position = Position.Absolute; bin.style.left = 1300; bin.style.top = 420; }
+            On("crew-rescue"); On("crew-rescue-text", "Hold E  free diver 02");
+            On("crew-aid"); On("crew-aid-text", "Hold E  patch diver 02");
+            var aid = root.Q("crew-aid");
+            if (aid != null) { aid.style.position = Position.Absolute; aid.style.top = 760; }
+            On("objective"); On("instruction", "Find salvage and carry it to the bin");
+            On("bonus-contract"); On("bonus-instruction", "Recover the core from room 14");
         }
 
         private static void Save(EchoSound.UI.PlayerStatsHUD stats, string name)

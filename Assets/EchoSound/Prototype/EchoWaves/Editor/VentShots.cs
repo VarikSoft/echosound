@@ -78,7 +78,7 @@ namespace EchoSound.Prototype
                     if (vents.Count == 0) { Finish("no vents"); return; }
                     step = 1;
                 }
-                var vent = vents[0];
+                var vent = vents[int.TryParse(System.Environment.GetEnvironmentVariable("VENT_INDEX"), out int pick) && pick < vents.Count ? pick : 0];
                 var exit = vent.a;
                 if (step == 1)
                 {

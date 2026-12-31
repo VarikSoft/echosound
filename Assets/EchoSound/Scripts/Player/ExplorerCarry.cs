@@ -8,6 +8,9 @@ namespace EchoSound
     {
         private Renderer held;
         private EcholocationEffect echo;
+        private Transform eye;
+        // A raised screen in the holder's own view: centred, close to the face.
+        private static readonly Vector3 ScreenHold = new(0, 0, .19f);
         private Vector3 centre, grip;
         private Quaternion roll;
         private float weight, start, tilt;
@@ -39,6 +42,7 @@ namespace EchoSound
             weight = Mathf.InverseLerp(2, 8, kg);
             start = Time.time;
             echo = owner ? owner.GetComponent<EcholocationEffect>() : null;
+            eye = owner ? owner.transform : null;
             if (echo) echo.HeldItem = held;
         }
 
@@ -83,14 +87,25 @@ namespace EchoSound
                     - root.up * (.32f * low);
                 face = look * Quaternion.Euler(-28 * low, 0, 0);
             }
+            bool steady = screen && eye;
+            if (steady)
+            {
+                // The holder's own view: fixed to the eye, so neither breath nor the idle sway moves the picture.
+                // It rises from below while it is lifted.
+                position = eye.TransformPoint(ScreenHold) - eye.up * (.3f * low) - eye.forward * (.05f * low);
+                face = eye.rotation * Quaternion.Euler(-28 * low, 0, 0);
+            }
             var rotation = face * roll;
 
             // Both contacts share one translation. If the animated shoulder moves back,
             // bring the object closer instead of stretching or detaching either wrist.
             var right = WristOffset(face, 1, out var rightRotation);
             var left = WristOffset(face, -1, out var leftRotation);
-            position += ReachCorrection(bones, 7, position + right);
-            if (TwoHanded) position += ReachCorrection(bones, 4, position + left);
+            if (!steady)
+            {
+                position += ReachCorrection(bones, 7, position + right);
+                if (TwoHanded) position += ReachCorrection(bones, 4, position + left);
+            }
             held.transform.SetPositionAndRotation(position - rotation * centre, rotation);
             PlaceArm(root, bones, 7, 1, position + right, rightRotation);
             if (TwoHanded) PlaceArm(root, bones, 4, -1, position + left, leftRotation);

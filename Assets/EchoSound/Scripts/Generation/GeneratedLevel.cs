@@ -27,7 +27,57 @@ namespace EchoSound.Generation
             return -1;
         }
 
-        public bool SameHall(int first, int second) => first != second && HallPartner(first) == second;
+        /// <summary>True when both rooms are parts of one hall, joined directly or through other parts.</summary>
+        public bool SameHall(int first, int second)
+        {
+            if (first == second) return false;
+            var seen = new HashSet<int> { first };
+            var next = new Queue<int>();
+            next.Enqueue(first);
+            while (next.Count > 0)
+            {
+                int room = next.Dequeue();
+                foreach (var (a, b) in Halls)
+                {
+                    int other = a == room ? b : b == room ? a : -1;
+                    if (other < 0 || !seen.Add(other)) continue;
+                    if (other == second) return true;
+                    next.Enqueue(other);
+                }
+            }
+            return false;
+        }
+
+        /// <summary>Where the grid cells sit, for systems that need a room's cell or its neighbours.</summary>
+        public CorridorLayout Layout { get; internal set; }
+
+        /// <summary>Rooms built as open halls instead of prefabs.</summary>
+        public bool[] OpenHalls { get; internal set; }
+
+        /// <summary>Rooms built as narrow hallways: open halls a corridor wide, with a bend where their doors turn.</summary>
+        public bool[] Hallways { get; internal set; }
+
+        // Per room and side: metres along the wall from the grid cell's middle line to the doorway's middle.
+        internal float[,] doorShift;
+
+        /// <summary>Where along the wall the room's doorway on that side is, in metres from its grid line.</summary>
+        public float DoorShift(int room, int side) => doorShift != null ? doorShift[room, side] : 0;
+
+        /// <summary>The middle of the room's doorway on that side, where it crosses the room's outer edge, in world space.</summary>
+        public Vector3 Doorway(int room, int side)
+        {
+            var template = Rooms[room];
+            var frame = template.transform.parent;
+            Vector2Int step = DoorLayout.Steps[side];
+            var axis = new Vector3(step.x, 0, step.y);
+            var across = new Vector3(Mathf.Abs(step.y), 0, Mathf.Abs(step.x));
+            Vector3 root = template.transform.localPosition;
+            Vector3 cell = Layout != null ? Layout.Position(Graph.Nodes[room].Cell) : root;
+            float reach = template.Reach(frame ? frame.TransformDirection(axis) : axis);
+            Vector3 local = across * (Vector3.Dot(cell, across) + DoorShift(room, side)) +
+                            axis * (Vector3.Dot(root, axis) + reach) + Vector3.up * root.y;
+            return frame ? frame.TransformPoint(local) : local;
+        }
 
         public GeneratedLevel(RoomGraph graph, List<RoomTemplate> rooms, List<RoomTemplate> corridors = null,
             List<(int First, int Second)> corridorRooms = null)

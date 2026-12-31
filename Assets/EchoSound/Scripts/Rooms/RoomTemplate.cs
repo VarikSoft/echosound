@@ -22,6 +22,57 @@ namespace EchoSound.Rooms
 
         public Vector3 AnchorPosition => anchor != null ? anchor.position : transform.position;
 
+        [Tooltip("Floor area in local metres (x, z) when it is not the square footprint, as for generated halls " +
+                 "and corridor pieces. Empty means the footprint square around the root.")]
+        public Rect area;
+
+        [Tooltip("Floor pieces in local metres (x, z) when the floor is not one rectangle, as for an L-shaped hall " +
+                 "or a hallway with a bend. Empty means the area alone.")]
+        public Rect[] parts;
+
+        /// <summary>The floor as rectangles in local metres: its pieces, or the area as one.</summary>
+        public Rect[] Parts => parts != null && parts.Length > 0 ? parts : new[] { LocalArea };
+
+        /// <summary>The floor area in local metres (x, z), before the root's scale.</summary>
+        public Rect LocalArea => area.width > 0 && area.height > 0 ? area
+            : new Rect(-footprint * .5f, -footprint * .5f, footprint, footprint);
+
+        /// <summary>The floor area as an axis-aligned box in world space, from floor to roof.</summary>
+        public Bounds WorldArea
+        {
+            get
+            {
+                var rect = LocalArea;
+                var bounds = new Bounds(transform.TransformPoint(new Vector3(rect.xMin, 0, rect.yMin)), Vector3.zero);
+                bounds.Encapsulate(transform.TransformPoint(new Vector3(rect.xMax, 0, rect.yMin)));
+                bounds.Encapsulate(transform.TransformPoint(new Vector3(rect.xMin, 0, rect.yMax)));
+                bounds.Encapsulate(transform.TransformPoint(new Vector3(rect.xMax, roomHeight, rect.yMax)));
+                return bounds;
+            }
+        }
+
+        /// <summary>True when the point is over the floor area, widened by margin metres.</summary>
+        public bool Covers(Vector3 world, float margin = 0)
+        {
+            var local = transform.InverseTransformPoint(world);
+            foreach (var rect in Parts)
+                if (local.x >= rect.xMin - margin && local.x <= rect.xMax + margin &&
+                    local.z >= rect.yMin - margin && local.z <= rect.yMax + margin) return true;
+            return false;
+        }
+
+        /// <summary>World distance from the root to the room's edge along a horizontal direction.</summary>
+        public float Reach(Vector3 direction)
+        {
+            var bounds = WorldArea;
+            direction.y = 0;
+            direction.Normalize();
+            Vector3 p = transform.position;
+            float x = direction.x > .01f ? (bounds.max.x - p.x) / direction.x : direction.x < -.01f ? (bounds.min.x - p.x) / direction.x : float.MaxValue;
+            float z = direction.z > .01f ? (bounds.max.z - p.z) / direction.z : direction.z < -.01f ? (bounds.min.z - p.z) / direction.z : float.MaxValue;
+            return Mathf.Min(x, z);
+        }
+
         /// <summary>The entrance side after turning the room by quarter turns, or -1 for a room without an entrance.</summary>
         public int EntranceSide(int quarterTurns) => hasEntrance ? ((int)entrance + quarterTurns) % 4 : -1;
 
@@ -96,7 +147,8 @@ namespace EchoSound.Rooms
         {
             Gizmos.matrix = transform.localToWorldMatrix;
             Gizmos.color = new Color(0.2f, 0.8f, 1);
-            Gizmos.DrawWireCube(new Vector3(0, roomHeight * 0.5f, 0), new Vector3(footprint, roomHeight, footprint));
+            foreach (var rect in Parts)
+                Gizmos.DrawWireCube(new Vector3(rect.center.x, roomHeight * 0.5f, rect.center.y), new Vector3(rect.width, roomHeight, rect.height));
             Gizmos.matrix = Matrix4x4.identity;
             Gizmos.DrawWireSphere(AnchorPosition + Vector3.up * 0.2f, 0.3f);
         }

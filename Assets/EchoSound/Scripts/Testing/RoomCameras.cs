@@ -16,10 +16,10 @@ namespace EchoSound.Testing
         public const int MaxCameras = 10;
         // Vent cameras are counted apart: each vent opening gets one with this chance, so one in four
         // on average, up to their own limit.
-        public const int MaxVentCameras = 4;
+        public const int MaxVentCameras = 6;
         private const float VentCameraChance = .25f, VentSweep = 9;
         private const float MinShare = .5f, MaxShare = .8f;
-        private const float Sweep = 32, SweepPeriod = 8;
+        private const float Sweep = 30, SweepPeriod = 14;
         private const float BlinkPeriod = 2.6f, BlinkRadius = .8f, BlinkRange = 30;
         private static readonly Color LedColor = new(1, .12f, .08f);
 
@@ -68,9 +68,8 @@ namespace EchoSound.Testing
             foreach (var rig in rigs)
             {
                 if (!rig.pivot) continue;
+                // A plain sine: slowest at the ends, like a motor reversing, and smooth through the middle.
                 float swing = Mathf.Sin(t * Mathf.PI * 2 / SweepPeriod + rig.phase);
-                // Ease at the ends, like a motor reversing.
-                swing = Mathf.Sign(swing) * Mathf.Pow(Mathf.Abs(swing), .7f);
                 rig.pivot.rotation = Quaternion.Euler(rig.pitch, rig.yaw + swing * rig.sweep, 0);
                 if (t < rig.nextBlink) continue;
                 rig.nextBlink = t + BlinkPeriod;
@@ -101,14 +100,64 @@ namespace EchoSound.Testing
         private void PlaceInVents(GeneratedLevel level, int seed)
         {
             var random = new System.Random(seed * 3571 + 29);
-            int placed = 0;
+            int placed = 0, index = 0;
+            // One inside every network, at a junction where there is one, else halfway along the main duct.
+            foreach (var network in Ventilation.Networks)
+            {
+                if (placed >= MaxVentCameras) break;
+                index++;
+                var main = network.lines[0];
+                Vector3 at, along;
+                if (network.junctions.Count > 0)
+                {
+                    at = network.junctions[0];
+                    var branch = network.lines[1];
+                    along = (branch[^2] - branch[^1]).normalized;
+                }
+                else
+                {
+                    int k = main.Count / 2;
+                    at = Vector3.Lerp(main[k - 1], main[k], .5f);
+                    along = (main[k] - main[k - 1]).normalized;
+                }
+                placed++;
+                PlaceInDuct(network.root.transform, at, along, index);
+            }
+            // Now and then one more just inside an opening.
+            var seen = new HashSet<Ventilation.Exit>();
             foreach (var vent in Ventilation.Current)
                 foreach (var exit in new[] { vent.a, vent.b })
                 {
-                    if (random.NextDouble() >= VentCameraChance || placed >= MaxVentCameras) continue;
+                    if (!seen.Add(exit) || random.NextDouble() >= VentCameraChance || placed >= MaxVentCameras) continue;
                     placed++;
                     PlaceInVent(exit, level.Rooms[exit.room]);
                 }
+        }
+
+        // Under the duct's ceiling in the middle of the network, looking along the duct.
+        private void PlaceInDuct(Transform parent, Vector3 at, Vector3 along, int index)
+        {
+            var mount = new GameObject($"Duct camera {rigs.Count + 1:00}").transform;
+            mount.SetParent(parent, true);
+            mount.position = at + Vector3.up * (Ventilation.DuctHeight - .03f);
+            Part(PrimitiveType.Cube, mount, Vector3.zero, new Vector3(.1f, .02f, .1f), Body);
+            var pivot = new GameObject("Head").transform;
+            pivot.SetParent(mount, false);
+            pivot.localPosition = Vector3.down * .07f;
+            Part(PrimitiveType.Cube, pivot, Vector3.zero, new Vector3(.09f, .07f, .15f), Body);
+            var lens = Part(PrimitiveType.Cylinder, pivot, new Vector3(0, 0, .075f), new Vector3(.05f, .01f, .05f), Glass);
+            lens.localRotation = Quaternion.Euler(90, 0, 0);
+            var led = Part(PrimitiveType.Sphere, pivot, new Vector3(.032f, .024f, .078f), Vector3.one * .014f, Light);
+            var front = new GameObject("Front").transform;
+            front.SetParent(pivot, false);
+            front.localPosition = new Vector3(0, 0, .09f);
+            rigs.Add(new Rig
+            {
+                pivot = pivot, led = led, front = front, lookAt = at + along * 3,
+                yaw = Quaternion.LookRotation(along).eulerAngles.y, pitch = 8, sweep = VentSweep,
+                phase = rigs.Count * 1.7f, nextBlink = Time.time + rigs.Count * .37f,
+                room = $"Vent {index}", vent = true
+            });
         }
 
         // Under the duct's ceiling just past the wall, looking down the duct.
@@ -181,6 +230,8 @@ namespace EchoSound.Testing
             float ceiling = Mathf.Min(bounds.max.y, floor + room.roomHeight);
             float top = ceiling - .45f;
             var centre = new Vector3(bounds.center.x, top, bounds.center.z);
+            // An L-shaped room's box has a corner with no floor: look from its gameplay anchor instead.
+            if (!room.Covers(centre)) centre = new Vector3(room.AnchorPosition.x, top, room.AnchorPosition.z);
 
             // The high corner with the most free line of sight to the centre, pulled back from the first wall.
             // Cast at ceiling height, above props, so the camera ends up on a wall rather than on a crate.

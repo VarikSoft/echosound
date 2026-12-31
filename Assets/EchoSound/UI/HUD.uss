@@ -204,3 +204,36 @@
 #objective .manifest, #objective .progress, #objective .loadout, #objective > .row { display: none; }
 #objective { top: 52%; padding: 0; background-color: transparent; }
 #training-guide, #bonus-contract { margin-top: 8px; padding: 8px 11px; border-top-width: 0; background-color: rgba(3, 10, 12, .68); }
+
+/* The screen HUD in the visor's language: pixel type on the view, no glass boxes, keys boxed in mint,
+   notices on tape. Same look as the pause, map and dock screens (Dive.uss). */
+.instruments Label, .instruments Button {
+    -unity-font-definition: url("../Resources/Visor/Tiny5.ttf"); -unity-font-style: normal; letter-spacing: 2px;
+}
+.instruments .glass { background-color: transparent; }
+.instruments .keycap {
+    border-width: 2px; border-color: rgba(80, 235, 196, 0.75); color: rgb(80, 235, 196); background-color: transparent;
+    font-size: 18px; padding: 2px 8px 4px 8px; min-width: 30px;
+}
+.instruments #prompt, .instruments #material { border-left-width: 0; }
+.instruments #prompt #verb, .instruments #prompt #kind { font-size: 22px; }
+.instruments #prompt #verb { color: rgb(226, 236, 236); }
+.instruments .context { font-size: 18px; color: rgba(226, 236, 236, 0.6); }
+.instruments #cargo-notice {
+    background-image: url("../Resources/Visor/total.png"); -unity-background-scale-mode: stretch-to-fill;
+    -unity-background-image-tint-color: rgba(200, 120, 40, 0.94); color: rgb(24, 30, 30);
+    font-size: 26px; padding: 10px 30px 12px 26px; rotate: -1.5deg;
+}
+.instruments #bin-marker { font-size: 18px; border-bottom-width: 0; border-width: 2px; border-color: rgb(240, 150, 50); padding: 2px 8px 4px 8px; width: auto; }
+.instruments #crew-rescue-text, .instruments #crew-aid-text { font-size: 22px; }
+.instruments #crew-rescue .progress, .instruments #crew-aid .progress { height: 8px; margin-top: 10px; background-color: rgba(80, 235, 196, 0.16); }
+.instruments #objective { background-color: transparent; }
+.instruments #bonus-title, .instruments #training-title { font-size: 18px; opacity: 0.8; }
+.instruments #bonus-instruction, .instruments #training-instruction, .instruments #instruction { font-size: 22px; }
+.instruments #bonus-contract, .instruments #training-guide { border-top-width: 0; }
+.instruments .mono, .instruments .condensed, .instruments .context, .instruments .keycap {
+    -unity-font-definition: url("../Resources/Visor/Tiny5.ttf"); -unity-font-style: normal; letter-spacing: 2px;
+}
+.instruments #objective.glass, .instruments .glass#objective { background-color: rgba(0, 0, 0, 0); }
+.instruments #bonus-title { color: rgb(240, 150, 50); }
+.instruments #bonus-contract, .instruments #training-guide { background-color: rgba(0, 0, 0, 0); padding-left: 0; }

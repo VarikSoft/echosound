@@ -46,7 +46,6 @@ namespace EchoSound.Editor
             }
 
             Add("Deck lantern", 2, .3f, new(.087f,-.02f,0), 0, Lantern, false, "Silent well", "Switchback", "Labyrinth");
-            Add("Dive radio", 2, .252f, new(.049f,-.047f,0), 0, Radio, false, "Terrace", "Index");
             Add("Sample rack", 5, .35f, new(.17f,-.036f,0), 0, Samples, false, "Shell cabinet", "Nautilus", "Cold garden");
             Add("Propeller", 8, .52f, new(.217f,-.004f,0), -13, Propeller, false, "Caldera", "Intake gallery");
             Add("Depth gauge", 5, .31f, new(.111f,.008f,0), 0, Gauge, false, "Bell chamber", "Fathoms");

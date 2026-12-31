@@ -137,6 +137,7 @@ namespace EchoSound.Testing
             open = true;
             if (player) player.HoldStill = true;
             LocalHeld = true;
+            EchoSound.Sound.PushToTalkVoice.ScreenUp = true;
             if (avatar) model = TabletProp.Raise(avatar, player ? player.view : null, model);
             current = Mathf.Clamp(current, 0, Mathf.Max(0, feeds.Count - 1));
             Shader.SetGlobalFloat("_EchoWaveVariant", NightVision.Variant);
@@ -157,6 +158,7 @@ namespace EchoSound.Testing
             }
             if (player) player.HoldStill = false;
             LocalHeld = false;
+            EchoSound.Sound.PushToTalkVoice.ScreenUp = false;
             TabletProp.Lower(avatar, model);
             NightVision.Glow(this, false);
         }

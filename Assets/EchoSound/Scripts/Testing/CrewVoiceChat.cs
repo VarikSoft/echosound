@@ -62,6 +62,9 @@ namespace EchoSound.Testing
             public AudioSource source;
             public AudioClip clip;
             public AudioLowPassFilter filter;
+            public AudioHighPassFilter band;
+            public AudioDistortionFilter crunch;
+            public bool radio;
             public float lastFrame;
             public readonly CrewVoiceBuffer buffer = new();
         }
@@ -74,6 +77,7 @@ namespace EchoSound.Testing
         private PushToTalkVoice microphone;
         private float nextOcclusion;
         private int epoch = -1;
+        private uint crackle = 0xA341316C;
 
         internal void Initialize(LanSession link, DiveHub owner, FirstPersonPlayer diver)
         {
@@ -90,15 +94,19 @@ namespace EchoSound.Testing
         private void Send(float[] samples, int sampleRate, int channels)
         {
             if (!session || !session.Connected || hub.InBunker != session.InPractice || !player.enabled) return;
-            session.PublishVoice(VoiceFrameCodec.Encode(samples, channels));
+            session.PublishVoice(VoiceFrameCodec.Encode(samples, channels), CrewRadio.Live(player));
         }
 
-        private void Receive(int seat, string packet)
+        private void Receive(int seat, string packet, bool sentByRadio)
         {
             if (session.IsMuted(seat) || hub.InBunker != session.InPractice ||
                 !VoiceFrameCodec.TryDecode(packet, out var samples)) return;
             var avatar = hub.Replicas.Avatar(seat);
             if (!avatar || !avatar.gameObject.activeInHierarchy) return;
+            // Speech goes through the handset only when both radios are on; otherwise it is plain room speech.
+            player.TryGetComponent<CrewRadio>(out var handset);
+            bool radio = sentByRadio && handset && handset.On;
+            if (!radio && Vector3.Distance(avatar.transform.position, player.transform.position) > 25f) return;
             if (!speakers.TryGetValue(seat, out var speaker))
             {
                 var mouth = new GameObject("Crew voice");
@@ -115,15 +123,36 @@ namespace EchoSound.Testing
                 source.outputAudioMixerGroup = AudioManager.Instance.voiceGroup;
                 speaker = new Speaker { source = source, filter = mouth.AddComponent<AudioLowPassFilter>() };
                 speaker.filter.cutoffFrequency = 22000;
+                speaker.band = mouth.AddComponent<AudioHighPassFilter>();
+                speaker.band.cutoffFrequency = 380;
+                speaker.band.enabled = false;
+                speaker.crunch = mouth.AddComponent<AudioDistortionFilter>();
+                speaker.crunch.distortionLevel = .35f;
+                speaker.crunch.enabled = false;
                 speaker.clip = AudioClip.Create($"Crew voice {seat}", VoiceFrameCodec.SampleRate,
                     1, VoiceFrameCodec.SampleRate, true, speaker.buffer.Read);
                 source.clip = speaker.clip;
                 speakers.Add(seat, speaker);
             }
             if (!speaker.source) return;
+            if (speaker.radio != radio) Route(speaker, radio);
+            if (radio)
+            {
+                CrewRadio.Degrade(samples, ref crackle);
+                handset.Heard();
+            }
             speaker.lastFrame = Time.unscaledTime;
             speaker.buffer.Add(samples);
             if (!speaker.source.isPlaying) speaker.source.Play();
+        }
+
+        private static void Route(Speaker speaker, bool radio)
+        {
+            speaker.radio = radio;
+            speaker.source.spatialBlend = radio ? 0 : 1;
+            speaker.band.enabled = speaker.crunch.enabled = radio;
+            speaker.filter.cutoffFrequency = radio ? 3200 : 22000;
+            speaker.source.volume = 1;
         }
 
         private void MuteChanged(int seat)
@@ -170,6 +199,7 @@ namespace EchoSound.Testing
                     speaker.buffer.Clear();
                     continue;
                 }
+                if (speaker.radio) continue;
                 Vector3 ray = speaker.source.transform.position - ear;
                 bool blocked = false;
                 int count = Physics.RaycastNonAlloc(ear, ray.normalized, barriers, ray.magnitude,

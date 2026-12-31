@@ -138,7 +138,8 @@ namespace EchoSound.UI
             objective = root.Q<Label>("objective");
             decoyCount = root.Q<Label>("decoys");
             tips = root.Q<Label>("tips");
-            if (decoyTip.Length + visionTip.Length + tabletTip.Length > 0) tips.text = "Map  [M]" + decoyTip + visionTip + tabletTip;
+            if (decoyTip.Length + visionTip.Length + tabletTip.Length + radioTip.Length > 0) Tips();
+            Radio();
             crewState = root.Q<Label>("crew-state");
             Slots(false, false, true);
             root.style.display = shown ? DisplayStyle.Flex : DisplayStyle.None;
@@ -176,11 +177,35 @@ namespace EchoSound.UI
             Tips();
         }
 
-        private string tabletTip = "";
+        private string tabletTip = "", radioTip = "";
+        private bool radioOwned, radioOn;
+
+        /// <summary>Crew radio in the item row and the tips; key None hides it.</summary>
+        public void SetRadio(KeyCode key, bool on)
+        {
+            radioOwned = key != KeyCode.None;
+            radioOn = on;
+            radioTip = radioOwned ? "\nRadio " + (on ? "on" : "off") + "  [" + key + "]" : "";
+            Tips();
+            Radio();
+        }
+
+        private void Radio()
+        {
+            if (root == null) return;
+            var icon = root.Q("radio-icon");
+            var label = root.Q<Label>("radio");
+            if (icon == null || label == null) return;
+            var display = radioOwned ? DisplayStyle.Flex : DisplayStyle.None;
+            icon.style.display = label.style.display = display;
+            icon.style.opacity = radioOn ? 1f : .45f;
+            label.text = radioOn ? "radio  on" : "radio  off";
+            label.EnableInClassList("amber", radioOn);
+        }
 
         private void Tips()
         {
-            if (Bind()) tips.text = "Map  [M]" + decoyTip + visionTip + tabletTip;
+            if (Bind()) tips.text = "Map  [M]" + decoyTip + visionTip + tabletTip + radioTip;
         }
 
         public void SetVoice(string state, KeyCode key, bool visible)

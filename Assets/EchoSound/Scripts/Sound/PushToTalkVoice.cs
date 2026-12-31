@@ -48,18 +48,22 @@ namespace EchoSound.Sound
         private float startTime, lastDataTime, nextPulse;
         private bool wasHeld, focused = true;
 
+        /// <summary>A raised screen (the camera tablet) frees the cursor for its buttons; talking stays live.</summary>
+        public static bool ScreenUp { get; set; }
+        private static bool Playing => Cursor.lockState == CursorLockMode.Locked || ScreenUp;
+
         private void Update()
         {
-            bool held = focused && Application.isFocused && Cursor.lockState == CursorLockMode.Locked
+            bool held = focused && Application.isFocused && Playing
                 && Input.GetKey(talkKey) && !Input.GetKey(KeyCode.Escape) && Time.timeScale > 0f;
             if (!held)
             {
-                if (IsRecording && focused && Application.isFocused && Cursor.lockState == CursorLockMode.Locked)
+                if (IsRecording && focused && Application.isFocused && Playing)
                 {
                     try { ReadMicrophone(); }
                     catch (Exception exception) { Fail("Cannot read the end of the phrase. Press V again.", exception); }
                 }
-                bool released = focused && Application.isFocused && Cursor.lockState == CursorLockMode.Locked
+                bool released = focused && Application.isFocused && Playing
                     && !Input.GetKey(talkKey) && !Input.GetKey(KeyCode.Escape) && Time.timeScale > 0f;
                 if (wasHeld || IsRecording) StopCapture(released);
                 wasHeld = false;

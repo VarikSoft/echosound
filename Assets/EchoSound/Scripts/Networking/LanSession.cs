@@ -47,7 +47,8 @@ namespace EchoSound.Networking
         public event Action<LanMessage> WorldReceived;
         public event Action<LanMessage> MechanismsReceived;
         public event Action<LanMessage> EnemyPulseReceived;
-        public event Action<int, string> VoiceReceived;
+        /// <summary>Seat, PCM packet, and whether it came over the crew radio.</summary>
+        public event Action<int, string, bool> VoiceReceived;
         public event Action<int> VoiceMuteChanged;
         public Func<int, Vector3?> CombatPosition { get; set; }
 
@@ -378,7 +379,7 @@ namespace EchoSound.Networking
                         if (peer.voiceTokens >= 1)
                         {
                             peer.voiceTokens--;
-                            RelayVoice(peer.seat, message.text);
+                            RelayVoice(peer.seat, message.text, message.flag);
                         }
                     }
                     break;
@@ -430,7 +431,7 @@ namespace EchoSound.Networking
                 case "enemy-pulse": if (InCombat) EnemyPulseReceived?.Invoke(message); break;
                 case "voice":
                     if (message.seat != LocalSeat && Find(message.seat) != null && !IsMuted(message.seat))
-                        VoiceReceived?.Invoke(message.seat, message.text);
+                        VoiceReceived?.Invoke(message.seat, message.text, message.flag);
                     break;
             }
         }
@@ -578,30 +579,31 @@ namespace EchoSound.Networking
             VoiceMuteChanged?.Invoke(seat);
         }
 
-        public void PublishVoice(string packet)
+        /// <summary>A radio frame reaches every diver at any range; plain speech only those within 25 m.</summary>
+        public void PublishVoice(string packet, bool radio = false)
         {
             if (!Connected || packet == null || packet.Length != VoiceFrameCodec.EncodedLength) return;
-            if (IsHost) RelayVoice(LocalSeat, packet);
-            else Send(server, new LanMessage { type = "voice", epoch = Epoch, text = packet });
+            if (IsHost) RelayVoice(LocalSeat, packet, radio);
+            else Send(server, new LanMessage { type = "voice", epoch = Epoch, text = packet, flag = radio });
         }
 
-        private void RelayVoice(int seat, string packet)
+        private void RelayVoice(int seat, string packet, bool radio)
         {
             var sender = Find(seat);
             if (sender == null || !sender.positioned || (InPractice && !sender.arrived) ||
                 !VoiceFrameCodec.TryDecode(packet, out _)) return;
-            var message = new LanMessage { type = "voice", epoch = Epoch, seat = seat, text = packet };
+            var message = new LanMessage { type = "voice", epoch = Epoch, seat = seat, text = packet, flag = radio };
             foreach (var peer in peers)
             {
                 var receiver = Find(peer.seat);
                 if (receiver == null || receiver.seat == seat || !receiver.positioned ||
-                    (InPractice && !receiver.arrived) || Vector3.Distance(receiver.position, sender.position) > 25f) continue;
+                    (InPractice && !receiver.arrived) || !radio && Vector3.Distance(receiver.position, sender.position) > 25f) continue;
                 Send(peer.transport, message);
             }
             var local = Find(LocalSeat);
             if (seat != LocalSeat && local != null && local.positioned && !IsMuted(seat) &&
-                Vector3.Distance(local.position, sender.position) <= 25f)
-                VoiceReceived?.Invoke(seat, packet);
+                (radio || Vector3.Distance(local.position, sender.position) <= 25f))
+                VoiceReceived?.Invoke(seat, packet, radio);
         }
 
         private void RelayPulse(int seat, LanMessage message)

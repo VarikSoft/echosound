@@ -48,6 +48,8 @@
       <ui:VisualElement name="slot-pack" class="icon" style="width: 44px; height: 44px; background-image: url('Icons/backpack.png');" />
       <ui:VisualElement name="decoy-icon" class="icon" style="width: 36px; height: 36px; margin-left: 46px; background-image: url('Icons/radar-sweep.png'); -unity-background-image-tint-color: rgba(80, 235, 196, 0.8);" />
       <ui:Label name="decoys" text="decoys  3" class="echo" style="font-size: 26px; letter-spacing: 1px; margin-left: 8px; opacity: 0.85;" />
+      <ui:VisualElement name="radio-icon" class="icon" style="display: none; width: 36px; height: 36px; margin-left: 46px; background-image: url('Icons/sound-waves.png'); -unity-background-image-tint-color: rgba(80, 235, 196, 0.8);" />
+      <ui:Label name="radio" text="radio  off" class="echo" style="display: none; font-size: 26px; letter-spacing: 1px; margin-left: 8px; opacity: 0.85;" />
     </ui:VisualElement>
   </ui:VisualElement>
 </ui:UXML>

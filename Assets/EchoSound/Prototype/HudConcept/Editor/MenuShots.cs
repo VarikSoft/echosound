@@ -134,6 +134,13 @@ namespace EchoSound.Prototype
             if (aid != null) { aid.style.position = Position.Absolute; aid.style.top = 760; }
             On("objective"); On("instruction", "Find salvage and carry it to the bin");
             On("bonus-contract"); On("bonus-instruction", "Recover the core from room 14");
+            // The bought radio, switched on, in the visor's item row.
+            var stats = Object.FindAnyObjectByType<EchoSound.UI.PlayerStatsHUD>();
+            if (stats && stats.Visor)
+            {
+                stats.Visor.Show(true);
+                stats.Visor.SetRadio(KeyCode.K, true);
+            }
         }
 
         private static void Save(EchoSound.UI.PlayerStatsHUD stats, string name)

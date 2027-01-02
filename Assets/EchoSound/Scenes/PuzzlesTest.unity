@@ -801,78 +801,6 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 7429069903530631816, guid: 6c646a438cc685d4dbcf51deacc454c2, type: 3}
   m_PrefabInstance: {fileID: 407428101}
   m_PrefabAsset: {fileID: 0}
---- !u!1001 &461620680
-PrefabInstance:
-  m_ObjectHideFlags: 0
-  serializedVersion: 2
-  m_Modification:
-    serializedVersion: 3
-    m_TransformParent: {fileID: 0}
-    m_Modifications:
-    - target: {fileID: 747272406870709205, guid: 7f29d9cbfee1378439aa3a217dd74d82, type: 3}
-      propertyPath: m_Name
-      value: AICompanion
-      objectReference: {fileID: 0}
-    - target: {fileID: 1344909117692337937, guid: 7f29d9cbfee1378439aa3a217dd74d82, type: 3}
-      propertyPath: m_LocalPosition.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 1344909117692337937, guid: 7f29d9cbfee1378439aa3a217dd74d82, type: 3}
-      propertyPath: m_LocalPosition.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 1344909117692337937, guid: 7f29d9cbfee1378439aa3a217dd74d82, type: 3}
-      propertyPath: m_LocalPosition.z
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 1344909117692337937, guid: 7f29d9cbfee1378439aa3a217dd74d82, type: 3}
-      propertyPath: m_LocalRotation.w
-      value: 1
-      objectReference: {fileID: 0}
-    - target: {fileID: 1344909117692337937, guid: 7f29d9cbfee1378439aa3a217dd74d82, type: 3}
-      propertyPath: m_LocalRotation.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 1344909117692337937, guid: 7f29d9cbfee1378439aa3a217dd74d82, type: 3}
-      propertyPath: m_LocalRotation.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 1344909117692337937, guid: 7f29d9cbfee1378439aa3a217dd74d82, type: 3}
-      propertyPath: m_LocalRotation.z
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 1344909117692337937, guid: 7f29d9cbfee1378439aa3a217dd74d82, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 1344909117692337937, guid: 7f29d9cbfee1378439aa3a217dd74d82, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 1344909117692337937, guid: 7f29d9cbfee1378439aa3a217dd74d82, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.z
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 1613068729091085436, guid: 7f29d9cbfee1378439aa3a217dd74d82, type: 3}
-      propertyPath: curator
-      value: 
-      objectReference: {fileID: 547102009}
-    m_RemovedComponents: []
-    m_RemovedGameObjects: []
-    m_AddedGameObjects: []
-    m_AddedComponents: []
-  m_SourcePrefab: {fileID: 100100000, guid: 7f29d9cbfee1378439aa3a217dd74d82, type: 3}
---- !u!114 &461620681 stripped
-MonoBehaviour:
-  m_CorrespondingSourceObject: {fileID: 9120291695248071011, guid: 7f29d9cbfee1378439aa3a217dd74d82, type: 3}
-  m_PrefabInstance: {fileID: 461620680}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 16ab509439f34161b1e63e91c580f3b6, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: EchoSound.Companion::EchoSound.Companion.CompanionBrain
 --- !u!1001 &547102007
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -950,11 +878,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c37286882f8ad8540b59bc80c4cc7002, type: 3}
   m_Name: 
   m_EditorClassIdentifier: EchoSound.Player::EchoSound.FirstPersonPlayer
---- !u!4 &547102009 stripped
-Transform:
-  m_CorrespondingSourceObject: {fileID: 7164471943854130890, guid: df99b9ca13810ae4fa536e2aaa63d003, type: 3}
-  m_PrefabInstance: {fileID: 547102007}
-  m_PrefabAsset: {fileID: 0}
 --- !u!20 &547102010 stripped
 Camera:
   m_CorrespondingSourceObject: {fileID: 8004322684627568444, guid: df99b9ca13810ae4fa536e2aaa63d003, type: 3}
@@ -1788,12 +1711,29 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: EchoSound.Generation::EchoSound.Generation.LevelGenerator
   catalog: {fileID: 11400000, guid: ccf917125fe551d49a8b08ef63a9e1fb, type: 2}
+  spawnRoom: {fileID: 0}
   corridorPrefab: {fileID: 5111517761774540115, guid: 4d100277d68612344bb81e882d7104cd, type: 3}
   corridorModulesPerConnection: 2
   longCorridorFraction: 0.15
+  corridorAmbushPrefab: {fileID: 0}
+  corridorAmbushCount: 0
   seed: 2034
   roomCount: 32
   loopChance: 0.35
+  holeChance: 0.12
+  hallChance: 0.3
+  widenChance: 0.45
+  openHallChance: 0.75
+  hallwayChance: 0.45
+  lShapeChance: 0.4
+  joinHallChance: 0.7
+  securityRoomChance: 1
+  monsterPrefab: {fileID: 0}
+  bunkerSector: 0
+  monsterCount: 2
+  mimicPrefab: {fileID: 0}
+  minMonsterRoomIndex: 2
+  fixedRooms: []
   generatedRoot: {fileID: 1223196484}
 --- !u!4 &968119157
 Transform:
@@ -2849,97 +2789,6 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 6042287465475598531, guid: 316c1e74c04e593488e798429c1682d9, type: 3}
   m_PrefabInstance: {fileID: 1852916258}
   m_PrefabAsset: {fileID: 0}
---- !u!1 &1873210723
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 1873210727}
-  - component: {fileID: 1873210726}
-  - component: {fileID: 1873210725}
-  - component: {fileID: 1873210724}
-  m_Layer: 0
-  m_Name: Companion Test Controls - V talk, LMB use
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!114 &1873210724
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1873210723}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 01c164443ee045ce9b08f406d8f2c618, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: EchoSound.Companion::EchoSound.Companion.CuratorChat
-  companion: {fileID: 461620681}
-  voice: {fileID: 1873210725}
-  allowTyping: 1
-  visibleLines: 8
---- !u!114 &1873210725
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1873210723}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: c3aaae3fae7fb44d1a82d2fc0ff65ff2, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: EchoSound.Companion::EchoSound.Companion.CuratorVoice
-  companion: {fileID: 461620681}
-  microphone: {fileID: 547102012}
-  whisper:
-    url: http://127.0.0.1:8178/inference
-    languages:
-    - polish
-    - english
-    - russian
-    timeoutSeconds: 30
-  minSpeechSeconds: 0.2
-  maxPhraseSeconds: 20
---- !u!114 &1873210726
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1873210723}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 98de9edd38524967a9adaf7b576a0cfb, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: EchoSound.Testing::EchoSound.Testing.CompanionPlayground
-  generator: {fileID: 968119156}
-  player: {fileID: 547102008}
-  companion: {fileID: 461620681}
-  doorMaterial: {fileID: 2100000, guid: 14481de9304538e40856db5b2c26641c, type: 2}
-  closedDoorChance: 0.6
-  agentRadius: 0.3
---- !u!4 &1873210727
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1873210723}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 0}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1920099243
 GameObject:
   m_ObjectHideFlags: 0
@@ -2972,6 +2821,8 @@ MonoBehaviour:
   generator: {fileID: 968119156}
   player: {fileID: 547102008}
   fallDepth: 24
+  doorwayBudget: 0
+  doorwayTraps: []
 --- !u!4 &1920099245
 Transform:
   m_ObjectHideFlags: 0
@@ -3305,5 +3156,3 @@ SceneRoots:
   - {fileID: 968119157}
   - {fileID: 547102007}
   - {fileID: 1920099245}
-  - {fileID: 461620680}
-  - {fileID: 1873210727}

@@ -10,7 +10,7 @@ namespace EchoSound.Interaction
     [DisallowMultipleComponent]
     public sealed class Interactor : MonoBehaviour
     {
-        [Tooltip("Who is acting, for logs and messages, for example Player or Companion.")]
+        [Tooltip("Who is acting, for logs and messages, for example Player or a crewmate.")]
         public string displayName = "";
 
         private static readonly List<Interactor> active = new List<Interactor>();

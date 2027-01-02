@@ -53,7 +53,6 @@ namespace EchoSound.Editor
                 PrefabUtility.SaveAsPrefabAsset(root,Prefab);
                 Install("Assets/EchoSound/Prefabs/Player/FirstPersonPlayer.prefab", clips);
                 Install("Assets/EchoSound/Prefabs/Characters/Player.prefab", clips);
-                Install("Assets/EchoSound/Prefabs/Companion/AICompanion.prefab", clips);
                 BuildShowcase(clips);
                 AssetDatabase.SaveAssets();
                 Debug.Log("Explorer: meshes, rig, 6 clips, controllers, player integration and showcase created.");
@@ -324,16 +323,6 @@ namespace EchoSound.Editor
                         UnityEngine.Object.DestroyImmediate(root.GetComponent<FirstPersonBodyHider>());
                         UnityEngine.Object.DestroyImmediate(root.transform.Find("Worker").gameObject);
                     }
-                }
-                else
-                {
-                    // Preserve the AI's capsule collider and navigation dimensions.
-                    var body = root.transform.Find("Body");
-                    UnityEngine.Object.DestroyImmediate(body.GetComponent<MeshRenderer>());
-                    UnityEngine.Object.DestroyImmediate(body.GetComponent<MeshFilter>());
-                    UnityEngine.Object.DestroyImmediate(root.transform.Find("Visor").gameObject);
-                    avatar.crewColor = CompanionSceneSetup.CompanionColour;
-                    PrefabUtility.RecordPrefabInstancePropertyModifications(avatar);
                 }
                 PrefabUtility.SaveAsPrefabAsset(root, path);
             }

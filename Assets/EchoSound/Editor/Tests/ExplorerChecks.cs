@@ -80,10 +80,6 @@ namespace EchoSound.Editor.Tests
                     path + " needs one avatar bound to its own camera.");
                 Require(!player.GetComponent<FirstPersonBodyHider>(), path + " must keep the body visible.");
             }
-            var mate = AssetDatabase.LoadAssetAtPath<GameObject>(root + "Companion/AICompanion.prefab");
-            var other = mate.GetComponentInChildren<ExplorerAvatar>();
-            Require(other && !other.ownerCamera && other.crewColor != avatar.crewColor && mate.GetComponentInChildren<CapsuleCollider>(),
-                "The companion needs a complete, distinct suit and its original collision capsule.");
 
             var idle = AssetDatabase.LoadAssetAtPath<AnimationClip>("Assets/EchoSound/Art/Explorer/Animations/Idle.anim");
             var bones = avatar.suitRenderer.bones;

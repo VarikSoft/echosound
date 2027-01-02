@@ -21,13 +21,13 @@ Smaller files:
 | Rooms/RoomMarker.cs | Labelled points for future secrets, puzzles and monsters; no gameplay logic |
 | Sound/SoundEvent.cs | A sound event: position, radius, loudness, type, source |
 | Sound/SoundType.cs | Sound categories: footsteps, jumps, landings, terminal/camera, voice, noise |
-| Sound/ISoundListener.cs | Interface for anything that hears sound (enemies, the companion) |
+| Sound/ISoundListener.cs | Interface for anything that hears sound (enemies) |
 | Sound/SoundEmitter.cs | General component on objects such as doors, buttons and lures |
 | Sound/PlayerSoundEmitter.cs | Tracks the player's footsteps, jumps and landings |
 | Sound/PushToTalkVoice.cs | Local microphone while V is held, its indicator and sound events from speech |
 | Sound/VoiceActivity.cs | PCM loudness and the silence threshold |
 | Sound/AcousticField.cs | Sound propagation paths around walls and through openings |
-| Sound/SoundListenerComponent.cs | Base listener component for monsters and the companion |
+| Sound/SoundListenerComponent.cs | Base listener component for monsters |
 | Sound/SoundDebugVisualizer.cs | Draws sound waves in the Scene view with Gizmos |
 | VFX/EcholocationConfig.cs | Wave speed, decay, grid and the colour palette per sound type |
 | VFX/EcholocationEffect.cs | Full-screen post effect on the player or terminal camera, reconstructed from depth |
@@ -36,12 +36,11 @@ Other folders:
 
 | Folder | Contents |
 |---|---|
-| Interaction | Objects the player and the companion use through `Interactor`, such as `Door` |
+| Interaction | Objects divers use through `Interactor`, such as `Door` |
 | Puzzles | Signals between puzzle parts: buttons, levers, pressure plates, lasers and door locks |
 | Combat | Monsters (Stalker, Mimic), health, stamina and decoys |
-| Companion | The voice companion: speech recognition, the local language model, the scene it sees and its actions |
 | Characters | Character animation driven by movement |
 | UI | Main and pause menus, settings, HUD and the level map |
-| Testing | Test scene setups: generation, companion, Monster Lab, room secrets and others |
+| Testing | Test scene setups: generation, Monster Lab, room secrets and others |
 
 Room objects and inner walkways are set up in **prefabs**, not in these scripts. New variants are added to **DefaultRooms.asset**. The echolocation shaders are in `../Shaders`. Editor setup and checks are separate, in `../Editor`.

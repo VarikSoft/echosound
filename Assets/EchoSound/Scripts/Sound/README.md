@@ -98,8 +98,6 @@ that heard a voice pulse can replay up to two seconds of the matching released p
 `MimicVoiceMemory` keeps one phrase (up to five seconds) in memory for up to 12 seconds.
 The mimic uses spatial voice playback and suit-coloured echoes. Without a usable recording
 it uses the clips in `Audio/Mimic` (Russian on a Russian system, English otherwise).
-This is the local voice prototype, not multiplayer chat. In the companion test scene,
-`CuratorVoice` sends each finished phrase to the `whisper-server` on this computer.
 
 The bottom-left indicator shows connection/listening/speaking state and the input level.
 No-device/access errors are shown there; check Windows microphone permissions and input

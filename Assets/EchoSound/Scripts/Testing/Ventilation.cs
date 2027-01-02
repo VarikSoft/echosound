@@ -260,7 +260,8 @@ namespace EchoSound.Testing
             for (int i = 0; i < level.Rooms.Count; i++)
             {
                 var room = level.Rooms[i];
-                if (!room) continue;
+                // No vent into the security office: its locked door must be the only way in.
+                if (!room || i == level.SecurityRoom) continue;
                 foreach (string name in SideNames)
                 {
                     var group = room.transform.Find(name);

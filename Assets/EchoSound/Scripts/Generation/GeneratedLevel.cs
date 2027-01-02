@@ -51,6 +51,9 @@ namespace EchoSound.Generation
         /// <summary>Where the grid cells sit, for systems that need a room's cell or its neighbours.</summary>
         public CorridorLayout Layout { get; internal set; }
 
+        /// <summary>The security office's index in Rooms, or -1 when the floor has none.</summary>
+        public int SecurityRoom { get; internal set; } = -1;
+
         /// <summary>Rooms built as open halls instead of prefabs.</summary>
         public bool[] OpenHalls { get; internal set; }
 

@@ -192,7 +192,8 @@ namespace EchoSound.Testing
         private static List<int> Pick(GeneratedLevel level, int seed)
         {
             var rooms = new List<int>();
-            for (int i = 0; i < level.Rooms.Count; i++) if (level.Rooms[i]) rooms.Add(i);
+            // The security office watches the others; no camera of its own.
+            for (int i = 0; i < level.Rooms.Count; i++) if (level.Rooms[i] && i != level.SecurityRoom) rooms.Add(i);
             var random = new System.Random(seed * 7919 + 17);
             float share = MinShare + (float)random.NextDouble() * (MaxShare - MinShare);
             int count = Mathf.Clamp(Mathf.RoundToInt(rooms.Count * share), Mathf.Min(1, rooms.Count), MaxCameras);

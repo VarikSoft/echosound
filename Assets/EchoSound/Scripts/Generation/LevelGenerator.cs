@@ -51,7 +51,19 @@ namespace EchoSound.Generation
         [Range(0, 1)] public float joinHallChance = .7f;
 
         /// <summary>What a room on the floor is built as.</summary>
-        public enum Kind { Prefab, Hall, Hallway }
+        public enum Kind { Prefab, Hall, Hallway, Security }
+
+        [Tooltip("Chance that a floor has a security office: a small dead-end room with camera monitors and a door that locks.")]
+        [Range(0, 1)] public float securityRoomChance = 1;
+        /// <summary>Security office floor size: along its door wall, and from that wall to the back.</summary>
+        public const float SecurityWidth = 6.75f, SecurityDepth = 5.25f;
+        public const string SecurityName = "Security Office";
+        /// <summary>
+        /// Fits a built security office with its desk, monitors and locking door: room, door side, doorway offset
+        /// along that wall from the room's middle, materials. Set by the game code, which owns the monitors.
+        /// Called before the floor's navigation is baked, so the fittings and the door count.
+        /// </summary>
+        public static Action<RoomTemplate, int, float, HallBuilder.Materials> FitSecurityRoom;
 
         [Header("Monster Spawning")]
         [Tooltip("Monster prefab to spawn in rooms away from the player spawn (e.g. StalkerMonster).")]
@@ -78,6 +90,7 @@ namespace EchoSound.Generation
         public event Action<GeneratedLevel> Generated;
         private readonly LevelNavigation navigation = new LevelNavigation();
         private HallBuilder.Materials linkMaterials;
+        private int securityRoom = -1;
         private float bakedRadius;
 
         public void Generate(int newSeed)
@@ -107,6 +120,7 @@ namespace EchoSound.Generation
             generatedRoot.SetParent(transform, false);
 
             var placedRooms = new List<RoomTemplate>();
+            securityRoom = -1;
             var joins = new List<(int First, int Second)>();
             RoomPlan plan = PlanRooms(graph, kinds, newSeed, joins);
             var materials = HallBuilder.Materials.From(corridorPrefab);
@@ -123,8 +137,18 @@ namespace EchoSound.Generation
                         if (((graph.Nodes[index].Doors & ~plan.joined[index]) & DoorLayout.Bit(side)) != 0)
                             doors.Add((side, plan.shift[index, side]));
                     string[] list = kinds[index] == Kind.Hallway ? HallBuilder.HallwayNames : HallBuilder.HallNames;
+                    string name = list[names.Next(list.Length)];
+                    if (kinds[index] == Kind.Security) name = SecurityName;
                     room = HallBuilder.Build(generatedRoot, Layout.Position(cell), plan.parts[index], doors,
-                        plan.joined[index], materials, list[names.Next(list.Length)]);
+                        plan.joined[index], materials, name);
+                    if (kinds[index] == Kind.Security && doors.Count == 1)
+                    {
+                        securityRoom = index;
+                        var box = plan.parts[index][0];
+                        int side = doors[0].side;
+                        float middle = side == 0 || side == 2 ? box.center.x : box.center.y;
+                        FitSecurityRoom?.Invoke(room, side, doors[0].offset - middle, materials);
+                    }
                 }
                 else
                 {
@@ -141,7 +165,8 @@ namespace EchoSound.Generation
             List<RoomTemplate> corridors = PlaceCorridors(graph, newSeed, placedRooms, corridorRooms, plan.shift);
             Current = new GeneratedLevel(graph, placedRooms, corridors, corridorRooms)
             {
-                Layout = Layout, OpenHalls = open, Hallways = Array.ConvertAll(kinds, k => k == Kind.Hallway), doorShift = plan.shift
+                Layout = Layout, OpenHalls = open, Hallways = Array.ConvertAll(kinds, k => k == Kind.Hallway), doorShift = plan.shift,
+                SecurityRoom = securityRoom
             };
             Current.Halls.AddRange(joins);
             MergeHalls(graph, placedRooms, newSeed);
@@ -283,6 +308,11 @@ namespace EchoSound.Generation
                 int stalkers = 0;
                 for (int i = 0; i < rooms.Count; i++)
                 {
+                    // Never inside the security office: next door instead.
+                    if (rooms[i] == securityRoom)
+                        for (int side = 0; side < 4; side++)
+                            if ((graph.Nodes[securityRoom].Doors & DoorLayout.Bit(side)) != 0)
+                                rooms[i] = graph.Index[graph.Nodes[securityRoom].Cell + DoorLayout.Steps[side]];
                     var room = placedRooms[rooms[i]];
                     if (mimicPrefab && i == (prefab ? 1 : 0)) PlaceEnemy(mimicPrefab, room, "Mimic");
                     else if (prefab) PlaceEnemy(prefab, room, $"Stalker_{++stalkers:00}");
@@ -291,7 +321,7 @@ namespace EchoSound.Generation
             }
 
             var candidates = new List<int>();
-            for (int i = Mathf.Max(1, minMonsterRoomIndex); i < placedRooms.Count; i++) candidates.Add(i);
+            for (int i = Mathf.Max(1, minMonsterRoomIndex); i < placedRooms.Count; i++) if (i != securityRoom) candidates.Add(i);
             var rng = new System.Random(layoutSeed ^ 0x5F3759DF);
             for (int i = candidates.Count - 1; i > 0; i--)
             {
@@ -422,6 +452,20 @@ namespace EchoSound.Generation
                 int doors = 0;
                 for (int side = 0; side < 4; side++) if ((graph.Nodes[i].Doors & DoorLayout.Bit(side)) != 0) doors++;
                 kinds[i] = doors >= 2 && shapes.NextDouble() < hallwayChance ? Kind.Hallway : Kind.Hall;
+            }
+            // One dead end, at least two doors from the lift, becomes the security office.
+            var offices = new System.Random(unchecked(layoutSeed * 6151 + 29));
+            if (offices.NextDouble() < securityRoomChance)
+            {
+                var distances = graph.Distances();
+                var ends = new List<int>();
+                for (int i = 1; i < kinds.Length; i++)
+                {
+                    int doors = 0;
+                    for (int side = 0; side < 4; side++) if ((graph.Nodes[i].Doors & DoorLayout.Bit(side)) != 0) doors++;
+                    if (doors == 1 && distances[i] >= 2) ends.Add(i);
+                }
+                if (ends.Count > 0) kinds[ends[offices.Next(ends.Count)]] = Kind.Security;
             }
             return kinds;
         }
@@ -636,6 +680,18 @@ namespace EchoSound.Generation
             {
                 if (kinds[i] == Kind.Prefab) continue;
                 var node = graph.Nodes[i];
+                if (kinds[i] == Kind.Security)
+                {
+                    // A small room round the cell's middle, its doorway in the middle of its door wall.
+                    // Links reach it across the rest of the cell.
+                    for (int side = 0; side < 4; side++)
+                    {
+                        if (!Has(i, side)) continue;
+                        float o = plan.shift[i, side], w = SecurityWidth * .5f, d = SecurityDepth * .5f;
+                        plan.parts[i] = new[] { side == 0 || side == 2 ? new Rect(o - w, -d, w * 2, d * 2) : new Rect(-d, o - w, d * 2, w * 2) };
+                    }
+                    continue;
+                }
                 if (kinds[i] == Kind.Hall)
                 {
                     var e = extents[i];

@@ -17,7 +17,8 @@ namespace EchoSound.Testing
     /// camera, S stands up. The lock panel by the door shuts and locks it while its cell lasts, about three
     /// minutes in all; the glowing strip over the door shows what is left. When the cell is flat the door
     /// opens and will not lock again. Screens and strip glow by themselves, drawn over the view like the
-    /// tablet's window, so they show in the dark.
+    /// tablet's window, so they show in the dark. In a crew the host runs the lock and the cell: a guest's
+    /// press on the panel goes to the host, and the door, lock and charge come back in its mechanism state.
     /// </summary>
     public sealed class SecurityRoom : MonoBehaviour
     {
@@ -55,6 +56,8 @@ namespace EchoSound.Testing
         public float Charge { get; private set; }
         public float Capacity => capacity;
         public bool Locked { get; private set; }
+        /// <summary>On a crew guest: lock and charge follow the host.</summary>
+        public bool IsReplica { get; set; }
         public bool Drained => Charge <= 0;
         public bool IsSeated => seated;
         public Door Door => door;
@@ -179,7 +182,10 @@ namespace EchoSound.Testing
 
         private void Start()
         {
-            capacity = Mathf.Max(30, averageCharge + Random.Range(-spread, spread));
+            // From where the office stands, so every diver in a crew gets the same cell.
+            Vector3 at = transform.position;
+            var random = new System.Random(Mathf.RoundToInt(at.x * 7) * 73856093 ^ Mathf.RoundToInt(at.z * 7) * 19349663);
+            capacity = Mathf.Max(30, averageCharge + (float)(random.NextDouble() * 2 - 1) * spread);
             Charge = capacity;
             lens = new GameObject("Security lens").AddComponent<Camera>();
             lens.transform.SetParent(transform, false);
@@ -217,7 +223,8 @@ namespace EchoSound.Testing
             if (Locked)
             {
                 Charge = Mathf.Max(0, Charge - Time.deltaTime);
-                if (Charge <= 0) Unlock();
+                // A guest runs the clock down between the host's updates but leaves the unlocking to it.
+                if (Charge <= 0 && !IsReplica) Unlock();
             }
             if (seated)
             {
@@ -245,10 +252,11 @@ namespace EchoSound.Testing
                 bool shown = Place(screen.window, screen.face, screen.width, screen.height, 1.4f);
                 anyShown |= shown;
                 if (!shown) continue;
-                screen.caption.text = screen.feed < 0 ? "NO SIGNAL" : i == 0
+                bool down = screen.feed >= 0 && rigs[screen.feed].broken;
+                screen.caption.text = screen.feed < 0 ? "NO SIGNAL" : down ? $"CAM {screen.feed + 1:00}  DOWN" : i == 0
                     ? $"CAM {screen.feed + 1:00}  ·  {rigs[screen.feed].room}" : $"CAM {screen.feed + 1:00}";
                 screen.caption.style.fontSize = Mathf.Max(8, screen.window.resolvedStyle.height * (i == 0 ? .075f : .13f));
-                screen.picture.style.display = screen.feed < 0 ? DisplayStyle.None : DisplayStyle.Flex;
+                screen.picture.style.display = screen.feed < 0 || down ? DisplayStyle.None : DisplayStyle.Flex;
             }
             // The big monitor every frame, one small one in turn: cheap, and the small ones still move.
             if (anyShown && rigs.Count > 0)
@@ -276,12 +284,13 @@ namespace EchoSound.Testing
             }
             help.style.display = seated ? DisplayStyle.Flex : DisplayStyle.None;
             if (seated)
-                energyText.text = Drained ? "DOOR CELL FLAT" : $"DOOR {(Locked ? "LOCKED" : "OPEN")}  ·  CELL {Mathf.CeilToInt(share * 100)}%  {Clock(Charge)}";
+                energyText.text = (Drained ? "DOOR CELL FLAT" : $"DOOR {(Locked ? "LOCKED" : "OPEN")}  ·  CELL {Mathf.CeilToInt(share * 100)}%  {Clock(Charge)}") +
+                    $"      SPEAKERS {RoomCameras.Pings}/{RoomCameras.MaxCharge}";
         }
 
         private void Render(Screen screen, IReadOnlyList<RoomCameras.Rig> rigs)
         {
-            if (screen.feed < 0 || screen.feed >= rigs.Count || !rigs[screen.feed].front) return;
+            if (screen.feed < 0 || screen.feed >= rigs.Count || !rigs[screen.feed].front || rigs[screen.feed].broken) return;
             var front = rigs[screen.feed].front;
             lens.transform.SetPositionAndRotation(front.position, front.rotation);
             lens.aspect = 16 / 9f;
@@ -310,12 +319,20 @@ namespace EchoSound.Testing
         /// <summary>The lock panel: shuts and locks the door, or unlocks and opens it.</summary>
         public void Toggle()
         {
+            if (IsReplica) return;
             if (Locked) { Unlock(); return; }
             if (Drained || !door) return;
             if (!door.SetOpen(false)) return;
             door.IsLocked = true;
             Locked = true;
             SoundBus.Emit(door.transform.position, 8, .6f, SoundType.Interaction, gameObject);
+        }
+
+        /// <summary>The host's lock and charge, on a crew guest.</summary>
+        public void ApplyReplica(bool locked, float charge)
+        {
+            Locked = locked;
+            Charge = Mathf.Clamp(charge, 0, capacity > 0 ? capacity : charge);
         }
 
         private void Unlock()
@@ -358,9 +375,9 @@ namespace EchoSound.Testing
         private void Ping()
         {
             var rigs = RoomCameras.Current;
-            if (rigs.Count == 0 || Time.time < nextPing || !rigs[current].front) return;
+            if (rigs.Count == 0 || Time.time < nextPing) return;
+            if (!RoomCameras.TryPing(rigs[current], 20, .5f, CameraTablet.PingTag)) return;
             nextPing = Time.time + 5;
-            SoundBus.Emit(rigs[current].front.position, 20, .5f, SoundType.CameraPing, rigs[current].front.gameObject, CameraTablet.PingTag);
         }
 
         // ---- Overlay ----

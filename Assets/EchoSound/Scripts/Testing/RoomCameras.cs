@@ -1,5 +1,7 @@
 using System.Collections.Generic;
+using EchoSound.Combat;
 using EchoSound.Generation;
+using EchoSound.Sound;
 using EchoSound.Rooms;
 using EchoSound.VFX;
 using UnityEngine;
@@ -10,6 +12,9 @@ namespace EchoSound.Testing
     /// Security cameras that are part of every generated level, owned tablet or not. One per room,
     /// high in its most open corner, sweeping slowly left and right. A tiny red light on each blinks
     /// a weak visual blip of about a metre; nothing hears it. The camera tablet looks through them.
+    /// Their speakers run on one recharging cell: each ping takes a charge. A ping draws monsters to the
+    /// camera, and a monster that comes right under a camera it was drawn to smashes it for the rest of
+    /// the dive.
     /// </summary>
     public sealed class RoomCameras : MonoBehaviour
     {
@@ -29,7 +34,80 @@ namespace EchoSound.Testing
             public Vector3 lookAt;
             public float yaw, pitch, phase, nextBlink, sweep = Sweep;
             public string room;
-            public bool vent;
+            public bool vent, broken;
+            /// <summary>When its speaker last pinged; monsters drawn by it may smash it.</summary>
+            public float lured = -100;
+        }
+
+        /// <summary>Pings the speaker cell holds when full, and seconds to win one back.</summary>
+        public const int MaxCharge = 4;
+        public const float RechargeSeconds = 20;
+        private const float LureSeconds = 25, SmashReach = 2.6f;
+
+        /// <summary>Pings left in the speaker cell, fractional while it recharges.</summary>
+        public static float Charge { get; private set; } = MaxCharge;
+        public static int Pings => Mathf.FloorToInt(Charge);
+        /// <summary>Seconds until the next whole ping, 0 when the cell is full.</summary>
+        public static float NextCharge => Charge >= MaxCharge ? 0 : (1 - (Charge - Mathf.Floor(Charge))) * RechargeSeconds;
+
+        public static Rig Find(Transform part)
+        {
+            foreach (var rig in Current)
+                if (part && (rig.front == part || rig.pivot == part)) return rig;
+            return null;
+        }
+
+        /// <summary>A click from this camera's speaker, if it works and the cell has a charge.</summary>
+        public static bool TryPing(Rig rig, float radius, float loudness, object tag)
+        {
+            if (rig == null || rig.broken || !rig.front || Charge < 1) return false;
+            Charge -= 1;
+            rig.lured = Time.time;
+            SoundBus.Emit(rig.front.position, radius, loudness, SoundType.CameraPing, rig.front.gameObject, tag);
+            return true;
+        }
+
+        private float nextSmashCheck;
+        private MonoBehaviour[] monsters = System.Array.Empty<MonoBehaviour>();
+        private float nextMonsterSearch;
+
+        private void UpdateSmash()
+        {
+            if (Time.time < nextSmashCheck) return;
+            nextSmashCheck = Time.time + .4f;
+            if (!rigs.Exists(r => !r.broken && Time.time - r.lured < LureSeconds)) return;
+            if (Time.time >= nextMonsterSearch)
+            {
+                nextMonsterSearch = Time.time + 2;
+                var found = new List<MonoBehaviour>(FindObjectsByType<StalkerController>(FindObjectsSortMode.None));
+                found.AddRange(FindObjectsByType<MimicController>(FindObjectsSortMode.None));
+                monsters = found.ToArray();
+            }
+            foreach (var rig in rigs)
+            {
+                if (rig.broken || !rig.pivot || Time.time - rig.lured >= LureSeconds) continue;
+                foreach (var monster in monsters)
+                {
+                    if (!monster || !monster.gameObject.activeInHierarchy) continue;
+                    Vector3 offset = monster.transform.position - rig.pivot.position;
+                    if (offset.y < -4.5f || offset.y > 1) continue;
+                    offset.y = 0;
+                    if (offset.sqrMagnitude > SmashReach * SmashReach) continue;
+                    Smash(rig, monster.gameObject);
+                    break;
+                }
+            }
+        }
+
+        /// <summary>Knocks the camera out: it sags on its mount, its light dies, the feed goes to static.</summary>
+        public static void Smash(Rig rig, GameObject by)
+        {
+            if (rig == null || rig.broken) return;
+            rig.broken = true;
+            rig.sweep = 0;
+            rig.pitch += 38;
+            if (rig.led) rig.led.gameObject.SetActive(false);
+            if (rig.pivot) SoundBus.Emit(rig.pivot.position, 12, .9f, SoundType.Impact, by);
         }
 
         private static RoomCameras instance;
@@ -57,11 +135,20 @@ namespace EchoSound.Testing
             var holder = new GameObject("Room cameras") { hideFlags = HideFlags.HideInHierarchy };
             DontDestroyOnLoad(holder);
             instance = holder.AddComponent<RoomCameras>();
+            // A teammate's ping arrives as a sound at the camera: it lures here as well, so every peer smashes alike.
+            SoundBus.OnSoundEmitted += sound =>
+            {
+                if (sound.Type != SoundType.CameraPing || sound.IsReflection || !instance) return;
+                foreach (var rig in instance.rigs)
+                    if (rig.front && (rig.front.position - sound.Position).sqrMagnitude < .25f) rig.lured = Time.time;
+            };
         }
 
         private void Update()
         {
             Refresh();
+            Charge = Mathf.Min(MaxCharge, Charge + Time.deltaTime / RechargeSeconds);
+            UpdateSmash();
             float t = Time.time;
             var eye = Camera.main;
             var echo = EcholocationManager.Instance;
@@ -71,7 +158,7 @@ namespace EchoSound.Testing
                 // A plain sine: slowest at the ends, like a motor reversing, and smooth through the middle.
                 float swing = Mathf.Sin(t * Mathf.PI * 2 / SweepPeriod + rig.phase);
                 rig.pivot.rotation = Quaternion.Euler(rig.pitch, rig.yaw + swing * rig.sweep, 0);
-                if (t < rig.nextBlink) continue;
+                if (rig.broken || t < rig.nextBlink) continue;
                 rig.nextBlink = t + BlinkPeriod;
                 // Only nearby lights take one of the few pulse slots.
                 if (echo && eye && (eye.transform.position - rig.led.position).sqrMagnitude < BlinkRange * BlinkRange)
@@ -91,6 +178,7 @@ namespace EchoSound.Testing
             foreach (var rig in rigs) if (rig.pivot) Destroy(rig.pivot.parent.gameObject);
             rigs.Clear();
             builtFor = level;
+            Charge = MaxCharge;
             if (level == null) return;
             foreach (int i in Pick(level, generator.seed))
                 Place(level.Rooms[i], i);

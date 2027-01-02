@@ -154,6 +154,55 @@ namespace EchoSound.Testing
         }
 
         private readonly List<Network> networks = new();
+
+        // ---- Crew ----
+
+        /// <summary>
+        /// Set on a crew guest: a grate this diver pulls off is asked of the host by its index, and comes off
+        /// here when the host's state says so.
+        /// </summary>
+        public static System.Action<int> ForwardOpen { get; set; }
+
+        /// <summary>Every opening on the floor in a fixed order, network by network, the same on every peer.</summary>
+        public static bool TryExit(int index, out Exit exit)
+        {
+            exit = null;
+            foreach (var network in Networks)
+            {
+                if (index < network.exits.Count) { exit = index >= 0 ? network.exits[index] : null; return exit != null; }
+                index -= network.exits.Count;
+            }
+            return false;
+        }
+
+        private static int IndexOf(Exit exit)
+        {
+            int index = 0;
+            foreach (var network in Networks)
+            {
+                int at = network.exits.IndexOf(exit);
+                if (at >= 0) return index + at;
+                index += network.exits.Count;
+            }
+            return -1;
+        }
+
+        /// <summary>One character per opening: 1 where its grate is off.</summary>
+        public static string OpenState()
+        {
+            var text = new System.Text.StringBuilder();
+            foreach (var network in Networks)
+                foreach (var exit in network.exits) text.Append(exit.open ? '1' : '0');
+            return text.ToString();
+        }
+
+        public static void ApplyOpenState(string state)
+        {
+            if (!instance || state == null) return;
+            for (int i = 0; i < state.Length; i++)
+                if (state[i] == '1' && TryExit(i, out var exit) && !exit.open) Open(exit, instance.gameObject);
+        }
+
         private const float Grid = 1.5f;
         // A vent is worth it only when walking round through the doors is clearly longer.
         private const float MinDuct = 10, MaxDuct = 70, MinBranch = 6, MaxBranch = 45, Saving = 1.4f, SavingAdd = 8;
@@ -984,7 +1033,8 @@ namespace EchoSound.Testing
             hold = aimed != null && Input.GetKey(KeyCode.E) ? hold + Time.deltaTime : 0;
             if (aimed != null && hold >= GrateHold)
             {
-                Open(aimed, diver.gameObject);
+                if (ForwardOpen != null) ForwardOpen(IndexOf(aimed));
+                else Open(aimed, diver.gameObject);
                 aimed = null;
                 hold = 0;
             }

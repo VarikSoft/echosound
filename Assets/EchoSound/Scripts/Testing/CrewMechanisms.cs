@@ -20,7 +20,8 @@ namespace EchoSound.Testing
         [Serializable]
         private sealed class State
         {
-            public string signals, doors, phases;
+            public string signals, doors, phases, vents;
+            public float[] booths;
             public Quaternion[] mirrors;
             public PartPose[] parts;
             public TentacleVisual.DisplayPose[] arms;
@@ -34,6 +35,7 @@ namespace EchoSound.Testing
         private readonly ThresholdTrap[] traps;
         private readonly Transform[] parts;
         private readonly TentacleVisual[] arms;
+        private readonly SecurityRoom[] booths;
         private string previous;
 
         internal CrewMechanisms(LanSession link, Transform root, ThresholdTrap[] traps)
@@ -41,13 +43,21 @@ namespace EchoSound.Testing
             session = link;
             this.traps = traps;
             controls = root.GetComponentsInChildren<Interactable>(true)
-                .Where(item => item is Door or SignalSwitch or LaserMirror).ToArray();
+                .Where(item => item is Door or SignalSwitch or LaserMirror or BoothLock).ToArray();
             signals = root.GetComponentsInChildren<Signal>(true);
             doors = controls.OfType<Door>().ToArray();
             mirrors = controls.OfType<LaserMirror>().ToArray();
             parts = traps.SelectMany(trap => trap.movingParts).ToArray();
             arms = root.GetComponentsInChildren<TentacleVisual>(true);
-            if (session.IsHost) return;
+            booths = root.GetComponentsInChildren<SecurityRoom>(true);
+            if (session.IsHost)
+            {
+                Ventilation.ForwardOpen = null;
+                return;
+            }
+            foreach (var booth in booths) booth.IsReplica = true;
+            // A grate pulled off by this diver comes off on the host, which tells everyone.
+            Ventilation.ForwardOpen = exit => session.RequestAction("vent", exit);
             foreach (var signal in signals) signal.IsReplica = true;
             foreach (var door in doors) door.IsReplica = true;
             for (int i = 0; i < controls.Length; i++)
@@ -70,6 +80,14 @@ namespace EchoSound.Testing
             if (item.TryUse(actor, action, out _)) Publish();
         }
 
+        internal void TryOpenVent(Interactor actor, int index)
+        {
+            if (!actor || !Ventilation.TryExit(index, out var exit) || exit.open) return;
+            if ((exit.Front - actor.transform.position).sqrMagnitude > 3.5f * 3.5f) return;
+            Ventilation.Open(exit, actor.gameObject);
+            Publish();
+        }
+
         internal void Publish()
         {
             var state = new State
@@ -79,8 +97,13 @@ namespace EchoSound.Testing
                 phases = new string(traps.Select(trap => (char)('0' + (int)trap.State)).ToArray()),
                 mirrors = mirrors.Select(mirror => mirror.transform.localRotation).ToArray(),
                 parts = parts.Select(part => new PartPose { position = part.localPosition, rotation = part.localRotation }).ToArray(),
-                arms = arms.Select(arm => arm.ReadPose()).ToArray()
+                arms = arms.Select(arm => arm.ReadPose()).ToArray(),
+                vents = Ventilation.OpenState(),
+                // Each office as its charge, negative while locked.
+                booths = booths.Select(booth => booth.Locked ? -Mathf.Max(.01f, booth.Charge) : booth.Charge).ToArray()
             };
+            // Charge runs down every frame; send it rounded so the state changes only a few times a second.
+            for (int i = 0; i < state.booths.Length; i++) state.booths[i] = Mathf.Round(state.booths[i] * 4) / 4;
             string json = JsonUtility.ToJson(state);
             if (json == previous) return;
             previous = json;
@@ -106,11 +129,15 @@ namespace EchoSound.Testing
             for (int i = 0; i < parts.Length; i++)
                 parts[i].SetLocalPositionAndRotation(state.parts[i].position, state.parts[i].rotation);
             for (int i = 0; i < arms.Length; i++) arms[i].ApplyPose(state.arms[i]);
+            if (state.vents != null) Ventilation.ApplyOpenState(state.vents);
+            if (state.booths != null && state.booths.Length == booths.Length)
+                for (int i = 0; i < booths.Length; i++) booths[i].ApplyReplica(state.booths[i] < 0, Mathf.Abs(state.booths[i]));
         }
 
         internal void Dispose()
         {
             if (session) session.MechanismsReceived -= Receive;
+            Ventilation.ForwardOpen = null;
             foreach (var control in controls)
                 if (control) control.ForwardUse = null;
         }

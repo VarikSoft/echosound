@@ -170,6 +170,10 @@ namespace EchoSound.Testing
             {
                 mechanisms.TryUse(target.GetComponent<Interactor>(), message.number, (InteractionAction)message.argument);
             }
+            else if (message.text == "vent" && target && target.Health.IsAlive && !target.IsCaptured && !IsHelping(seat))
+            {
+                mechanisms.TryOpenVent(target.GetComponent<Interactor>(), message.number);
+            }
         }
 
         private MonsterPose ReadMonster(MonoBehaviour actor)

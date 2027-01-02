@@ -89,7 +89,7 @@ namespace EchoSound.Testing
 
             raise = Mathf.MoveTowards(raise, open ? 1 : 0, Time.unscaledDeltaTime * 2.2f);
             Animate();
-            bool live = open && raise >= 1 && feeds.Count > 0;
+            bool live = open && raise >= 1 && feeds.Count > 0 && !Broken(current);
             for (int i = 0; i < feeds.Count; i++)
             {
                 if (!feeds[i].camera) continue;
@@ -100,7 +100,8 @@ namespace EchoSound.Testing
             if (live)
             {
                 NightVision.Glow(this, true);
-                if (Mathf.Max(0, Mathf.Ceil(nextPing - Time.time)) != shownCooldown) Caption();
+                if (Mathf.Max(0, Mathf.Ceil(nextPing - Time.time)) != shownCooldown || RoomCameras.Pings != shownPings ||
+                    Broken(current) != shownBroken) Caption();
             }
         }
 
@@ -184,12 +185,17 @@ namespace EchoSound.Testing
             if (feeds.Count == 0 || Time.time < nextPing) return;
             var feed = feeds[current];
             if (!feed.pivot) return;
+            // The speakers share one recharging cell; a smashed camera has no speaker.
+            if (!RoomCameras.TryPing(RoomCameras.Find(feed.pivot), pingRadius, pingLoudness, PingTag)) return;
             nextPing = Time.time + pingCooldown;
-            SoundBus.Emit(feed.pivot.position, pingRadius, pingLoudness, SoundType.CameraPing, feed.pivot.gameObject, PingTag);
             Caption();
         }
 
         private float shownCooldown;
+        private int shownPings = -1;
+        private bool shownBroken;
+
+        private bool Broken(int index) => index >= 0 && index < feeds.Count && RoomCameras.Find(feeds[index].pivot) is { broken: true };
 
         // ---- Cameras ----
 
@@ -555,8 +561,11 @@ namespace EchoSound.Testing
             }
             var feed = feeds[current];
             shownCooldown = Mathf.Max(0, Mathf.Ceil(nextPing - Time.time));
-            string ping = shownCooldown > 0 ? $"ping {shownCooldown:0}" : $"{pingKey}  ping";
-            title.text = $"CAM {current + 1:00}   {feed.room}";
+            shownPings = RoomCameras.Pings;
+            shownBroken = Broken(current);
+            string cell = $"cell {shownPings}/{RoomCameras.MaxCharge}";
+            string ping = shownBroken ? "no speaker" : shownPings < 1 ? $"{cell}  recharging" : shownCooldown > 0 ? $"ping {shownCooldown:0}  {cell}" : $"{pingKey}  ping  {cell}";
+            title.text = shownBroken ? $"CAM {current + 1:00}   CAMERA DOWN" : $"CAM {current + 1:00}   {feed.room}";
             hint.text = feeds.Count > 1 ? $"A / D  camera   |   {ping}   |   {toggleKey}  put away" : $"{ping}   |   {toggleKey}  put away";
         }
 
@@ -567,7 +576,7 @@ namespace EchoSound.Testing
             bool up = open && raise >= 1;
             tablet.style.display = up ? DisplayStyle.Flex : DisplayStyle.None;
             if (up) Place();
-            bool live = up && feeds.Count > 0;
+            bool live = up && feeds.Count > 0 && !Broken(current);
             if (up) UpdateMap();
             picture.style.opacity = live ? 1 : 0;
             float noise = Time.unscaledTime < staticUntil || !live ? Random.Range(.35f, .75f) : 0;
